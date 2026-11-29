@@ -48,6 +48,10 @@
         gap: 4px;
         margin-right: 12px;
       }
+      .side-by-side {
+        display: flex;
+        gap: 24px;
+      }
       .row {
         display: flex;
         align-items: center;
@@ -102,17 +106,27 @@
   </head>
   <body>
     <form id="form">
-      <fieldset>
-        <legend>Alignment</legend>
-        <label>
-          <input type="radio" name="align" value="center" checked />
-          Centered
-        </label>
-        <label>
-          <input type="radio" name="align" value="left" />
-          Left
-        </label>
-      </fieldset>
+      <div class="side-by-side">
+        <fieldset>
+          <legend>Alignment</legend>
+          <label>
+            <input type="radio" name="align" value="center" checked />
+            Centered
+          </label>
+          <label>
+            <input type="radio" name="align" value="left" />
+            Left
+          </label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Format</legend>
+          <label>
+            <input type="checkbox" id="boxed" />
+            Boxed formula
+          </label>
+        </fieldset>
+      </div>
 
       <fieldset>
         <legend>Number</legend>

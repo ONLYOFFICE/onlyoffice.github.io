@@ -105,6 +105,7 @@
     function insertEquation(options) {
         // Options go through Asc.scope: the function below runs inside the editor
         Asc.scope.centered = options.centered;
+        Asc.scope.boxed = options.boxed;
         Asc.scope.addTitle = options.addTitle;
         Asc.scope.titleStyle = options.titleStyle;
         Asc.scope.bookmarkName = options.bookmarkName;
@@ -120,6 +121,7 @@
             function () {
                 let centered = Asc.scope.centered;
                 let leftered = !centered;
+                let boxed = Asc.scope.boxed;
                 let addTitle = Asc.scope.addTitle;
                 let titleStyle = Asc.scope.titleStyle;
 
@@ -305,7 +307,12 @@
                 if (leftered) equationCellJustification = "left";
                 equationCellelement.SetJc(equationCellJustification);
                 equationCellelement.Select();
-                doc.AddMathEquation("", "unicode");
+                // Boxed formula: UnicodeMath "▭(...)" = border box (the editor's "Boxed formula")
+                let equationText = "";
+                if (boxed) equationText = "▭()";
+                doc.AddMathEquation(equationText, "unicode");
+                // The cursor ends up after the box: one step left puts it inside, ready to type
+                if (boxed) doc.MoveCursorLeft(1, false, false);
 
                 //#endregion
 

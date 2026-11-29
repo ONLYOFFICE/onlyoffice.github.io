@@ -17,9 +17,11 @@
 
     function save(options) {
         try {
-            // The bookmark name changes for each equation, so it is not remembered
+            // The bookmark name changes for each equation, so it is not remembered.
+            // Boxed is chosen each time (always starts unchecked), so it is not remembered either.
             let copy = Object.assign({}, options);
             delete copy.bookmarkName;
+            delete copy.boxed;
             localStorage.setItem(STORAGE_KEY, JSON.stringify(copy));
         } catch (e) {}
     }
@@ -107,6 +109,7 @@
             event.preventDefault();
             let options = {
                 centered: document.querySelector('input[name="align"]:checked').value === "center",
+                boxed: $("boxed").checked,
                 addTitle: $("addTitle").checked,
                 titleStyle: $("titleStyle").value,
                 bookmarkName: $("bookmarkName").value.trim(), // without prefix; empty = automatic or no bookmark (settings)
