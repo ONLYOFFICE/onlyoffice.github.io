@@ -39,6 +39,7 @@
 /// <reference path="../../shared/csl/styles/types.js" />
 
 import { CslHtmlParser } from "@shared/services/csl-html-parser";
+import { pasteHtml } from "@shared/document/paste-html";
 import { CslDocFormatter } from "./csl-doc-formatter";
 import { findNoteNumbers } from "@shared/csl/citation/note-numbers";
 
@@ -995,15 +996,7 @@ class CitationDocService {
      * @returns {Promise<void>}
      */
     #pasteHtml(html) {
-        return new Promise(function (resolve) {
-            window.Asc.plugin.executeMethod(
-                "PasteHtml",
-                [html, { MergeLast: true }],
-                function () {
-                    resolve();
-                },
-            );
-        });
+        return pasteHtml(html, { MergeLast: true });
     }
 
     /** @returns {Promise<boolean>} */

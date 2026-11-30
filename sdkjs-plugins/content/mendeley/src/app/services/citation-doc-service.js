@@ -39,6 +39,7 @@
 /// <reference path="../../../../zotero/src/shared/csl/styles/types.js" />
 
 import { CslHtmlParser } from "@shared/services/csl-html-parser";
+import { pasteHtml } from "@shared/document/paste-html";
 
 class CitationDocService {
     #citPrefix;
@@ -605,9 +606,7 @@ class CitationDocService {
      * @returns {Promise<void>}
      */
     #pasteHtml(html) {
-        return new Promise(function (resolve) {
-            window.Asc.plugin.executeMethod("PasteHtml", [html], resolve);
-        });
+        return pasteHtml(html);
     }
 
     /**
