@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>GeoGebra</title>
+  <script type="text/javascript" src="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins.js"></script>
+  <script type="text/javascript" src="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins-ui.js"></script>
+  <link rel="stylesheet" href="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins.css">
+  <link rel="stylesheet" href="resources/css/styles.css">
+</head>
+<body>
+  <div id="toolbar">
+    <label for="app-select" id="app-label">App</label>
+    <select id="app-select" class="form-control">
+      <option value="graphing">Graphing</option>
+      <option value="geometry">Geometry</option>
+      <option value="3d">3D Calculator</option>
+      <option value="classic">Classic</option>
+    </select>
+    <span id="attribution">Made with <a href="https://www.geogebra.org" target="_blank" rel="noopener">GeoGebra®</a></span>
+  </div>
+  <div id="stage">
+    <div id="ggb-element"></div>
+    <div id="message" class="hidden"></div>
+  </div>
+  <script type="text/javascript" src="scripts/geogebra-object.js"></script>
+  <script type="text/javascript" src="scripts/geogebra-applet.js"></script>
+  <script type="text/javascript" src="scripts/code.js"></script>
+</body>
+</html>

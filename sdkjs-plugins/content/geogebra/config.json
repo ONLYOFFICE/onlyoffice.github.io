@@ -1,0 +1,62 @@
+{
+  "$schema": "https://raw.githubusercontent.com/ONLYOFFICE/doceditor-plugin-types/master/schemas/config.schema.json",
+  "name": "GeoGebra",
+  "guid": "asc.{820C9781-A19E-4562-BC14-919E3B2FDA32}",
+  "version": "1.0.0",
+  "minVersion": "8.1.0",
+  "offered": "Ascensio System SIA",
+  "variations": [
+    {
+      "description": "Build graphs and geometric constructions with GeoGebra and insert them into the document. Double-click an inserted construction to edit it again.",
+      "url": "index.html",
+      "icons": "resources/%theme-type%(light|dark)/icon%scale%(default).%extension%(png)",
+      "icons2": [
+        {
+          "style": "light",
+          "100%": { "normal": "resources/light/icon.png" },
+          "125%": { "normal": "resources/light/icon@1.25x.png" },
+          "150%": { "normal": "resources/light/icon@1.5x.png" },
+          "175%": { "normal": "resources/light/icon@1.75x.png" },
+          "200%": { "normal": "resources/light/icon@2x.png" }
+        },
+        {
+          "style": "dark",
+          "100%": { "normal": "resources/dark/icon.png" },
+          "125%": { "normal": "resources/dark/icon@1.25x.png" },
+          "150%": { "normal": "resources/dark/icon@1.5x.png" },
+          "175%": { "normal": "resources/dark/icon@1.75x.png" },
+          "200%": { "normal": "resources/dark/icon@2x.png" }
+        }
+      ],
+      "type": "window",
+      "isViewer": false,
+      "EditorsSupport": ["word", "slide", "cell"],
+      "isVisual": true,
+      "isModal": true,
+      "isInsideMode": false,
+      "initDataType": "ole",
+      "initData": "",
+      "isUpdateOleOnResize": false,
+      "buttons": [
+        { "text": "OK", "primary": true },
+        { "text": "Cancel", "primary": false }
+      ],
+      "size": [1000, 680],
+      "store": {
+        "background": {
+          "light": "#F0F2FA",
+          "dark": "#2F3242"
+        },
+        "screenshots": [
+          "resources/store/screenshots/screen_1.png",
+          "resources/store/screenshots/screen_2.png"
+        ],
+        "icons": {
+          "light": "resources/store/icons",
+          "dark": "resources/store/icons"
+        },
+        "categories": ["work", "specAbilities"]
+      }
+    }
+  ]
+}
