@@ -8,7 +8,9 @@ is in the skill's [README](../README.md); this page is for whoever maintains the
 - `config.json`: valid JSON, `name`/`guid`/`variations`, each variation's `description`, `url` and
   `EditorsSupport` (only `word`, `cell`, `slide`, `pdf`), the kind (`"type"` value, a variation
   that would start invisible, `panelRight`/`background` below 8.1.0, `"type"` without the flags
-  older editors read), the guid and version formats, fields nothing reads (`KNOWN_ROOT`,
+  older editors read, a `background` variation after variation 0 - never started, only a dropdown
+  entry of the Plugins-tab button, as seen in Desktop 10.0; an `initDataType: "ole"` variation
+  that is not variation 0 - a double-click always starts 0 - or that lists `pdf`), the guid and version formats, fields nothing reads (`KNOWN_ROOT`,
   `KNOWN_VARIATION`: the schema of `@onlyoffice/doceditor-plugin-types` plus what sdkjs
   `apiCommon.js` and web-apps' Plugins controller read, so a real field the schema lacks - such as
   `groupName` - is not reported), and the marketplace fields as `marketplace` findings.
@@ -27,11 +29,23 @@ is in the skill's [README](../README.md); this page is for whoever maintains the
   `Asc.plugin.attachEvent` for an editor event that is neither declared nor registered (main
   pages only, and only for the names in `EDITOR_EVENTS` - anything else is the plugin's own
   message from a window), the context-menu and toolbar methods called with an array of
-  objects, and code that leaves the plugin API (`outside-api`, a `warning`): `window.parent`/
+  objects, an event only another editor sends (`event-other-editor`, from the "... only" marks of
+  `PluginEventMap` in the types: `onSelectionEnd` in a plugin without `pdf`), `attachEditorEvent`
+  called while the script loads (`event-at-load`: outside any function
+  body that is not invoked on the spot - an IIFE wrapper counts as load time - it goes out with an
+  empty `Asc.plugin.guid`), and code that leaves the plugin API (`outside-api`, a `warning`): `window.parent`/
   `top`/`opener`/`frameElement`, a bundler's alias of them (`r.parent.Asc`), `Asc.editor` and
   `asc_*` members. `postMessage` to the parent is not reported - it works across origins, and a
   page nested in the plugin's own iframe uses it. Built bundles are skipped like libraries, so a
   review still sweeps them by hand ([audit.md](../references/audit.md#review-discipline)).
+- Untrusted input turned into code, both `warning`s, since the validator cannot follow data:
+  `unsafe-sink` for `eval`/`new Function` and for `innerHTML`/`outerHTML`/`insertAdjacentHTML`/
+  `document.write` whose value is not built only from string literals and `tr("literal")` (a
+  commented-out line and a `style...` target - the theme stylesheet - are skipped); the reader
+  confirms whether document or network data reaches it. `engine-scripts` for an embedded engine
+  left able to run scripts from its input: today GeoGebra's `GGBApplet` without
+  `disableJavaScript: true`, or with `useBrowserForJS: false`, which runs a `.ggb` file's
+  `ggbOnInit` and object scripts (GeoGebra App Parameters). Add an engine here when one is found.
 
 Exit code 1 when there is an `error`. `--json` prints the findings with a stable `code` each.
 
@@ -57,4 +71,8 @@ the remaining errors there are real (missing icon files, one relative `plugins.j
 `icons`, `author`, `category`, `manifestVersion`); `icon-coverage` flags plugins with only the
 legacy `icons` array or only 100% icons, among the most common review findings. `outside-api`
 there: `Api.asc_*Track*Revisions` inside a command (`ai`) and a walk of `window.parent`/`top`
-for the Desktop bridge (`pdf-bookmarks`) - both real.
+for the Desktop bridge (`pdf-bookmarks`) - both real. `unsafe-sink` (2026-11-30): 64 leads in 26
+plugins, each a variable reaching `eval` or HTML - among them `eval` of provider code and of a tool
+call's parameters (`ai`) and selected or fetched text set as `innerHTML` in several plugins; they
+need reading, not all are exploitable. The plugins' own translations, literals and the theme stylesheet no
+longer appear.

@@ -2,7 +2,7 @@
 
 [`@onlyoffice/doceditor-plugin-types`](https://github.com/ONLYOFFICE/doceditor-plugin-types) types the whole plugin API per editor: `window.Asc.plugin`, every `executeMethod` and `Editor` method with its arguments, the editor events, and the `Api` object model inside a command. In a plain JavaScript plugin it turns an invented member into an error in the editor and in `tsc`, before anyone opens the document. Its README covers TypeScript projects and plugins for several editors; this page is the JavaScript setup and what the check does not see.
 
-The setup is optional: the plugin runs without it, and the author may not use an editor that reads it. Add it when they ask for autocompletion or type checking.
+Set it up in every plugin that sends commands, calls methods or listens for events (SKILL.md, core rules): the plugin runs without it, but the check is what catches a member of another editor or version before a user does. Leave it out only when the author says so, or the plugin calls nothing in the editor.
 
 ## Setup for a JavaScript plugin
 
@@ -18,6 +18,7 @@ npm install --save-dev @onlyoffice/doceditor-plugin-types typescript
 {
   "compilerOptions": {
     "checkJs": true,
+    "strict": false,
     "module": "ESNext",
     "moduleResolution": "bundler",
     "target": "ES2020",
@@ -27,6 +28,8 @@ npm install --save-dev @onlyoffice/doceditor-plugin-types typescript
   "include": ["scripts/**/*.js"]
 }
 ```
+
+`"strict": false` keeps the check on the plugin API: TypeScript 7 turns `strict` on by default, and in plain JavaScript that reports every unannotated parameter (`implicitly has an 'any' type`) - hundreds of errors that bury the few about the editor. Turn it on only for a plugin written with JSDoc types throughout.
 
 `module` and `moduleResolution` are not optional. A `jsconfig.json` defaults to `"classic"` resolution, which cannot find a scoped package, and to `skipLibCheck`, which hides that failure: `Api` becomes `any`, the editor shows no errors, and the setup looks like it works while it checks nothing. Verify it once with a deliberate mistake (`Api.GetDocument().NoSuchMethod()`) - `npx tsc -p jsconfig.json` must report it.
 
@@ -48,6 +51,15 @@ export {};
 ```
 
 `Api` is then the union, so a method only one editor has needs that editor stated - which is exactly where the code branches on `Asc.plugin.info.editorType` anyway.
+
+## The plugin's own code
+
+With `strict` off, what remains besides the plugin API is the plugin's own JavaScript, and it has a fixed set of fixes:
+
+- **Its own globals** - a script that sets `window.OurHelper` for another script to read - are declared in the same `types/globals.d.ts` with a hand-written interface: `interface Window { OurHelper: OurHelperApi }`. A plain script that assigns `window.X` inside an IIFE exports nothing, so `typeof import(...)` works only for a real module.
+- **DOM elements** come back as `HTMLElement`, so `.value`, `.checked`, `.disabled` are errors: cast where the element is looked up, `/** @type {HTMLInputElement} */ (document.getElementById("minChars"))` - or once, in a small helper per element kind (`inputEl(id)`, `buttonEl(id)`), rather than at every use.
+- **Messages between the plugin and its windows** arrive as `unknown`: give the handler's parameter a JSDoc type (`/** @param {{ id: number, result?: unknown, error?: string }} msg */`). A forwarded theme is `/** @param {typeof window.Asc.plugin.theme} theme */`.
+- **The npm package can lag the editor.** A method the editor has and the types lack (for example the undocumented `AddContextMenuItem`/`AddToolbarMenuItem` in 10.0.0 of the package), or a value missing from a generated union (`type: "big-button"` for a toolbar item, typed only as `"button"`), is an error in `tsc` and fine in the editor. Check the member in sdkjs/web-apps; when it is real, suppress it with `// @ts-expect-error` and a note why, so the line fails again once the types catch up. The directive covers only the next line: put it above the line `tsc` reports, which for a call spread over several lines is its first.
 
 ## What the types say that a reader would miss
 

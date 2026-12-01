@@ -28,10 +28,34 @@ Without `"type"`, an editor reads `isSystem: true` as a system plugin, `isVisual
 
 A variation with neither `"type"` nor `isVisual` is started as an invisible plugin with no window: that is the usual reason a plugin "installs but shows nothing".
 
+## Several kinds in one plugin
+
+Variations are not separate plugins; variation `0` decides how the plugin starts (seen in Desktop 10.0):
+
+- **Variation `0` is a panel or window:** the plugin gets a Plugins-tab button that opens it. Every later variation becomes an entry in that button's dropdown, started only when the user picks it - a later `background` variation never starts by itself and is not listed under **Plugins > Background plugins**.
+- **Variation `0` is `background`:** the editor starts it with the document and lists it under **Background plugins**, and the plugin gets no Plugins-tab button at all.
+
+So "a panel, also opened from a context-menu item" - an item must exist before the user opens anything ([menus.md](menus.md)) - is one `background` variation that:
+
+1. adds its own button to the Plugins tab: `AddToolbarMenuItem` with the tab `id: "plugins"` puts items on the editor's own Plugins tab ([menus.md](menus.md#toolbar));
+2. answers `onContextMenuShow` with its item;
+3. opens the panel from either click as a window of type `"panel"`:
+
+```js
+const panel = new window.Asc.PluginWindow();
+panel.show({
+  url: "index.html", description: "Our panel", type: "panel",
+  isVisual: true, isInsideMode: true, isModal: false,
+  EditorsSupport: ["word"], icons: "resources/%theme-type%(light|dark)/icon%scale%(default).%extension%(png)", buttons: []
+});
+```
+
+with `"events": ["onContextMenuShow", "onContextMenuClick", "onToolbarMenuClick"]` in the variation. The panel is then a window of the background plugin, which changes how it gets commands, events and the theme: [runtime.md](runtime.md#windows-panels-and-buttons). If the user switches the background plugin off, its button and item go with it - say so in the README.
+
 ## Fields that change behaviour quietly
 
 - **`EditorsSupport`** decides in which editors the button exists at all; `"pdf"` is its own value, separate from `"word"`.
-- **`initDataType`** (`"text"`, `"html"`, `"ole"`, `"none"`, ...) decides what `init` receives. With `initOnSelectionChanged: true`, `init` runs again whenever the user finishes a selection - not when the selection is cleared.
+- **`initDataType`** (`"text"`, `"html"`, `"ole"`, `"none"`, ...) decides what `init` receives. The `"ole"` variation must be the first one: a double-click on the plugin's object always runs variation `0` ([runtime.md](runtime.md#objects-the-user-edits-again)). With `initOnSelectionChanged: true`, `init` runs again whenever the user finishes a selection - not when the selection is cleared.
 - **`events`** lists the events the editor sends to a plugin that registers its handlers with `attachEvent`, `event_<name>` or `attachContextMenuClickEvent`. See [menus.md](menus.md) and [runtime.md](runtime.md).
 - **`buttons`** of a `"window"` variation are numbered by position: `Asc.plugin.button(id)` receives `0`, `1`, ... A panel has no buttons; closing it calls `button(-1, windowId)`. Closing the window itself calls nothing from 9.5.0 - see [runtime.md](runtime.md#windows-panels-and-buttons).
 - **`isViewer: true`** offers the variation in read-only documents; it is opt-in. The same name on a button (`buttons[].isViewer`) is opt-out.
@@ -39,7 +63,7 @@ A variation with neither `"type"` nor `isVisual` is started as an invisible plug
 
 ## Icons
 
-`icons` and `icons2` name files relative to the plugin folder; every file they name must exist, in every scale and for both themes listed. `icons2` entries are per theme (`"style": "light"` / `"dark"`), per scale (`"100%"` ... `"200%"`, files usually `icon.png`, `icon@1.25x.png` ... `icon@2x.png`). A single string such as `resources/%theme-type%(light|dark)/icon%scale%(default).%extension%(png)` is a template the editor expands into that set - the expanded files must exist too. Requirements: [Icons](https://api.onlyoffice.com/docs/plugins/configuration/icons-and-branding.md).
+`icons` and `icons2` name files relative to the plugin folder; every file they name must exist, in every scale and for both themes listed. `icons2` entries are per theme (`"style": "light"` / `"dark"`), per scale (`"100%"` ... `"200%"`, files usually `icon.png`, `icon@1.25x.png` ... `icon@2x.png`). A toolbar icon is 28×28 at `100%` (35, 42, 49, 56 px at the larger scales), as in the marketplace's plugins. A single string such as `resources/%theme-type%(light|dark)/icon%scale%(default).%extension%(png)` is a template the editor expands into that set - the expanded files must exist too. Requirements: [Icons](https://api.onlyoffice.com/docs/plugins/configuration/icons-and-branding.md).
 
 ## The page
 
@@ -69,7 +93,10 @@ Next to it, files the plugin manager shows:
 - **`translations/langs.json`** - the languages the plugin is translated into, for example `["de-DE", "fr-FR"]`, and `[]` for English only. The plugin manager always lists English itself and adds these, so `"en-EN"` need not be in the list; a missing or malformed file leaves the card at English.
 - **`README.md`** - written for someone deciding whether to install: what it does, what it needs set up.
 - **`CHANGELOG.md`** - what changed in each version, shown before an update.
-- **Icons for both themes at every scale** - toolbar icons (`icons2`, light and dark, `100%` to `200%`, or one SVG per theme) and the store icons in the `store.icons` folders (`icon.png` ... `icon@2x.png`). Missing dark-theme icons are among the most common review findings; check the plugin in both editor themes, text and borders as well as icons.
+- **Icons for both themes at every scale** - toolbar icons (`icons2`, light and dark, `100%` to `200%`, or one SVG per theme) and the store icons in the `store.icons` folders (`icon.png` ... `icon@2x.png`, 120×60 at `100%` up to 240×120 at `200%`). Missing dark-theme icons are among the most common review findings; the plugin's page must follow the dark theme as well (SKILL.md, core rules), checked as in [testing.md](testing.md#what-to-check).
+- **A third-party service the plugin embeds or calls** (a hosted app, an API) - its terms in the README: who may use it free, what attribution it requires, and that the user's data goes to it. Keep any attribution it requires visible in the plugin.
 - **Third-party code** - for every bundled library, its license text (`licenses/<Package>.license`) and a `3rd-Party.txt` listing name, purpose, homepage and license; a plugin's own license must not conflict with the repository's AGPLv3.
+
+In the marketplace repository itself, a new plugin also gets a line in `store/config.json`: that list is what the Plugin Manager shows, and a plugin folder missing from it is never offered. The validator does not read that file.
 
 The editor also runs in the desktop app: a browser-only API (a service worker, some storage and clipboard paths) can work on the web and fail in desktop.

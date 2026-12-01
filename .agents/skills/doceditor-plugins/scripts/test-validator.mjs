@@ -110,7 +110,7 @@ const CASES = [
     name: "attachEditorEvent registers onContextMenuShow without \"events\"",
     change: {
       config: (c) => { c.variations[0].events = ["onContextMenuClick"]; },
-      code: GOOD_CODE.replace('attachEvent("onContextMenuShow"', 'attachEditorEvent("onContextMenuShow"'),
+      code: `window.Asc.plugin.init = function () {${GOOD_CODE.replace('attachEvent("onContextMenuShow"', 'attachEditorEvent("onContextMenuShow"')}};`,
     },
     exit: 0,
     codes: [],
@@ -131,6 +131,18 @@ const CASES = [
     change: { config: (c) => { const v = c.variations[0]; c.minVersion = "7.0.0"; v.type = "panel"; delete v.isVisual; delete v.isModal; delete v.isInsideMode; } },
     exit: 0,
     codes: ["type-without-flags"],
+  },
+  {
+    name: "a background variation after a panel is never started",
+    change: { config: (c) => { const bg = structuredClone(c.variations[0]); delete bg.store; const panel = c.variations[0]; Object.assign(panel, { type: "panel", isVisual: true, isInsideMode: true, isModal: false }); c.variations.push(bg); } },
+    exit: 0,
+    codes: ["background-not-first"],
+  },
+  {
+    name: "an \"ole\" variation after variation 0, with pdf, warns twice",
+    change: { config: (c) => { const ole = structuredClone(c.variations[0]); delete ole.store; Object.assign(ole, { type: "window", isVisual: true, isModal: true, initDataType: "ole", EditorsSupport: ["word", "pdf"] }); c.variations.push(ole); } },
+    exit: 0,
+    codes: ["ole-not-first", "ole-in-pdf"],
   },
   { name: "malformed guid warns", change: { config: (c) => { c.guid = "my-plugin"; } }, exit: 0, codes: ["guid-format"] },
   { name: "missing listing fields are marketplace findings", change: { config: (c) => { delete c.offered; delete c.version; } }, exit: 0, codes: ["listing-field"] },
@@ -179,7 +191,7 @@ const CASES = [
   { name: "click handler without onContextMenuClick in events", change: { config: (c) => { c.variations[0].events = ["onContextMenuShow"]; } }, exit: 1, codes: ["click-event-undeclared"] },
   {
     name: "attachEditorEvent replaces the click router",
-    change: { code: `${GOOD_CODE}\nwindow.Asc.plugin.attachEditorEvent("onContextMenuClick", function (id) {});` },
+    change: { code: `${GOOD_CODE}\nwindow.Asc.plugin.init = function () {\n  window.Asc.plugin.attachEditorEvent("onContextMenuClick", function (id) {});\n};` },
     exit: 1,
     codes: ["router-replaced"],
   },
@@ -223,6 +235,92 @@ const CASES = [
   {
     name: "jQuery's parent() and a rectangle's top are not frames",
     change: { code: `${GOOD_CODE}\n$(el).parent().addClass("x");\nconst y = rect.top + node.parentNode.offsetTop;` },
+    exit: 0,
+    codes: [],
+  },
+  {
+    name: "eval of a string warns",
+    change: { code: `${GOOD_CODE}\nconst result = eval(data);` },
+    exit: 0,
+    codes: ["unsafe-sink"],
+  },
+  {
+    name: "a variable rendered as HTML warns",
+    change: { code: `${GOOD_CODE}\nwindow.Asc.plugin.init = function (text) { document.getElementById("out").innerHTML = text; };` },
+    exit: 0,
+    codes: ["unsafe-sink"],
+  },
+  {
+    name: "insertAdjacentHTML with a template that interpolates warns",
+    change: { code: `${GOOD_CODE}\nlist.insertAdjacentHTML("beforeend", \`<li>\${item.title}</li>\`);` },
+    exit: 0,
+    codes: ["unsafe-sink"],
+  },
+  {
+    name: "literals, the plugin's own translations, comments and the theme stylesheet are not sinks",
+    change: {
+      code: `${GOOD_CODE}
+btn.innerHTML = window.Asc.plugin.tr("Insert");
+label.innerHTML = "<b>" + tr("Name") + "</b>";
+hint.innerHTML = tr(
+  "Select a range"
+);
+icon.innerHTML = '&#x1F504;'
+styleTheme.innerHTML = rule;
+// const chunks = eval(result);
+el.textContent = text;`,
+    },
+    exit: 0,
+    codes: [],
+  },
+  {
+    name: "a GeoGebra applet without disableJavaScript warns",
+    change: { code: `${GOOD_CODE}\nnew GGBApplet({ appName: "graphing", ggbBase64: data }, true).inject("ggb");` },
+    exit: 0,
+    codes: ["engine-scripts"],
+  },
+  {
+    name: "useBrowserForJS: false runs the file's scripts even next to disableJavaScript",
+    change: { code: `${GOOD_CODE}\nnew window.GGBApplet({ disableJavaScript: true, useBrowserForJS: false }, true);` },
+    exit: 0,
+    codes: ["engine-scripts"],
+  },
+  {
+    name: "a pdf-only event in a word plugin warns",
+    change: { code: `${GOOD_CODE}\nwindow.Asc.plugin.init = function () {\n  window.Asc.plugin.attachEditorEvent("onSelectionEnd", function () {});\n};` },
+    exit: 0,
+    codes: ["event-other-editor"],
+  },
+  {
+    name: "a pdf-only event is fine when the plugin runs in pdf",
+    change: {
+      config: (c) => { c.variations[0].EditorsSupport = ["word", "pdf"]; },
+      code: `${GOOD_CODE}\nwindow.Asc.plugin.init = function () {\n  window.Asc.plugin.attachEditorEvent("onSelectionEnd", function () {});\n};`,
+    },
+    exit: 0,
+    codes: [],
+  },
+  {
+    name: "attachEditorEvent at script load warns",
+    change: { code: `${GOOD_CODE}\nwindow.Asc.plugin.attachEditorEvent("onTargetPositionChanged", function () {});` },
+    exit: 0,
+    codes: ["event-at-load"],
+  },
+  {
+    name: "attachEditorEvent inside an IIFE wrapper still runs at load",
+    change: { code: `${GOOD_CODE}\n(function (window) {\n  window.Asc.plugin.attachEditorEvent("onAddComment", function () {});\n})(window);` },
+    exit: 0,
+    codes: ["event-at-load"],
+  },
+  {
+    name: "attachEditorEvent in init or an arrow is fine",
+    change: { code: `${GOOD_CODE}\n(function (window) {\n  window.Asc.plugin.init = function () {\n    if (true) { window.Asc.plugin.attachEditorEvent("onAddComment", function () {}); }\n  };\n  const later = () => window.Asc.plugin.attachEditorEvent("onTargetPositionChanged", () => {});\n})(window);` },
+    exit: 0,
+    codes: [],
+  },
+  {
+    name: "a GeoGebra applet with disableJavaScript: true is fine",
+    change: { code: `${GOOD_CODE}\nnew GGBApplet({ appName: "graphing", disableJavaScript: true, useBrowserForJS: true }, true);` },
     exit: 0,
     codes: [],
   },
