@@ -12,6 +12,8 @@
   const mm = (twips) => twips / RULES.TWIPS_PER_MM;
   const round1 = (n) => Math.round(n * 10) / 10;
   const hasText = (run) => typeof run.text === "string" && run.text.trim() !== "";
+  // A size the editor could not resolve (null, undefined, NaN) is skipped, never read as 0 pt.
+  const knownSize = (run) => typeof run.sizeHp === "number" && Number.isFinite(run.sizeHp) && run.sizeHp > 0;
 
   function normalise(text) {
     return String(text)
@@ -71,6 +73,7 @@
 
   function checkRuns(paragraphs, out) {
     let unknownFont = 0;
+    let unknownSize = 0;
     paragraphs.forEach((paragraph, index) => {
       const runs = paragraph.runs.filter(hasText);
       const bodyLike = normalise(paragraph.text || "").length >= RULES.bodyMinChars;
@@ -89,7 +92,8 @@
 
         if (!isBlack(run.color)) once("color", () => finding("warning", "font_color", {}, index));
 
-        if (typeof run.sizeHp === "number") {
+        if (!knownSize(run)) unknownSize += 1;
+        else {
           const pt = run.sizeHp / 2;
           const { min, max, body } = RULES.sizePt;
           if (pt < min || pt > max) once("size:" + pt, () => finding("warning", "font_size", { sizePt: pt, min, max }, index));
@@ -99,6 +103,7 @@
       }
     });
     if (unknownFont > 0) out.push(finding("info", "font_inherited", { runs: unknownFont }));
+    if (unknownSize > 0) out.push(finding("info", "size_unknown", { runs: unknownSize }));
   }
 
   function wholeParagraph(paragraph, prop) {
@@ -107,7 +112,7 @@
   }
 
   function paragraphSizes(paragraph) {
-    return [...new Set(paragraph.runs.filter(hasText).map((run) => run.sizeHp / 2).filter((n) => !Number.isNaN(n)))];
+    return [...new Set(paragraph.runs.filter(hasText).filter(knownSize).map((run) => run.sizeHp / 2))];
   }
 
   function checkHeading(paragraphs, spec, codePrefix, out) {
@@ -161,7 +166,8 @@
       font_color: () => "Chữ không phải màu đen.",
       font_size: (p) => `Cỡ chữ ${p.sizePt}, ngoài khoảng ${p.min}-${p.max} mà văn bản hành chính sử dụng.`,
       body_size: (p) => `Nội dung văn bản cỡ ${p.sizePt}, cần ${p.min}-${p.max}.`,
-      font_inherited: (p) => `${p.runs} đoạn chữ kế thừa phông từ kiểu, plugin không xác định được phông của chúng.`,
+      font_inherited: (p) => `${p.runs} đoạn chữ không xác định được phông (kể cả qua kiểu), nên chưa kiểm phông của chúng.`,
+      size_unknown: (p) => `${p.runs} đoạn chữ không xác định được cỡ chữ (kể cả qua kiểu), nên chưa kiểm cỡ chữ của chúng.`,
       national_title_text: (p) => `Quốc hiệu cần viết đúng: ${p.expected}.`,
       national_title_bold: () => "Quốc hiệu cần in đậm.",
       national_title_size: (p) => `Quốc hiệu cỡ ${p.sizes.join("/")}, cần ${p.min}-${p.max}.`,
@@ -183,7 +189,8 @@
       font_color: () => "Text is not black.",
       font_size: (p) => `Font size ${p.sizePt} is outside ${p.min}-${p.max}, the range used by administrative documents.`,
       body_size: (p) => `Body text is ${p.sizePt} pt, expected ${p.min}-${p.max}.`,
-      font_inherited: (p) => `${p.runs} text runs inherit their font from a style; the plugin cannot tell what it is.`,
+      font_inherited: (p) => `The font of ${p.runs} text runs could not be determined, even from styles, so it was not checked.`,
+      size_unknown: (p) => `The font size of ${p.runs} text runs could not be determined, even from styles, so it was not checked.`,
       national_title_text: (p) => `The national title must read exactly: ${p.expected}.`,
       national_title_bold: () => "The national title must be bold.",
       national_title_size: (p) => `National title is ${p.sizes.join("/")} pt, expected ${p.min}-${p.max}.`,
