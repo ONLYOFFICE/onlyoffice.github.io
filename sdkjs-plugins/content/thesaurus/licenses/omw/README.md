@@ -6,6 +6,7 @@ copied here from the same commit.
 
 | Language | File | Used as | License | Source |
 | :--- | :--- | :--- | :--- | :--- |
+| العربية | wns/arb/wn-data-arb.tab | second thesaurus | CC BY-SA 3.0 | Arabic WordNet |
 | Ελληνικά | wns/ell/wn-data-ell.tab | thesaurus | Apache 2.0 | Greek Wordnet, Open Knowledge Greece |
 | Suomi | wns/fin/wn-data-fin.tab | thesaurus | CC BY 3.0 | FinnWordNet, University of Helsinki |
 | עברית | wns/heb/wn-data-heb.tab | thesaurus | Hebrew WordNet License | Hebrew WordNet, Noam Ordan, Shuly Wintner |

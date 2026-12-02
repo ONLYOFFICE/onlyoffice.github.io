@@ -19,7 +19,7 @@ License:        per language, see licenses/libreoffice/README.md
 License File:   licenses/libreoffice/<language folder>/
 
 
-4. Open Multilingual Wordnet - wordnets of Chinese, Dutch, Finnish, Greek, Hebrew, Malay and Portuguese (Brazil), the languages LibreOffice has no thesaurus of. They are not part of the plugin: the plugin downloads the wordnet of a language from https://github.com/omwn/omw-data when the user selects it. Each wordnet has its own authors and license, listed in licenses/omw/README.md.
+4. Open Multilingual Wordnet - wordnets of Chinese, Dutch, Finnish, Greek, Hebrew, Malay and Portuguese (Brazil), the languages LibreOffice has no thesaurus of, and of Arabic, merged with its LibreOffice thesaurus. They are not part of the plugin: the plugin downloads the wordnet of a language from https://github.com/omwn/omw-data when the user selects it. Each wordnet has its own authors and license, listed in licenses/omw/README.md.
 
 License:        per wordnet, see licenses/omw/README.md
 License File:   licenses/omw/<wordnet folder>/

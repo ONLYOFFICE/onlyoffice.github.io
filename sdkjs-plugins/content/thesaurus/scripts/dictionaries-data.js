@@ -23,8 +23,8 @@ export default {
             "locales": [
                 "ar"
             ],
-            "license": "GPL 2+ / LGPL 2.1+ / MPL 1.1+",
-            "source": "Ayaspell, Taha Zerrouki",
+            "license": "GPL 2+ / LGPL 2.1+ / MPL 1.1+; CC BY-SA 3.0",
+            "source": "Ayaspell, Taha Zerrouki; Arabic WordNet",
             "licenseFolder": "licenses/libreoffice/ar",
             "thesaurus": {
                 "source": "libreoffice",
@@ -32,6 +32,17 @@ export default {
                 "path": "ar/th_ar.dat",
                 "size": 635325
             },
+            "moreThesauri": [
+                {
+                    "source": "omw",
+                    "format": "omw",
+                    "path": "wns/arb/wn-data-arb.tab",
+                    "size": 1928339,
+                    "license": "CC BY-SA 3.0",
+                    "author": "Arabic WordNet",
+                    "stripMarks": true
+                }
+            ],
             "hunspell": {
                 "source": "libreoffice",
                 "aff": {

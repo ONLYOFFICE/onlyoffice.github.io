@@ -63,7 +63,9 @@ import * as store from "./store.js";
  * @property {ThesaurusFormat} format
  * @property {string} path
  * @property {number} size
- * @property {boolean} [stripMarks] - remove Hebrew vowel points from the words
+ * @property {boolean} [stripMarks] - remove Hebrew and Arabic vowel marks from the words
+ * @property {string} [license] - of a second thesaurus: its license
+ * @property {string} [author] - of a second thesaurus: who made it
  */
 
 /**
@@ -84,6 +86,7 @@ import * as store from "./store.js";
  * @property {string} source
  * @property {string} licenseFolder
  * @property {ThesaurusFile} thesaurus
+ * @property {ThesaurusFile[]} [moreThesauri] - merged with the first on install (ar: Arabic WordNet)
  * @property {HunspellFiles} [hunspell] - none where the words are not brought to their base form
  */
 
@@ -125,21 +128,31 @@ function fileUrl(source, path) {
  * @returns {string}
  */
 function revision(lang) {
-    let r = SOURCES[lang.thesaurus.source].commit;
-    if (lang.hunspell && lang.hunspell.source !== lang.thesaurus.source) {
-        r += "+" + SOURCES[lang.hunspell.source].commit;
+    /** @type {string[]} */
+    const used = [];
+    for (const t of thesauriOf(lang)) {
+        if (used.indexOf(t.source) < 0) used.push(t.source);
     }
-    return r;
+    if (lang.hunspell && used.indexOf(lang.hunspell.source) < 0) used.push(lang.hunspell.source);
+    return used.map((s) => SOURCES[s].commit).join("+");
 }
 
 /**
- * The files a language downloads here: the thesaurus and, where words can
+ * @param {Language} lang
+ * @returns {ThesaurusFile[]} the thesaurus, then the ones merged with it
+ */
+function thesauriOf(lang) {
+    return [lang.thesaurus].concat(lang.moreThesauri || []);
+}
+
+/**
+ * The files a language downloads here: its thesauri and, where words can
  * be brought to their base form, the Hunspell dictionary.
  * @param {Language} lang
  * @returns {{url: string, size: number}[]}
  */
 function filesOf(lang) {
-    const files = [{ url: fileUrl(lang.thesaurus.source, lang.thesaurus.path), size: lang.thesaurus.size }];
+    const files = thesauriOf(lang).map((t) => ({ url: fileUrl(t.source, t.path), size: t.size }));
     const h = lang.hunspell;
     if (h && isHunspellAvailable()) {
         files.push({ url: fileUrl(h.source, h.aff.path), size: h.aff.size });
@@ -220,7 +233,8 @@ export async function installedLanguages() {
  */
 export async function install(lang, onProgress) {
     const files = filesOf(lang);
-    const withHunspell = files.length === 3;
+    const thesauri = thesauriOf(lang);
+    const withHunspell = files.length === thesauri.length + 2;
     const total = files.reduce((s, f) => s + f.size, 0);
     let before = 0;
     /** @type {Uint8Array[]} */
@@ -239,13 +253,13 @@ export async function install(lang, onProgress) {
     await store.removeLanguage(lang.id);
     hunspellByLang.delete(lang.id);
     try {
-        const entries = readThesaurus(lang.thesaurus, bytes[0]);
+        const entries = mergeEntries(thesauri.map((t, i) => readThesaurus(t, bytes[i])));
         for (let i = 0; i < entries.length; i += BATCH) {
             await store.putEntries(lang.id, entries.slice(i, i + BATCH));
             onProgress("prepare", Math.min(1, (i + BATCH) / entries.length));
         }
         if (withHunspell) {
-            const utf8 = hunspellToUtf8(bytes[1], bytes[2]);
+            const utf8 = hunspellToUtf8(bytes[thesauri.length], bytes[thesauri.length + 1]);
             await store.putFile(lang.id + ".aff", utf8.aff);
             await store.putFile(lang.id + ".dic", utf8.dic);
         }
@@ -282,14 +296,28 @@ function readThesaurus(file, bytes) {
  * @returns {ThesaurusEntry[]}
  */
 function collectEntries(text) {
+    return mergeEntries([readMyThes(text)]);
+}
+
+/**
+ * Puts entries of the same key together, the meanings of the first list
+ * first: the thesaurus of a language, then the one merged with it.
+ * @param {Iterable<ThesaurusEntry>[]} lists
+ * @returns {ThesaurusEntry[]}
+ */
+export function mergeEntries(lists) {
     /** @type {Map<string, ThesaurusEntry>} */
     const byKey = new Map();
-    for (const entry of readMyThes(text)) {
-        const had = byKey.get(entry.key);
-        if (had) {
-            had.senses = had.senses.concat(entry.senses);
-        } else {
-            byKey.set(entry.key, entry);
+    for (const list of lists) {
+        for (const entry of list) {
+            let had = byKey.get(entry.key);
+            if (!had) {
+                had = { key: entry.key, word: entry.word, senses: [] };
+                byKey.set(entry.key, had);
+            }
+            for (const sense of entry.senses) {
+                if (had.senses.indexOf(sense) < 0) had.senses.push(sense);
+            }
         }
     }
     return Array.from(byKey.values());

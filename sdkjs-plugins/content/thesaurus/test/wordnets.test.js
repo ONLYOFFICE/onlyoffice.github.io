@@ -49,6 +49,17 @@ describe("readOmw", () => {
         const entries = readOmw(heb, { stripMarks: true });
         expect(synonymsOf(entries, "ישות")).toEqual([["noun", ["הויה"]]]);
     });
+
+    it("removes Arabic vowel marks when asked, and reads only the lemmas", () => {
+        const arb = [
+            "02853224-n\tarb:lemma\tبَيْت",
+            "02853224-n\tarb:lemma:root\tبيت",
+            "02853224-n\tarb:lemma\tمَنْزِل",
+            "02853224-n\tarb:lemma:brokenPlural\tبُيُوت",
+        ].join("\n");
+        const entries = readOmw(arb, { stripMarks: true });
+        expect(synonymsOf(entries, "بيت")).toEqual([["noun", ["منزل"]]]);
+    });
 });
 
 describe("readSudachi", () => {

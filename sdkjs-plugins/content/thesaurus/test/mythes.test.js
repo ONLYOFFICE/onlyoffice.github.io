@@ -100,4 +100,9 @@ describe("normalizeKey", () => {
     it("lower-cases and collapses spaces", () => {
         expect(normalizeKey("  New   York ")).toBe("new york");
     });
+
+    it("drops Arabic vowel marks and the tatweel", () => {
+        expect(normalizeKey("تحابّ")).toBe("تحاب");
+        expect(normalizeKey("كَبِيــر")).toBe("كبير");
+    });
 });

@@ -123,12 +123,18 @@ export function* readMyThes(text) {
 }
 
 /**
+ * Arabic vowel marks (harakat, shadda, sukun, dagger alif) and the tatweel:
+ * written in some headwords ("تحابّ") and rarely in the text people type.
+ */
+export const ARABIC_MARKS = /[\u0640\u064B-\u065F\u0670]/g;
+
+/**
  * The key a word is stored and looked up by.
  * @param {string} word
  * @returns {string}
  */
 export function normalizeKey(word) {
-    return word.normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();
+    return word.normalize("NFC").replace(ARABIC_MARKS, "").replace(/\s+/g, " ").trim().toLowerCase();
 }
 
 /**

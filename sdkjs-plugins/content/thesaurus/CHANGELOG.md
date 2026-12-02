@@ -18,7 +18,7 @@
 
 ## 2.0.0
 
-* Synonyms and antonyms for 36 languages: 28 from the LibreOffice thesauri; Chinese, Dutch, Finnish, Greek, Hebrew, Malay and Portuguese (Brazil) from the Open Multilingual Wordnet; Japanese from the Sudachi synonym dictionary. The dictionary of a language is downloaded when it is selected and kept in the browser; it works offline after that.
+* Synonyms and antonyms for 36 languages: 28 from the LibreOffice thesauri; Chinese, Dutch, Finnish, Greek, Hebrew, Malay and Portuguese (Brazil) from the Open Multilingual Wordnet; Arabic from both its LibreOffice thesaurus and the Arabic WordNet; Japanese from the Sudachi synonym dictionary. The dictionary of a language is downloaded when it is selected and kept in the browser; it works offline after that.
 * Inflected words are found by their base form (Hunspell): "casas" finds "casa".
 * Synonyms and antonyms online: German from Wiktionary, French from JeuxDeMots and Wiktionnaire, Italian from Wikizionario, Spanish from Wikcionario. Online answers are kept in the browser for a month.
 * UI improvements.

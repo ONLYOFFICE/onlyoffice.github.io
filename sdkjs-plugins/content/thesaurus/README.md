@@ -23,7 +23,7 @@ A downloaded dictionary can be removed with "Delete the dictionary" under the re
 
 Arabic, Bulgarian, Catalan, Chinese (Simplified), Czech, Danish, Dutch, English, Esperanto, Finnish, French, Galician, German, Greek, Guarani, Hebrew, Hungarian, Icelandic, Indonesian, Italian, Japanese, Malay, Marathi, Nepali, Norwegian Bokmål, Polish, Portuguese (Brazil), Portuguese (Portugal), Romanian, Russian, Slovak, Slovenian, Spanish, Swedish, Thai, Ukrainian.
 
-The wordnets give synonyms only, no antonyms. Words of Chinese, Finnish, Greek, Hebrew, Japanese and Malay are looked up as they are written, without finding the base form.
+Arabic has two dictionaries in one: the LibreOffice thesaurus and the Arabic WordNet, downloaded together and merged; Arabic vowel marks are ignored when a word is looked up. The wordnets give synonyms only, no antonyms. Words of Chinese, Finnish, Greek, Hebrew, Japanese and Malay are looked up as they are written, without finding the base form.
 
 Each dictionary has its own authors and license; they are listed in [licenses/libreoffice/README.md](licenses/libreoffice/README.md), [licenses/omw/README.md](licenses/omw/README.md) and [licenses/sudachi/README.md](licenses/sudachi/README.md), and shown under the results.
 

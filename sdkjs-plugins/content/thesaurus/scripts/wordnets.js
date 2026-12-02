@@ -41,7 +41,7 @@
  * way.
  */
 
-import { normalizeKey } from "./mythes.js";
+import { ARABIC_MARKS, normalizeKey } from "./mythes.js";
 
 /** @typedef {import("./mythes.js").ThesaurusEntry} ThesaurusEntry */
 
@@ -53,7 +53,7 @@ const HEBREW_MARKS = /[֑-ׇֽֿׁׂׅׄ]/g;
 
 /**
  * @typedef {Object} WordnetOptions
- * @property {boolean} [stripMarks] - remove Hebrew vowel points from words
+ * @property {boolean} [stripMarks] - remove Hebrew and Arabic vowel marks from words
  */
 
 /**
@@ -71,7 +71,7 @@ const CJK_JOIN = /([㐀-鿿豈-﫿])\+(?=[㐀-鿿豈-﫿])/g;
  */
 function cleanWord(word, stripMarks) {
     let w = word.replace(/_/g, " ").replace(/\|/g, " ").replace(CJK_JOIN, "$1");
-    if (stripMarks) w = w.replace(HEBREW_MARKS, "");
+    if (stripMarks) w = w.replace(HEBREW_MARKS, "").replace(ARABIC_MARKS, "");
     return w.normalize("NFC").replace(/\s+/g, " ").trim();
 }
 

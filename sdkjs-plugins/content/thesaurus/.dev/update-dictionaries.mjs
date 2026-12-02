@@ -42,7 +42,10 @@ const SOURCES = {
  * locales - editor UI languages that pick this dictionary by default
  * th      - a MyThes thesaurus of LibreOffice, or
  * omw     - a wordnet of OMW (wn-data-*.tab, under wns/), or
- * sudachi - the Sudachi synonym file
+ * sudachi - the Sudachi synonym file;
+ *           th and omw together: the wordnet is a second thesaurus, merged
+ *           with the first when the language is installed; omwLicense and
+ *           omwSource are its license and makers (ar: Arabic WordNet)
  * aff/dic - the LibreOffice Hunspell dictionary used to find base forms;
  *           none where the language has none, its words do not inflect, or
  *           the dictionary lists every form as a word of its own and so
@@ -54,13 +57,15 @@ const SOURCES = {
  * omwDocs, sudachiDocs - the same for licenses/omw/ and licenses/sudachi/
  * stemEndings - endings added to the stems Hunspell gives, which are bare
  *           roots where the thesaurus has whole words: eo "abel" -> "abelo"
- * stripMarks - remove Hebrew vowel points: the wordnet writes them, the
- *           text people type has none
+ * stripMarks - remove Hebrew and Arabic vowel marks from the wordnet: it
+ *           writes them, the text people type has none
  */
 const LANGUAGES = [
     { id: "ar", name: "العربية", locales: ["ar"], th: "ar/th_ar.dat", aff: "ar/ar.aff", dic: "ar/ar.dic",
         license: "GPL 2+ / LGPL 2.1+ / MPL 1.1+", source: "Ayaspell, Taha Zerrouki",
-        docs: ["ar/COPYING.txt", "ar/README_ar.txt", "ar/AUTHORS.txt"] },
+        docs: ["ar/COPYING.txt", "ar/README_ar.txt", "ar/AUTHORS.txt"],
+        omw: "arb/wn-data-arb.tab", omwLicense: "CC BY-SA 3.0", omwSource: "Arabic WordNet", stripMarks: true,
+        omwDocs: ["arb/LICENSE", "arb/README", "arb/citation.bib"] },
     { id: "bg", name: "Български", locales: ["bg"], th: "bg_BG/th_bg_BG_v2.dat", aff: "bg_BG/bg_BG.aff", dic: "bg_BG/bg_BG.dic",
         license: "GPL 2", source: "Radostin Radnev",
         docs: ["bg_BG/COPYING", "bg_BG/README_th_bg_BG_v2.txt"] },
@@ -236,12 +241,13 @@ async function main() {
         const kind = l.th ? "libreoffice" : l.omw ? "omw" : "sudachi";
         const path = SOURCES[kind].prefix + (l.th || l.omw || l.sudachi);
         const folder = kind === "sudachi" ? "sudachi" : kind + "/" + (l.th || l.omw).split("/")[0];
+        const second = !!(l.th && l.omw);
         const out = {
             id: l.id,
             name: l.name,
             locales: l.locales,
-            license: l.license,
-            source: l.source,
+            license: second ? l.license + "; " + l.omwLicense : l.license,
+            source: second ? l.source + "; " + l.omwSource : l.source,
             licenseFolder: "licenses/" + folder,
             thesaurus: {
                 source: kind,
@@ -250,7 +256,20 @@ async function main() {
                 size: size[kind](l.th || l.omw || l.sudachi),
             },
         };
-        if (l.stripMarks) out.thesaurus.stripMarks = true;
+        if (second) {
+            const more = {
+                source: "omw",
+                format: "omw",
+                path: SOURCES.omw.prefix + l.omw,
+                size: size.omw(l.omw),
+                license: l.omwLicense,
+                author: l.omwSource,
+            };
+            if (l.stripMarks) more.stripMarks = true;
+            out.moreThesauri = [more];
+        } else if (l.stripMarks) {
+            out.thesaurus.stripMarks = true;
+        }
         if (l.aff) {
             out.hunspell = {
                 source: "libreoffice",
@@ -297,8 +316,13 @@ async function main() {
         }
         const rows = languages
             .map((l) => {
+                const first = LANGUAGES.find((x) => x.id === l.id);
                 if (l.thesaurus.source === name) {
-                    return `| ${l.name} | ${l.thesaurus.path} | thesaurus | ${l.license} | ${l.source} |`;
+                    return `| ${l.name} | ${l.thesaurus.path} | thesaurus | ${first.license} | ${first.source} |`;
+                }
+                const more = (l.moreThesauri || []).find((t) => t.source === name);
+                if (more) {
+                    return `| ${l.name} | ${more.path} | second thesaurus | ${more.license} | ${more.author} |`;
                 }
                 if (l.hunspell && l.hunspell.source === name) {
                     return `| ${l.name} | ${l.hunspell.dic.path} | Hunspell dictionary | see its readme | |`;
