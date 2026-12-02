@@ -59,7 +59,7 @@
  */
 
 const DB_NAME = "onlyoffice-thesaurus";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 /** @type {Promise<IDBDatabase> | null} */
 let dbPromise = null;
@@ -92,6 +92,9 @@ function openDb() {
             }
             if (!db.objectStoreNames.contains("files")) {
                 db.createObjectStore("files", { keyPath: "id" });
+            }
+            if (!db.objectStoreNames.contains("online")) {
+                db.createObjectStore("online", { keyPath: ["source", "word"] });
             }
         };
         request.onsuccess = function () {
@@ -245,5 +248,53 @@ export async function removeLanguage(lang) {
     tx.objectStore("entries").delete(langRange(lang));
     tx.objectStore("files").delete(lang + ".aff");
     tx.objectStore("files").delete(lang + ".dic");
+    return done(tx);
+}
+
+/**
+ * The answer an online thesaurus gave for a word, kept to ask it only once.
+ * @typedef {Object} OnlineRecord
+ * @property {string} source - "fr-jdm", "fr-wikt"
+ * @property {string} word - the word as looked up
+ * @property {number} time - when it was asked, ms since the epoch
+ * @property {any} results
+ */
+
+/**
+ * @param {string} source
+ * @param {string} word
+ * @returns {Promise<OnlineRecord | undefined>}
+ */
+export async function getOnline(source, word) {
+    const db = await openDb();
+    return result(db.transaction("online").objectStore("online").get([source, word]));
+}
+
+/**
+ * @param {OnlineRecord} record
+ * @returns {Promise<void>}
+ */
+export async function putOnline(record) {
+    const db = await openDb();
+    const tx = db.transaction("online", "readwrite");
+    tx.objectStore("online").put(record);
+    return done(tx);
+}
+
+/**
+ * Removes the online answers asked before a time.
+ * @param {number} before - ms since the epoch
+ * @returns {Promise<void>}
+ */
+export async function pruneOnline(before) {
+    const db = await openDb();
+    const tx = db.transaction("online", "readwrite");
+    const request = tx.objectStore("online").openCursor();
+    request.onsuccess = function () {
+        const cursor = request.result;
+        if (!cursor) return;
+        if (!(cursor.value.time >= before)) cursor.delete();
+        cursor.continue();
+    };
     return done(tx);
 }

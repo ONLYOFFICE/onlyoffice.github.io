@@ -55,10 +55,94 @@ import {
 } from "./dictionaries.js";
 import { isStoreAvailable } from "./store.js";
 import { BHT_KEY_URL, BHT_SITE_URL, BhtError, getBhtKey, setBhtKey, lookupBht } from "./bht.js";
+import { WIKT_LICENSE_URL, WiktError } from "./wiktionary.js";
+import { WIKT_SITE_URL, lookupWiktionnaire, pageUrl as wiktPage } from "./wiktionnaire.js";
+import { WIKC_SITE_URL, lookupWikcionario, pageUrl as wikcPage } from "./wikcionario.js";
+import { DE_WIKT_SITE_URL, lookupDeWiktionary, pageUrl as deWiktPage } from "./wiktionary-de.js";
+import { IT_WIKT_SITE_URL, lookupItWiktionary, pageUrl as itWiktPage } from "./wiktionary-it.js";
+import { JDM_SITE_URL, JdmError, lookupJeuxDeMots, pageUrl as jdmPage } from "./jeuxdemots.js";
+import { cachedLookup } from "./online-cache.js";
 
 
 (function (window) {
     const BHT_ID = "en-bht";
+    /** The thesauri looked up online, not downloaded: their dictionary language. */
+    /** @type {Record<string, string>} */
+    const ONLINE = { "en-bht": "en", "de-wikt": "de", "fr-jdm": "fr", "fr-wikt": "fr", "es-wikc": "es", "it-wikt": "it" };
+
+    /**
+     * The online thesauri that need no key. The footer names the source,
+     * links the page of the word and the license: CC BY-SA asks for it,
+     * and JeuxDeMots was promised it.
+     * @typedef {Object} OpenSource
+     * @property {string} name
+     * @property {string} owner - shown after the name, "" for none
+     * @property {string} site
+     * @property {(title: string) => string} page
+     * @property {string} license
+     * @property {string} licenseUrl
+     * @property {(word: string) => Promise<LookupResult[]>} lookup
+     * @property {string} limitText
+     * @property {string} downText
+     */
+    /** @type {Record<string, OpenSource>} */
+    const OPEN_SOURCES = {
+        "de-wikt": {
+            name: "Wiktionary",
+            owner: "",
+            site: DE_WIKT_SITE_URL,
+            page: deWiktPage,
+            license: "CC BY-SA 4.0",
+            licenseUrl: WIKT_LICENSE_URL + "deed.de",
+            lookup: lookupDeWiktionary,
+            limitText: "Wiktionary asks to wait. Try again in a minute.",
+            downText: "Wiktionary does not answer. Check the connection and try again.",
+        },
+        "fr-jdm": {
+            name: "JeuxDeMots",
+            owner: "LIRMM",
+            site: JDM_SITE_URL,
+            page: jdmPage,
+            license: "CC0",
+            licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/deed.fr",
+            lookup: lookupJeuxDeMots,
+            limitText: "JeuxDeMots asks to wait. Try again in a minute.",
+            downText: "JeuxDeMots does not answer. Check the connection and try again.",
+        },
+        "fr-wikt": {
+            name: "Wiktionnaire",
+            owner: "",
+            site: WIKT_SITE_URL,
+            page: wiktPage,
+            license: "CC BY-SA 4.0",
+            licenseUrl: WIKT_LICENSE_URL + "deed.fr",
+            lookup: lookupWiktionnaire,
+            limitText: "Wiktionnaire asks to wait. Try again in a minute.",
+            downText: "Wiktionnaire does not answer. Check the connection and try again.",
+        },
+        "es-wikc": {
+            name: "Wikcionario",
+            owner: "",
+            site: WIKC_SITE_URL,
+            page: wikcPage,
+            license: "CC BY-SA 4.0",
+            licenseUrl: WIKT_LICENSE_URL + "deed.es",
+            lookup: lookupWikcionario,
+            limitText: "Wikcionario asks to wait. Try again in a minute.",
+            downText: "Wikcionario does not answer. Check the connection and try again.",
+        },
+        "it-wikt": {
+            name: "Wikizionario",
+            owner: "",
+            site: IT_WIKT_SITE_URL,
+            page: itWiktPage,
+            license: "CC BY-SA 4.0",
+            licenseUrl: WIKT_LICENSE_URL + "deed.it",
+            lookup: lookupItWiktionary,
+            limitText: "Wikizionario asks to wait. Try again in a minute.",
+            downText: "Wikizionario does not answer. Check the connection and try again.",
+        },
+    };
     const LANGUAGE_STORAGE_KEY = "Thesaurus_Language";
     /** Longer selections are not a word to look up. */
     const MAX_WORD_LENGTH = 100;
@@ -117,6 +201,8 @@ import { BHT_KEY_URL, BHT_SITE_URL, BhtError, getBhtKey, setBhtKey, lookupBht } 
         /** Lookups answer out of order; only the latest one is shown. */
         lookupId: 0,
         storeAvailable: isStoreAvailable(),
+        /** The page of the online thesaurus the results on screen come from, linked in the footer. */
+        onlineTitle: "",
     };
 
     // ---- language list ---------------------------------------------------
@@ -136,6 +222,19 @@ import { BHT_KEY_URL, BHT_SITE_URL, BhtError, getBhtKey, setBhtKey, lookupBht } 
             .map((l) => [l.id, l.name + (state.installed.has(l.id) ? "  ✓" : "")]);
         const englishIndex = items.findIndex((i) => i[0] === "en");
         items.splice(englishIndex + 1, 0, [BHT_ID, "English — Big Huge Thesaurus (" + tr("online") + ")"]);
+        const frenchIndex = items.findIndex((i) => i[0] === "fr");
+        items.splice(
+            frenchIndex + 1,
+            0,
+            ["fr-jdm", "Français — JeuxDeMots (" + tr("online") + ")"],
+            ["fr-wikt", "Français — Wiktionnaire (" + tr("online") + ")"],
+        );
+        const germanIndex = items.findIndex((i) => i[0] === "de");
+        items.splice(germanIndex + 1, 0, ["de-wikt", "Deutsch — Wiktionary (" + tr("online") + ")"]);
+        const italianIndex = items.findIndex((i) => i[0] === "it");
+        items.splice(italianIndex + 1, 0, ["it-wikt", "Italiano — Wikizionario (" + tr("online") + ")"]);
+        const spanishIndex = items.findIndex((i) => i[0] === "es");
+        items.splice(spanishIndex + 1, 0, ["es-wikc", "Español — Wikcionario (" + tr("online") + ")"]);
         languageSelect.clearItems();
         languageSelect.addItems(items, state.lang);
     }
@@ -147,7 +246,7 @@ import { BHT_KEY_URL, BHT_SITE_URL, BhtError, getBhtKey, setBhtKey, lookupBht } 
         } catch (e) {
             // No storage: fall back to the editor's language.
         }
-        if (saved === BHT_ID || getLanguage(saved)) return saved;
+        if (ONLINE[saved] || getLanguage(saved)) return saved;
         const byLocale = languageForLocale(window.Asc.plugin.info.lang || "");
         return byLocale ? byLocale.id : "en";
     }
@@ -171,10 +270,16 @@ import { BHT_KEY_URL, BHT_SITE_URL, BhtError, getBhtKey, setBhtKey, lookupBht } 
     function setLanguage(id, startDownload) {
         state.lang = id;
         state.shownWord = "";
+        state.onlineTitle = "";
         clearResults();
         elements.bhtPanel.classList.toggle("hidden", id !== BHT_ID);
         updateFooter();
 
+        if (OPEN_SOURCES[id]) {
+            hideStatus();
+            search();
+            return;
+        }
         if (id === BHT_ID) {
             hideStatus();
             keyField.setValue(getBhtKey());
@@ -185,7 +290,7 @@ import { BHT_KEY_URL, BHT_SITE_URL, BhtError, getBhtKey, setBhtKey, lookupBht } 
         const lang = getLanguage(id);
         if (!lang) return;
         if (!state.storeAvailable) {
-            showStatus(tr("This browser cannot keep dictionaries, so only the online English thesaurus works here."), false);
+            showStatus(tr("This browser cannot keep dictionaries, so only the online thesauri work here."), false);
             return;
         }
         if (state.installed.has(id)) {
@@ -284,18 +389,45 @@ import { BHT_KEY_URL, BHT_SITE_URL, BhtError, getBhtKey, setBhtKey, lookupBht } 
         elements.statusWrapper.classList.add("hidden");
     }
 
+    /**
+     * @param {string} href
+     * @param {string} text
+     * @returns {HTMLAnchorElement}
+     */
+    function externalLink(href, text) {
+        const a = document.createElement("a");
+        a.href = href;
+        a.target = "_blank";
+        a.rel = "noopener";
+        a.className = "link";
+        a.textContent = text;
+        return a;
+    }
+
     function updateFooter() {
         const source = elements.sourceText;
         source.textContent = "";
+        const open = OPEN_SOURCES[state.lang];
+        if (open) {
+            const title = state.onlineTitle;
+            const lang = ONLINE[state.lang];
+            const quoted =
+                lang === "fr" ? "« " + title + " »" : lang === "de" ? "„" + title + "“" : "«" + title + "»";
+            source.appendChild(document.createTextNode(tr("Source:") + " "));
+            source.appendChild(
+                externalLink(title ? open.page(title) : open.site, title ? open.name + ", " + quoted : open.name),
+            );
+            if (open.owner) source.appendChild(document.createTextNode(" (" + open.owner + ")"));
+            source.appendChild(document.createTextNode(". " + tr("License:") + " "));
+            source.appendChild(externalLink(open.licenseUrl, open.license));
+            source.appendChild(document.createTextNode("."));
+            elements.removeLink.classList.add("hidden");
+            elements.footer.classList.remove("hidden");
+            return;
+        }
         if (state.lang === BHT_ID) {
             source.appendChild(document.createTextNode(tr("Source:") + " "));
-            const a = document.createElement("a");
-            a.href = BHT_SITE_URL;
-            a.target = "_blank";
-            a.rel = "noopener";
-            a.className = "link";
-            a.textContent = "Big Huge Thesaurus";
-            source.appendChild(a);
+            source.appendChild(externalLink(BHT_SITE_URL, "Big Huge Thesaurus"));
             elements.removeLink.classList.add("hidden");
             elements.footer.classList.remove("hidden");
             return;
@@ -332,7 +464,9 @@ import { BHT_KEY_URL, BHT_SITE_URL, BhtError, getBhtKey, setBhtKey, lookupBht } 
         /** @type {LookupResult[]} */
         let results = [];
         try {
-            if (lang === BHT_ID) {
+            if (OPEN_SOURCES[lang]) {
+                results = await cachedLookup(lang, word, OPEN_SOURCES[lang].lookup);
+            } else if (lang === BHT_ID) {
                 const key = getBhtKey();
                 if (!key) {
                     showStatus(tr("Enter your API key to look words up."), false);
@@ -356,14 +490,21 @@ import { BHT_KEY_URL, BHT_SITE_URL, BhtError, getBhtKey, setBhtKey, lookupBht } 
                           : tr("Big Huge Thesaurus does not answer. Check the connection and try again."),
                     false,
                 );
+            } else if ((e instanceof WiktError || e instanceof JdmError) && OPEN_SOURCES[lang]) {
+                const open = OPEN_SOURCES[lang];
+                showStatus(tr(e.code === "limit" ? open.limitText : open.downText), false);
             } else {
                 console.error("Thesaurus: lookup failed", e);
             }
             return;
         }
         if (id !== state.lookupId || lang !== state.lang) return;
-        if (lang === BHT_ID) hideStatus();
+        if (ONLINE[lang]) hideStatus();
         state.shownWord = word;
+        if (OPEN_SOURCES[lang]) {
+            state.onlineTitle = results.length ? results[0].word : "";
+            updateFooter();
+        }
         renderResults(results);
     }
 
@@ -387,7 +528,7 @@ import { BHT_KEY_URL, BHT_SITE_URL, BhtError, getBhtKey, setBhtKey, lookupBht } 
             // The words are in the dictionary's language: the browser picks
             // the right glyphs for it (Japanese and Chinese differ), and
             // Hebrew and Arabic run right to left.
-            section.lang = state.lang === BHT_ID ? "en" : state.lang;
+            section.lang = ONLINE[state.lang] || state.lang;
             const title = document.createElement("div");
             title.className = "result-title";
             title.dir = "auto";
