@@ -31,32 +31,69 @@
 -->
 <!DOCTYPE html>
 <html lang="en">
-	<head>
-		<meta charset="UTF-8">
-		<title>synonim</title>		
-		<script type="text/javascript" src="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins.js"></script>
-		<script type="text/javascript" src="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins-ui.js"></script>
-		<link rel="stylesheet" href="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins.css">
-		
-		<script src="vendor/jquery/jquery-3.7.1.min.js"></script>
-		<script src="scripts/synonim.js"></script>
-		<link rel="stylesheet" href="resources/css/plugin_style.css">
-		<link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
-	</head>
-	<body class='body'>
-		<div id="synonimresult_id" class = "input-field">
-			<input type="text" class = "input-synonim form-control" name="q" id = "inp_search" placeholder="Search" autocomplete="off" spellcheck="false">
-			<button class = "btn-text-default" style="max-width: 70px;" id ="btn_search">Lookup</button>
-			<button class = "btn-text-default" style="max-width: 50px;" id="btn_showApiKey">ApiKey</button>
-		</div>
-		<div id="div_ApiKey" style="display: none; padding-top: 10px;">
-			<div class = "input-field">
-				<input type="text" class = "input-synonim form-control" title="Enter your ApiKey" name="ApiKey" id = "inp_ApiKey" autocomplete="off" spellcheck="false">
-				<button class = "btn-text-default" id ="btn_enterApiKey">Ok</button>
-			</div>
-		</div>
-		<div id="scrollable-container-id" class='content-items'>
-			<div id = "global" class="global defaultlable"></div>
-		</div>		
-	</body>
+<head>
+    <meta charset="UTF-8">
+    <title>Thesaurus</title>
+    <link rel="stylesheet" href="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins.css">
+    <link rel="stylesheet" href="resources/css/components.css">
+    <link rel="stylesheet" href="resources/css/styles.css">
+    <style id="componentsStyles"></style>
+    <style id="pluginStyles"></style>
+    <script src="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins.js"></script>
+    <script type="module" src="scripts/index.js"></script>
+    <script nomodule>
+        window.Asc.plugin.init = function () {
+            document.getElementById("content").textContent = "This browser is too old for the Thesaurus plugin.";
+        };
+    </script>
+</head>
+<body class="noselect" spellcheck="false">
+    <div id="loader" class="loader-container loader-container-main hidden">
+        <div class="loader-bg"></div>
+        <div class="loader-body">
+            <svg class="loader-image" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
+                <circle cx="10" cy="10" fill="none" stroke="currentColor" stroke-width="1.5" r="7.25"
+                    stroke-dasharray="160%, 40%" />
+            </svg>
+            <div class="loader-title"></div>
+        </div>
+    </div>
+
+    <div id="content">
+        <div id="languageWrapper">
+            <label class="i18n">Language</label>
+            <div id="languageSelect"></div>
+        </div>
+
+        <div id="bhtPanel" class="hidden">
+            <p>
+                <span class="i18n">Big Huge Thesaurus looks up English words online with your own API key.</span>
+            </p>
+            <p>
+                <a id="bhtKeyLink" class="link i18n" target="_blank" rel="noopener">Get a free API key</a>
+            </p>
+            <div class="row">
+                <input id="bhtKeyField" type="text" class="i18n" placeholder="API key" autocomplete="off">
+                <button id="bhtSaveBtn" class="i18n">Save</button>
+            </div>
+        </div>
+
+        <div id="searchWrapper" class="row">
+            <input id="searchField" type="text" class="i18n" placeholder="Enter a word" autocomplete="off">
+            <button id="searchBtn" class="i18n">Lookup</button>
+        </div>
+
+        <div id="statusWrapper" class="hidden">
+            <div id="statusText"></div>
+            <button id="downloadBtn" class="i18n hidden">Download</button>
+        </div>
+
+        <div id="results"></div>
+
+        <div id="footer" class="hidden">
+            <div id="sourceText"></div>
+            <span id="removeLink" class="link i18n hidden" tabindex="0" role="button">Delete the dictionary</span>
+        </div>
+    </div>
+</body>
 </html>

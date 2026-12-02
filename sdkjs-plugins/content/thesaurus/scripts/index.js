@@ -1,0 +1,621 @@
+/*
+ * (c) Copyright Ascensio System SIA 2010-2026
+ *
+ * This program is a free software product. You can redistribute it and/or
+ * modify it under the terms of the GNU Affero General Public License (AGPL)
+ * version 3 as published by the Free Software Foundation. In accordance with
+ * Section 7(a) of the GNU AGPL its Section 15 shall be amended to the effect
+ * that Ascensio System SIA expressly excludes the warranty of non-infringement
+ * of any third-party rights.
+ *
+ * This program is distributed WITHOUT ANY WARRANTY; without even the implied
+ * warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR  PURPOSE. For
+ * details, see the GNU AGPL at: http://www.gnu.org/licenses/agpl-3.0.html
+ *
+ * You can contact Ascensio System SIA at 20A-6 Ernesta Birznieka-Upish
+ * street, Riga, Latvia, EU, LV-1050.
+ *
+ * The  interactive user interfaces in modified source and object code versions
+ * of the Program must display Appropriate Legal Notices, as required under
+ * Section 5 of the GNU AGPL version 3.
+ *
+ * Pursuant to Section 7(b) of the License you must retain the original Product
+ * logo when distributing the program. Pursuant to Section 7(e) we decline to
+ * grant you any rights under trademark law for use of our trademarks.
+ *
+ * All the Product's GUI elements, including illustrations and icon sets, as
+ * well as technical writing content are licensed under the terms of the
+ * Creative Commons Attribution-ShareAlike 4.0 International. See the License
+ * terms at http://creativecommons.org/licenses/by-sa/4.0/legalcode
+ *
+ */
+
+// @ts-check
+
+/** @typedef {import("@onlyoffice/doceditor-plugin-types").AscTheme} AscTheme */
+/** @typedef {import("./mythes.js").Sense} Sense */
+/** @typedef {import("./mythes.js").Term} Term */
+/** @typedef {import("./dictionaries.js").LookupResult} LookupResult */
+/** @typedef {import("./dictionaries.js").Language} Language */
+
+import { SelectBox } from "./components/selectbox.js";
+import { InputField } from "./components/input.js";
+import { Button } from "./components/button.js";
+import { Loader } from "./components/loader.js";
+import { Theme } from "./components/theme.js";
+import {
+    LANGUAGES,
+    getLanguage,
+    languageForLocale,
+    downloadSize,
+    installedLanguages,
+    install,
+    uninstall,
+    lookup,
+} from "./dictionaries.js";
+import { isStoreAvailable } from "./store.js";
+import { BHT_KEY_URL, BHT_SITE_URL, BhtError, getBhtKey, setBhtKey, lookupBht } from "./bht.js";
+
+
+(function (window) {
+    const BHT_ID = "en-bht";
+    const LANGUAGE_STORAGE_KEY = "Thesaurus_Language";
+    /** Longer selections are not a word to look up. */
+    const MAX_WORD_LENGTH = 100;
+
+    /** @param {string} text */
+    function tr(text) {
+        return window.Asc.plugin.tr(text);
+    }
+
+    /**
+     * @param {string} id
+     * @returns {HTMLElement}
+     */
+    function byId(id) {
+        const el = document.getElementById(id);
+        if (!el) throw new Error("No element #" + id);
+        return el;
+    }
+
+    const elements = {
+        bhtPanel: byId("bhtPanel"),
+        bhtKeyLink: /** @type {HTMLAnchorElement} */ (byId("bhtKeyLink")),
+        statusWrapper: byId("statusWrapper"),
+        statusText: byId("statusText"),
+        results: byId("results"),
+        footer: byId("footer"),
+        sourceText: byId("sourceText"),
+        removeLink: byId("removeLink"),
+    };
+    elements.bhtKeyLink.href = BHT_KEY_URL;
+
+    const languageSelect = new SelectBox("languageSelect", {
+        placeholder: "Language",
+        searchable: true,
+    });
+    const searchField = new InputField("searchField", { type: "text", showClear: false });
+    const searchBtn = new Button("searchBtn", { variant: "secondary" });
+    const keyField = new InputField("bhtKeyField", { type: "text", showClear: false });
+    const keySaveBtn = new Button("bhtSaveBtn", { variant: "secondary" });
+    const downloadBtn = new Button("downloadBtn", { variant: "primary" });
+    // Its container takes the place of the button: hide that, not the button.
+    const downloadBtnContainer = /** @type {HTMLElement} */ (byId("downloadBtn").parentElement);
+    byId("downloadBtn").classList.remove("hidden");
+    downloadBtnContainer.classList.add("hidden");
+
+    const state = {
+        /** @type {string} */
+        lang: "",
+        /** @type {Set<string>} */
+        installed: new Set(),
+        /** The word on screen, to skip looking it up again. */
+        shownWord: "",
+        /** Whether the selection ended in a space, which the pasted word keeps. */
+        trailingSpace: false,
+        busy: false,
+        /** Lookups answer out of order; only the latest one is shown. */
+        lookupId: 0,
+        storeAvailable: isStoreAvailable(),
+    };
+
+    // ---- language list ---------------------------------------------------
+
+    /**
+     * @param {number} bytes
+     * @returns {string}
+     */
+    function formatSize(bytes) {
+        return (bytes / 1048576).toFixed(1) + " " + tr("MB");
+    }
+
+    function fillLanguageList() {
+        /** @type {Array<[string, string]>} */
+        const items = LANGUAGES.slice()
+            .sort((a, b) => a.name.localeCompare(b.name))
+            .map((l) => [l.id, l.name + (state.installed.has(l.id) ? "  ✓" : "")]);
+        const englishIndex = items.findIndex((i) => i[0] === "en");
+        items.splice(englishIndex + 1, 0, [BHT_ID, "English — Big Huge Thesaurus (" + tr("online") + ")"]);
+        languageSelect.clearItems();
+        languageSelect.addItems(items, state.lang);
+    }
+
+    function initialLanguage() {
+        let saved = "";
+        try {
+            saved = localStorage.getItem(LANGUAGE_STORAGE_KEY) || "";
+        } catch (e) {
+            // No storage: fall back to the editor's language.
+        }
+        if (saved === BHT_ID || getLanguage(saved)) return saved;
+        const byLocale = languageForLocale(window.Asc.plugin.info.lang || "");
+        return byLocale ? byLocale.id : "en";
+    }
+
+    /**
+     * @param {string} id
+     */
+    function saveLanguage(id) {
+        try {
+            localStorage.setItem(LANGUAGE_STORAGE_KEY, id);
+        } catch (e) {
+            // Remembered for this session only.
+        }
+    }
+
+    /**
+     * Shows what a language needs and, when it is ready, looks the word up.
+     * @param {string} id
+     * @param {boolean} startDownload - download the dictionary when missing
+     */
+    function setLanguage(id, startDownload) {
+        state.lang = id;
+        state.shownWord = "";
+        clearResults();
+        elements.bhtPanel.classList.toggle("hidden", id !== BHT_ID);
+        updateFooter();
+
+        if (id === BHT_ID) {
+            hideStatus();
+            keyField.setValue(getBhtKey());
+            if (getBhtKey()) search();
+            else showStatus(tr("Enter your API key to look words up."), false);
+            return;
+        }
+        const lang = getLanguage(id);
+        if (!lang) return;
+        if (!state.storeAvailable) {
+            showStatus(tr("This browser cannot keep dictionaries, so only the online English thesaurus works here."), false);
+            return;
+        }
+        if (state.installed.has(id)) {
+            hideStatus();
+            search();
+        } else if (startDownload) {
+            downloadLanguage(lang);
+        } else {
+            showNotDownloaded(lang);
+        }
+    }
+
+    /**
+     * @param {Language} lang
+     */
+    function showNotDownloaded(lang) {
+        showStatus(
+            tr("The dictionary for this language is not downloaded yet.") +
+                " " +
+                tr("Size:") +
+                " " +
+                formatSize(downloadSize(lang)) +
+                ".",
+            true,
+        );
+    }
+
+    /**
+     * @param {Language} lang
+     */
+    async function downloadLanguage(lang) {
+        if (state.busy) return;
+        state.busy = true;
+        hideStatus();
+        Loader.setText(tr("Downloading the dictionary...") + " 0%");
+        Loader.setProgress(0);
+        Loader.show();
+        try {
+            await install(lang, function (stage, fraction) {
+                const percent = Math.round(fraction * 100) + "%";
+                Loader.setText(
+                    (stage === "download" ? tr("Downloading the dictionary...") : tr("Preparing the dictionary...")) +
+                        " " +
+                        percent,
+                );
+                Loader.setProgress(fraction);
+            });
+            state.installed.add(lang.id);
+            fillLanguageList();
+        } catch (e) {
+            console.error("Thesaurus: the dictionary could not be installed", e);
+        } finally {
+            Loader.hide();
+            Loader.setProgress(null);
+            state.busy = false;
+        }
+        if (state.lang !== lang.id) return;
+        if (state.installed.has(lang.id)) {
+            hideStatus();
+            updateFooter();
+            search();
+        } else {
+            showStatus(tr("The dictionary could not be downloaded. Check the connection and try again."), true);
+        }
+    }
+
+    async function removeCurrentLanguage() {
+        const lang = getLanguage(state.lang);
+        if (!lang || state.busy) return;
+        state.busy = true;
+        try {
+            await uninstall(lang.id);
+            state.installed.delete(lang.id);
+        } catch (e) {
+            console.error("Thesaurus: the dictionary could not be deleted", e);
+        } finally {
+            state.busy = false;
+        }
+        fillLanguageList();
+        setLanguage(lang.id, false);
+    }
+
+    // ---- status and footer -------------------------------------------------
+
+    /**
+     * @param {string} text
+     * @param {boolean} withDownload - offer the download button
+     */
+    function showStatus(text, withDownload) {
+        elements.statusText.textContent = text;
+        downloadBtnContainer.classList.toggle("hidden", !withDownload);
+        elements.statusWrapper.classList.remove("hidden");
+    }
+
+    function hideStatus() {
+        elements.statusWrapper.classList.add("hidden");
+    }
+
+    function updateFooter() {
+        const source = elements.sourceText;
+        source.textContent = "";
+        if (state.lang === BHT_ID) {
+            source.appendChild(document.createTextNode(tr("Source:") + " "));
+            const a = document.createElement("a");
+            a.href = BHT_SITE_URL;
+            a.target = "_blank";
+            a.rel = "noopener";
+            a.className = "link";
+            a.textContent = "Big Huge Thesaurus";
+            source.appendChild(a);
+            elements.removeLink.classList.add("hidden");
+            elements.footer.classList.remove("hidden");
+            return;
+        }
+        const lang = getLanguage(state.lang);
+        if (!lang) {
+            elements.footer.classList.add("hidden");
+            return;
+        }
+        source.textContent =
+            tr("Source:") + " " + lang.source + ". " + tr("License:") + " " + lang.license + ".";
+        elements.removeLink.classList.toggle("hidden", !state.installed.has(lang.id));
+        elements.footer.classList.remove("hidden");
+    }
+
+    // ---- lookup and results ------------------------------------------------
+
+    function clearResults() {
+        elements.results.textContent = "";
+    }
+
+    /**
+     * Looks up the word in the search field.
+     */
+    async function search() {
+        const word = String(searchField.getValue() || "").trim();
+        if (!word) {
+            clearResults();
+            state.shownWord = "";
+            return;
+        }
+        const id = ++state.lookupId;
+        const lang = state.lang;
+        /** @type {LookupResult[]} */
+        let results = [];
+        try {
+            if (lang === BHT_ID) {
+                const key = getBhtKey();
+                if (!key) {
+                    showStatus(tr("Enter your API key to look words up."), false);
+                    return;
+                }
+                const senses = await lookupBht(word, key);
+                if (senses.length) results = [{ word: word, senses: senses }];
+            } else {
+                if (!state.installed.has(lang)) return;
+                results = await lookup(lang, word);
+            }
+        } catch (e) {
+            if (id !== state.lookupId) return;
+            clearResults();
+            if (e instanceof BhtError) {
+                showStatus(
+                    e.code === "key"
+                        ? tr("The API key is not valid.")
+                        : e.code === "limit"
+                          ? tr("The API key has used up its requests for today.")
+                          : tr("Big Huge Thesaurus does not answer. Check the connection and try again."),
+                    false,
+                );
+            } else {
+                console.error("Thesaurus: lookup failed", e);
+            }
+            return;
+        }
+        if (id !== state.lookupId || lang !== state.lang) return;
+        if (lang === BHT_ID) hideStatus();
+        state.shownWord = word;
+        renderResults(results);
+    }
+
+    /**
+     * @param {LookupResult[]} results
+     */
+    function renderResults(results) {
+        clearResults();
+        const box = elements.results;
+        if (!results.length) {
+            const empty = document.createElement("div");
+            empty.className = "nothing-found";
+            empty.textContent = tr("No synonyms found.");
+            box.appendChild(empty);
+            return;
+        }
+        const editable = !window.Asc.plugin.info.isViewMode;
+        for (const result of results) {
+            const section = document.createElement("div");
+            section.className = "result";
+            // The words are in the dictionary's language: the browser picks
+            // the right glyphs for it (Japanese and Chinese differ), and
+            // Hebrew and Arabic run right to left.
+            section.lang = state.lang === BHT_ID ? "en" : state.lang;
+            const title = document.createElement("div");
+            title.className = "result-title";
+            title.dir = "auto";
+            title.textContent = result.word;
+            if (result.from) {
+                const from = document.createElement("span");
+                from.className = "result-from";
+                from.textContent = " — " + tr("base form of") + " “" + result.from + "”";
+                title.appendChild(from);
+            }
+            section.appendChild(title);
+            // Meanings in a row with the same label ("(синоним)" over every
+            // one of them) show it once.
+            let previousLabel = "";
+            for (const sense of result.senses) {
+                section.appendChild(renderSense(sense, editable, sense.label !== previousLabel));
+                previousLabel = sense.label;
+            }
+            box.appendChild(section);
+        }
+        box.scrollTop = 0;
+    }
+
+    /**
+     * @param {Sense} sense
+     * @param {boolean} editable
+     * @param {boolean} showLabel
+     * @returns {HTMLElement}
+     */
+    function renderSense(sense, editable, showLabel) {
+        const el = document.createElement("div");
+        el.className = "sense";
+        if (sense.label && showLabel) {
+            const label = document.createElement("div");
+            label.className = "sense-label";
+            label.textContent = tr(sense.label.charAt(0).toUpperCase() + sense.label.slice(1));
+            el.appendChild(label);
+        }
+        if (sense.synonyms.length) el.appendChild(renderTerms(sense.synonyms, editable));
+        if (sense.antonyms.length) {
+            const caption = document.createElement("div");
+            caption.className = "terms-caption";
+            caption.textContent = tr("Antonyms");
+            el.appendChild(caption);
+            el.appendChild(renderTerms(sense.antonyms, editable));
+        }
+        return el;
+    }
+
+    /**
+     * @param {Term[]} terms
+     * @param {boolean} editable
+     * @returns {HTMLElement}
+     */
+    function renderTerms(terms, editable) {
+        const list = document.createElement("div");
+        list.className = "terms";
+        for (const term of terms) {
+            const item = document.createElement("span");
+            item.className = "term" + (editable ? "" : " term-disabled");
+            item.dir = "auto";
+            item.textContent = term.text;
+            if (term.notes.length) {
+                const note = document.createElement("span");
+                note.className = "term-note";
+                note.textContent = "(" + term.notes.join(", ") + ")";
+                item.appendChild(note);
+            }
+            if (editable) {
+                item.tabIndex = 0;
+                item.title = tr("Click to replace the selected word");
+                item.addEventListener("click", function () {
+                    insertTerm(term.text);
+                });
+                item.addEventListener("keydown", function (e) {
+                    if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        insertTerm(term.text);
+                    }
+                });
+            }
+            list.appendChild(item);
+        }
+        return list;
+    }
+
+    /**
+     * Replaces the selection with a word. A space that ended the selection
+     * is kept after it.
+     * @param {string} text
+     */
+    function insertTerm(text) {
+        if (window.Asc.plugin.info.isViewMode) return;
+        window.Asc.plugin.executeMethod("PasteText", [text + (state.trailingSpace ? " " : "")]);
+    }
+
+    // ---- the editor --------------------------------------------------------
+
+    /**
+     * @param {string} text - the selected text
+     */
+    function onSelection(text) {
+        if (typeof text !== "string") return;
+        const word = text.replace(/\r/g, " ").trim();
+        if (!word || word.length > MAX_WORD_LENGTH || word.indexOf("\n") >= 0) return;
+        state.trailingSpace = /\s$/.test(text);
+        if (word === state.shownWord) return;
+        searchField.setValue(word);
+        search();
+    }
+
+    let started = false;
+
+    function start() {
+        started = true;
+        state.lang = initialLanguage();
+        fillLanguageList();
+        languageSelect.subscribe(function (event) {
+            if (event.type !== "selectbox:change") return;
+            const value = String(event.detail.current || "");
+            if (!value || value === state.lang) return;
+            saveLanguage(value);
+            setLanguage(value, true);
+        });
+        searchField.subscribe(function (event) {
+            if (event.type === "inputfield:submit") search();
+        });
+        searchBtn.subscribe(function (event) {
+            if (event.type === "button:click") search();
+        });
+        keySaveBtn.subscribe(function (event) {
+            if (event.type !== "button:click") return;
+            setBhtKey(String(keyField.getValue() || "").trim());
+            if (state.lang === BHT_ID) setLanguage(BHT_ID, false);
+        });
+        downloadBtn.subscribe(function (event) {
+            if (event.type !== "button:click") return;
+            const lang = getLanguage(state.lang);
+            if (lang) downloadLanguage(lang);
+        });
+        elements.removeLink.addEventListener("click", removeCurrentLanguage);
+        elements.removeLink.addEventListener("keydown", function (e) {
+            if (e.key === "Enter" || e.key === " ") removeCurrentLanguage();
+        });
+
+        const ready = state.storeAvailable
+            ? installedLanguages().catch(function (e) {
+                  console.error("Thesaurus: the dictionary storage is not available", e);
+                  state.storeAvailable = false;
+                  return new Set();
+              })
+            : Promise.resolve(new Set());
+        return ready.then(function (installed) {
+            state.installed = /** @type {Set<string>} */ (installed);
+            fillLanguageList();
+            setLanguage(state.lang, false);
+        });
+    }
+
+    /** @type {Promise<void> | null} */
+    let startPromise = null;
+
+    window.Asc.plugin.init = function (text) {
+        if (!startPromise) startPromise = start();
+        startPromise.then(function () {
+            window.Asc.plugin.executeMethod(
+                "GetSelectedText",
+                [{ Numbering: false, Math: false, TableCellSeparator: "\n", ParaSeparator: "\n", TabSymbol: " " }],
+                function (data) {
+                    onSelection(typeof data === "string" && data.trim() ? data : text);
+                },
+            );
+        });
+    };
+
+    window.Asc.plugin.button = function () {
+        this.executeCommand("close", "");
+    };
+
+    window.Asc.plugin.onExternalMouseUp = function () {
+        const evt = document.createEvent("MouseEvents");
+        evt.initMouseEvent("mouseup", true, true, window, 1, 0, 0, 0, 0, false, false, false, false, 0, null);
+        document.dispatchEvent(evt);
+    };
+
+    window.Asc.plugin.onTranslate = function () {
+        const elementsToTranslate = document.querySelectorAll("label.i18n, span.i18n, a.i18n");
+        for (let i = 0; i < elementsToTranslate.length; i++) {
+            const el = elementsToTranslate[i];
+            if (el instanceof HTMLElement && el.children.length === 0 && el.textContent) {
+                el.textContent = tr(el.textContent.trim());
+            }
+        }
+        searchField.setPlaceholder(tr("Enter a word"));
+        keyField.setPlaceholder(tr("API key"));
+        searchBtn.setText(tr("Lookup"));
+        keySaveBtn.setText(tr("Save"));
+        downloadBtn.setText(tr("Download"));
+        if (started) {
+            fillLanguageList();
+            setLanguage(state.lang, false);
+        }
+    };
+
+    /**
+     * @param {AscTheme} theme
+     */
+    window.Asc.plugin.onThemeChanged = function (theme) {
+        window.Asc.plugin.onThemeChangedBase(theme);
+        Theme.fixThemeForIE(theme);
+        Theme.addStylesForComponents(theme);
+        const rules =
+            ".link, .link:visited, .link:hover { color: " + theme["text-normal"] + " !important; }\n" +
+            ".term { color: " + theme["text-normal"] + "; }\n" +
+            ".term:not(.term-disabled):hover, .term:not(.term-disabled):focus-visible { background-color: " +
+            theme["highlight-button-hover"] + "; }\n" +
+            ".term:not(.term-disabled):active { background-color: " + theme["highlight-button-pressed"] + "; }\n" +
+            ".term-note, .sense-label, .terms-caption, .result-from, #footer, .nothing-found { color: " +
+            theme["text-secondary"] + "; }\n" +
+            "#footer { border-top-color: " + theme["border-regular-control"] + "; }\n";
+        let style = document.getElementById("pluginStyles");
+        if (!style) {
+            style = document.createElement("style");
+            style.id = "pluginStyles";
+            document.head.appendChild(style);
+        }
+        style.textContent = rules;
+        document.body.classList.remove("theme-dark", "theme-light");
+        document.body.classList.add("theme-" + (theme.type || "light"));
+    };
+})(window);

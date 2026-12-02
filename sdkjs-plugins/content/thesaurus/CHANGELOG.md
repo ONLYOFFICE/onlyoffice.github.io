@@ -15,3 +15,9 @@
 ## 1.0.3
 
 * Update jquery version.
+
+## 2.0.0
+
+* Synonyms and antonyms for 36 languages: 28 from the LibreOffice thesauri; Chinese, Dutch, Finnish, Greek, Hebrew, Malay and Portuguese (Brazil) from the Open Multilingual Wordnet; Japanese from the Sudachi synonym dictionary. The dictionary of a language is downloaded when it is selected and kept in the browser; it works offline after that.
+* Inflected words are found by their base form (Hunspell): "casas" finds "casa".
+* UI improvements.

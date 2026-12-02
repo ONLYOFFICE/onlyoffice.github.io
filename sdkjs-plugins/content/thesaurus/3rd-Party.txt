@@ -1,7 +1,36 @@
-This plugin uses code from the following 3rd party projects.
+This plugin uses code and data from the following 3rd party projects.
 
 
-1. jQuery - Query is a fast and concise JavaScript Library that simplifies HTML document traversing, event handling, animating, and Ajax interactions for rapid web development. (http://jquery.com/)
+1. Hunspell - spell checker and morphological analyzer, used to find the base form of a word (https://github.com/hunspell/hunspell)
+
+License:        MPL 1.1 / GPL 2.0 / LGPL 2.1 (tri-license)
+License File:   licenses/hunspell/license.hunspell, licenses/hunspell/COPYING.MPL, licenses/hunspell/COPYING, licenses/hunspell/COPYING.LESSER, licenses/hunspell/license.myspell
+
+
+2. hunspell-wasm - Hunspell compiled to WebAssembly and its JavaScript binding, vendor/hunspell/hunspell.web.mjs (https://github.com/farscrl/hunspell-wasm)
 
 License:        MIT License
-License File:   jQuery.license
+License File:   licenses/hunspell-wasm.license
+
+
+3. LibreOffice dictionaries - the thesauri (MyThes) and Hunspell dictionaries of the languages the plugin offers. They are not part of the plugin: the plugin downloads the files of a language from https://github.com/LibreOffice/dictionaries when the user selects it. Each language has its own authors and license, listed in licenses/libreoffice/README.md.
+
+License:        per language, see licenses/libreoffice/README.md
+License File:   licenses/libreoffice/<language folder>/
+
+
+4. Open Multilingual Wordnet - wordnets of Chinese, Dutch, Finnish, Greek, Hebrew, Malay and Portuguese (Brazil), the languages LibreOffice has no thesaurus of. They are not part of the plugin: the plugin downloads the wordnet of a language from https://github.com/omwn/omw-data when the user selects it. Each wordnet has its own authors and license, listed in licenses/omw/README.md.
+
+License:        per wordnet, see licenses/omw/README.md
+License File:   licenses/omw/<wordnet folder>/
+
+
+5. Sudachi synonym dictionary - Japanese synonyms by Works Applications. It is not part of the plugin: the plugin downloads it from https://github.com/WorksApplications/SudachiDict when the user selects Japanese.
+
+License:        Apache License 2.0
+License File:   licenses/sudachi/LICENSE-2.0.txt, licenses/sudachi/LEGAL
+
+
+6. Big Huge Thesaurus - online English thesaurus, used with the user's own API key (https://words.bighugelabs.com/)
+
+License:        terms of service, https://words.bighugelabs.com/site/terms

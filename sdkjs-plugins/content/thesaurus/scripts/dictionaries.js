@@ -1,0 +1,395 @@
+/*
+ * (c) Copyright Ascensio System SIA 2010-2026
+ *
+ * This program is a free software product. You can redistribute it and/or
+ * modify it under the terms of the GNU Affero General Public License (AGPL)
+ * version 3 as published by the Free Software Foundation. In accordance with
+ * Section 7(a) of the GNU AGPL its Section 15 shall be amended to the effect
+ * that Ascensio System SIA expressly excludes the warranty of non-infringement
+ * of any third-party rights.
+ *
+ * This program is distributed WITHOUT ANY WARRANTY; without even the implied
+ * warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR  PURPOSE. For
+ * details, see the GNU AGPL at: http://www.gnu.org/licenses/agpl-3.0.html
+ *
+ * You can contact Ascensio System SIA at 20A-6 Ernesta Birznieka-Upish
+ * street, Riga, Latvia, EU, LV-1050.
+ *
+ * The  interactive user interfaces in modified source and object code versions
+ * of the Program must display Appropriate Legal Notices, as required under
+ * Section 5 of the GNU AGPL version 3.
+ *
+ * Pursuant to Section 7(b) of the License you must retain the original Product
+ * logo when distributing the program. Pursuant to Section 7(e) we decline to
+ * grant you any rights under trademark law for use of our trademarks.
+ *
+ * All the Product's GUI elements, including illustrations and icon sets, as
+ * well as technical writing content are licensed under the terms of the
+ * Creative Commons Attribution-ShareAlike 4.0 International. See the License
+ * terms at http://creativecommons.org/licenses/by-sa/4.0/legalcode
+ *
+ */
+
+// @ts-check
+
+import data from "./dictionaries-data.js";
+import { downloadBytes } from "./download.js";
+import { decodeMyThes, readMyThes, normalizeKey, parseSenses } from "./mythes.js";
+import { readOmw, readSudachi } from "./wordnets.js";
+import { hunspellToUtf8 } from "./hunspell-files.js";
+import { createHunspell, isHunspellAvailable } from "./hunspell-engine.js";
+import * as store from "./store.js";
+
+/** @typedef {import("./mythes.js").ThesaurusEntry} ThesaurusEntry */
+/** @typedef {import("./mythes.js").Sense} Sense */
+/** @typedef {import("./hunspell-engine.js").HunspellInstance} HunspellInstance */
+
+/**
+ * @typedef {Object} FileRef
+ * @property {string} path
+ * @property {number} size
+ */
+
+/**
+ * "mythes"  - a LibreOffice thesaurus (th_*.dat)
+ * "omw"     - a wordnet of the Open Multilingual Wordnet (wn-data-*.tab)
+ * "sudachi" - the Sudachi synonym dictionary (synonyms.txt)
+ * @typedef {"mythes"|"omw"|"sudachi"} ThesaurusFormat
+ */
+
+/**
+ * @typedef {Object} ThesaurusFile
+ * @property {string} source - the repository it comes from, a key of data.sources
+ * @property {ThesaurusFormat} format
+ * @property {string} path
+ * @property {number} size
+ * @property {boolean} [stripMarks] - remove Hebrew vowel points from the words
+ */
+
+/**
+ * @typedef {Object} HunspellFiles
+ * @property {string} source
+ * @property {FileRef} aff
+ * @property {FileRef} dic
+ * @property {string[]} [stemEndings] - endings to add to the stems Hunspell gives,
+ *     where they are bare roots and the thesaurus has whole words (eo: "abel" -> "abelo")
+ */
+
+/**
+ * @typedef {Object} Language
+ * @property {string} id
+ * @property {string} name
+ * @property {string[]} locales
+ * @property {string} license
+ * @property {string} source
+ * @property {string} licenseFolder
+ * @property {ThesaurusFile} thesaurus
+ * @property {HunspellFiles} [hunspell] - none where the words are not brought to their base form
+ */
+
+/**
+ * @typedef {Object} LookupResult
+ * @property {string} word - the headword found
+ * @property {string} [from] - the word looked up, when the headword is its base form
+ * @property {Sense[]} senses
+ */
+
+/**
+ * "download" - the files are arriving; fraction is the share received
+ * "prepare"  - the thesaurus is read and written into the browser storage
+ * @typedef {(stage: "download"|"prepare", fraction: number) => void} ProgressCallback
+ */
+
+/** @type {Language[]} */
+export const LANGUAGES = /** @type {Language[]} */ (data.languages);
+
+/** @type {Record<string, {repository: string, commit: string}>} */
+const SOURCES = data.sources;
+
+/**
+ * Where a file of a source is downloaded from: the pinned commit, so it
+ * never changes under the plugin.
+ * @param {string} source
+ * @param {string} path
+ * @returns {string}
+ */
+function fileUrl(source, path) {
+    const s = SOURCES[source];
+    return "https://raw.githubusercontent.com/" + s.repository + "/" + s.commit + "/" + path;
+}
+
+/**
+ * What a stored dictionary was made from: the commits of its thesaurus and
+ * of its Hunspell dictionary. A stored one from other commits is out of date.
+ * @param {Language} lang
+ * @returns {string}
+ */
+function revision(lang) {
+    let r = SOURCES[lang.thesaurus.source].commit;
+    if (lang.hunspell && lang.hunspell.source !== lang.thesaurus.source) {
+        r += "+" + SOURCES[lang.hunspell.source].commit;
+    }
+    return r;
+}
+
+/**
+ * The files a language downloads here: the thesaurus and, where words can
+ * be brought to their base form, the Hunspell dictionary.
+ * @param {Language} lang
+ * @returns {{url: string, size: number}[]}
+ */
+function filesOf(lang) {
+    const files = [{ url: fileUrl(lang.thesaurus.source, lang.thesaurus.path), size: lang.thesaurus.size }];
+    const h = lang.hunspell;
+    if (h && isHunspellAvailable()) {
+        files.push({ url: fileUrl(h.source, h.aff.path), size: h.aff.size });
+        files.push({ url: fileUrl(h.source, h.dic.path), size: h.dic.size });
+    }
+    return files;
+}
+
+/** Entries written to IndexedDB in one transaction. */
+const BATCH = 5000;
+
+/** @type {Map<string, Promise<HunspellInstance | null>>} */
+const hunspellByLang = new Map();
+
+/**
+ * @param {string} id
+ * @returns {Language | undefined}
+ */
+export function getLanguage(id) {
+    return LANGUAGES.find((l) => l.id === id);
+}
+
+/**
+ * Bytes a language downloads: the thesaurus and, where words can be
+ * brought to their base form, the Hunspell dictionary.
+ * @param {Language} lang
+ * @returns {number}
+ */
+export function downloadSize(lang) {
+    return filesOf(lang).reduce((s, f) => s + f.size, 0);
+}
+
+/**
+ * The language whose dictionary fits an editor UI language ("de-DE" -> de).
+ * @param {string} locale
+ * @returns {Language | undefined}
+ */
+export function languageForLocale(locale) {
+    if (!locale) return undefined;
+    const l = locale.replace("_", "-").toLowerCase();
+    const exact = LANGUAGES.find((lang) => lang.locales.some((x) => x.toLowerCase() === l));
+    if (exact) return exact;
+    const base = l.split("-")[0];
+    return LANGUAGES.find((lang) => lang.locales.some((x) => x.toLowerCase() === base));
+}
+
+/**
+ * Whether the dictionary of a language is stored, from the current commits.
+ * @param {string} langId
+ * @returns {Promise<boolean>}
+ */
+export async function isInstalled(langId) {
+    const lang = getLanguage(langId);
+    const info = await store.getInstalled(langId);
+    return !!lang && !!info && info.commit === revision(lang);
+}
+
+/**
+ * @returns {Promise<Set<string>>} the ids of the installed languages
+ */
+export async function installedLanguages() {
+    const all = await store.listInstalled();
+    return new Set(
+        all
+            .filter((d) => {
+                const lang = getLanguage(d.lang);
+                return !!lang && d.commit === revision(lang);
+            })
+            .map((d) => d.lang),
+    );
+}
+
+/**
+ * Downloads a language and stores it in the browser.
+ * @param {Language} lang
+ * @param {ProgressCallback} onProgress
+ * @returns {Promise<void>}
+ */
+export async function install(lang, onProgress) {
+    const files = filesOf(lang);
+    const withHunspell = files.length === 3;
+    const total = files.reduce((s, f) => s + f.size, 0);
+    let before = 0;
+    /** @type {Uint8Array[]} */
+    const bytes = [];
+    for (const file of files) {
+        const offset = before;
+        bytes.push(
+            await downloadBytes(file.url, function (loaded) {
+                onProgress("download", Math.min(1, (offset + loaded) / total));
+            }),
+        );
+        before += file.size;
+    }
+
+    onProgress("prepare", 0);
+    await store.removeLanguage(lang.id);
+    hunspellByLang.delete(lang.id);
+    try {
+        const entries = readThesaurus(lang.thesaurus, bytes[0]);
+        for (let i = 0; i < entries.length; i += BATCH) {
+            await store.putEntries(lang.id, entries.slice(i, i + BATCH));
+            onProgress("prepare", Math.min(1, (i + BATCH) / entries.length));
+        }
+        if (withHunspell) {
+            const utf8 = hunspellToUtf8(bytes[1], bytes[2]);
+            await store.putFile(lang.id + ".aff", utf8.aff);
+            await store.putFile(lang.id + ".dic", utf8.dic);
+        }
+        await store.setInstalled({
+            lang: lang.id,
+            commit: revision(lang),
+            entries: entries.length,
+            installed: Date.now(),
+        });
+    } catch (e) {
+        await store.removeLanguage(lang.id).catch(function () {});
+        throw e;
+    }
+}
+
+/**
+ * @param {ThesaurusFile} file
+ * @param {Uint8Array} bytes
+ * @returns {ThesaurusEntry[]}
+ */
+function readThesaurus(file, bytes) {
+    if (file.format === "mythes") return collectEntries(decodeMyThes(bytes));
+    const text = new TextDecoder("utf-8").decode(bytes);
+    if (file.format === "omw") return readOmw(text, { stripMarks: file.stripMarks });
+    if (file.format === "sudachi") return readSudachi(text);
+    throw new Error("Unknown thesaurus format: " + file.format);
+}
+
+/**
+ * Reads a MyThes thesaurus into entries, one per lookup key: headwords differing
+ * only in case ("Bill" and "bill") share their key, so their meanings
+ * are put together.
+ * @param {string} text
+ * @returns {ThesaurusEntry[]}
+ */
+function collectEntries(text) {
+    /** @type {Map<string, ThesaurusEntry>} */
+    const byKey = new Map();
+    for (const entry of readMyThes(text)) {
+        const had = byKey.get(entry.key);
+        if (had) {
+            had.senses = had.senses.concat(entry.senses);
+        } else {
+            byKey.set(entry.key, entry);
+        }
+    }
+    return Array.from(byKey.values());
+}
+
+/**
+ * @param {string} langId
+ * @returns {Promise<void>}
+ */
+export async function uninstall(langId) {
+    const hunspell = hunspellByLang.get(langId);
+    hunspellByLang.delete(langId);
+    if (hunspell) {
+        hunspell.then((h) => h && h.dispose()).catch(function () {});
+    }
+    await store.removeLanguage(langId);
+}
+
+/**
+ * The Hunspell instance of a language, created on its first lookup.
+ * @param {string} langId
+ * @returns {Promise<HunspellInstance | null>}
+ */
+function getHunspell(langId) {
+    let p = hunspellByLang.get(langId);
+    if (!p) {
+        p = (async function () {
+            if (!isHunspellAvailable()) return null;
+            const aff = await store.getFile(langId + ".aff");
+            const dic = await store.getFile(langId + ".dic");
+            if (!aff || !dic) return null;
+            return createHunspell(aff, dic);
+        })().catch(function (e) {
+            console.error("Thesaurus: Hunspell could not start", e);
+            return null;
+        });
+        hunspellByLang.set(langId, p);
+    }
+    return p;
+}
+
+/**
+ * Looks a word up: as it is written, then by its base forms. "casas" finds
+ * nothing itself and is found as "casa".
+ * @param {string} langId
+ * @param {string} word
+ * @returns {Promise<LookupResult[]>}
+ */
+export async function lookup(langId, word) {
+    const key = normalizeKey(word);
+    if (!key) return [];
+    /** @type {LookupResult[]} */
+    const results = [];
+    const seen = new Set();
+
+    const direct = await store.getEntry(langId, key);
+    seen.add(key);
+    if (direct) {
+        const senses = parseSenses(direct);
+        if (senses.length) results.push({ word: direct.word, senses: senses });
+    }
+
+    const hunspell = await getHunspell(langId);
+    if (hunspell) {
+        const lang = getLanguage(langId);
+        const endings = (lang && lang.hunspell && lang.hunspell.stemEndings) || [];
+        const stems = hunspell.stem(word.trim()).concat(hunspell.stem(key));
+        for (const stem of stems) {
+            // The stem itself, or for a language of bare roots the first
+            // whole word made of it: one headword per stem.
+            for (const candidate of baseFormKeys(key, stem, endings)) {
+                if (seen.has(candidate)) continue;
+                seen.add(candidate);
+                const entry = await store.getEntry(langId, candidate);
+                if (!entry) continue;
+                const senses = parseSenses(entry);
+                if (senses.length) {
+                    results.push({ word: entry.word, from: word.trim(), senses: senses });
+                    break;
+                }
+            }
+        }
+    }
+    return results;
+}
+
+/**
+ * The keys to look a stem up by, in order: the stem, then the stem with
+ * each ending. An ending the looked-up word goes on with comes first, so
+ * "belaj" (stem "bel") tries "bela" before "belo".
+ * @param {string} key - the looked-up word, normalized
+ * @param {string} stem - a stem Hunspell gave for it
+ * @param {string[]} endings
+ * @returns {string[]}
+ */
+export function baseFormKeys(key, stem, endings) {
+    const s = normalizeKey(stem);
+    if (!s) return [];
+    const rest = key.indexOf(s) === 0 ? key.slice(s.length) : "";
+    const first = endings.filter((e) => rest.indexOf(e) === 0);
+    const others = endings.filter((e) => rest.indexOf(e) !== 0);
+    return [s].concat(first.concat(others).map((e) => s + e));
+}
