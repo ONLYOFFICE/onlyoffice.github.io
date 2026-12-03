@@ -1,0 +1,44 @@
+{
+  "name": "CSV Tracking",
+  "nameLocale": {
+    "fr": "Suivi CSV"
+  },
+  "guid": "asc.{D6A6E8CB-8351-4A58-9C00-F08E2FC43AB2}",
+  "version": "1.0.0",
+  "variations": [
+    {
+      "description": "Refresh an online CSV and keep annotations attached to their rows.",
+      "url": "index.html",
+      "icons": "resources/%theme-type%(light|dark)/icon%scale%(default).%extension%(png)",
+      "type": "panel",
+      "EditorsSupport": [
+        "cell"
+      ],
+      "isDisplayedInViewer": false,
+      "initDataType": "none",
+      "initData": "",
+      "descriptionLocale": {
+        "fr": "Actualisez un CSV en ligne en conservant les annotations associées aux lignes."
+      },
+      "isViewer": false,
+      "store": {
+        "categories": [
+          "work"
+        ],
+        "background": {
+          "light": "#F5F5F5",
+          "dark": "#444444"
+        },
+        "icons": {
+          "light": "resources/store/icons",
+          "dark": "resources/store/icons"
+        },
+        "screenshots": [
+          "resources/store/screenshots/csv-tracking.png"
+        ]
+      }
+    }
+  ],
+  "minVersion": "9.1.0",
+  "offered": "Consortium ESUP-Portail"
+}

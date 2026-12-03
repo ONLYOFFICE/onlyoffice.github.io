@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CSV Tracking</title>
+  <link rel="stylesheet" href="resources/panel.css">
+  <script defer src="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins.js"></script>
+  <script defer src="scripts/csv-workbook.js"></script>
+  <script defer src="scripts/pluginCode.js"></script>
+</head>
+<body>
+  <form id="export-form" autocomplete="off">
+    <label for="export-url" data-translate="Export URL">Export URL</label>
+    <input id="export-url" type="url" required>
+    <label for="export-token" data-translate="Bearer token">Bearer token</label>
+    <input id="export-token" type="password">
+    <label class="checkbox"><input id="remember-token" type="checkbox">
+      <span data-translate="Remember the token in this browser to refresh on open">Remember the token in this browser to refresh on open</span>
+    </label>
+    <button id="forget-token" type="button" data-translate="Forget saved token" hidden>Forget saved token</button>
+    <fieldset id="csv-settings" hidden>
+      <legend data-translate="CSV settings">CSV settings</legend>
+      <label for="separator" data-translate="Delimiter">Delimiter</label>
+      <select id="separator">
+        <option value="auto" data-translate="Automatic">Automatic</option>
+        <option value=";" data-translate="Semicolon">Semicolon</option>
+        <option value="," data-translate="Comma">Comma</option>
+        <option value="tab" data-translate="Tab">Tab</option>
+      </select>
+      <div id="csv-columns"></div>
+      <pre id="csv-preview"></pre>
+      <label class="checkbox"><input id="keep-missing" type="checkbox" checked>
+        <span data-translate="Keep data for rows missing from the next CSV">Keep data for rows missing from the next CSV</span>
+      </label>
+    </fieldset>
+    <button id="refresh" type="submit" disabled>Analyze CSV</button>
+  </form>
+  <p id="status" role="status" aria-live="polite"></p>
+  <p id="sheet-help"></p>
+</body>
+</html>

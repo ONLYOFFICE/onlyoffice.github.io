@@ -1,0 +1,26 @@
+:root {
+    color-scheme: light;
+    font: 13px/1.45 system-ui, sans-serif;
+    background: var(--background-normal, #fff);
+    color: var(--text-normal, #1f2328);
+}
+
+:root.dark-theme {
+    color-scheme: dark;
+    background: var(--background-normal, #242424);
+    color: var(--text-normal, #f0f0f0);
+}
+
+body { margin: 0; padding: 14px; }
+label { display: block; overflow-wrap: anywhere; }
+input, select, button { font: inherit; }
+input:not([type="checkbox"]), select {
+    box-sizing: border-box;
+    width: 100%;
+    margin: 4px 0 12px;
+}
+.checkbox { margin-bottom: 8px; }
+fieldset { min-width: 0; margin: 12px 0; }
+#csv-preview { overflow: auto; }
+#refresh { margin: 12px 0; }
+#status { overflow-wrap: anywhere; }
