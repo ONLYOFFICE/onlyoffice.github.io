@@ -33,7 +33,7 @@
 // @ts-check
 
 import data from "./dictionaries-data.js";
-import { downloadBytes } from "./download.js";
+import { downloadFirst, githubUrls } from "./download.js";
 import { decodeMyThes, readMyThes, normalizeKey, parseSenses } from "./mythes.js";
 import { readOmw, readSudachi } from "./wordnets.js";
 import { hunspellToUtf8 } from "./hunspell-files.js";
@@ -109,16 +109,20 @@ export const LANGUAGES = /** @type {Language[]} */ (data.languages);
 /** @type {Record<string, {repository: string, commit: string}>} */
 const SOURCES = data.sources;
 
+/** The sources jsDelivr serves; the Open Multilingual Wordnet is too large for it. */
+const MIRRORED = ["libreoffice", "sudachi"];
+
 /**
  * Where a file of a source is downloaded from: the pinned commit, so it
- * never changes under the plugin.
+ * never changes under the plugin, on GitHub and then on jsDelivr.
  * @param {string} source
  * @param {string} path
- * @returns {string}
+ * @param {number} size
+ * @returns {string[]}
  */
-function fileUrl(source, path) {
+function fileUrls(source, path, size) {
     const s = SOURCES[source];
-    return "https://raw.githubusercontent.com/" + s.repository + "/" + s.commit + "/" + path;
+    return githubUrls(s.repository, s.commit, path, MIRRORED.indexOf(source) >= 0, size);
 }
 
 /**
@@ -149,14 +153,14 @@ function thesauriOf(lang) {
  * The files a language downloads here: its thesauri and, where words can
  * be brought to their base form, the Hunspell dictionary.
  * @param {Language} lang
- * @returns {{url: string, size: number}[]}
+ * @returns {{urls: string[], size: number}[]}
  */
 function filesOf(lang) {
-    const files = thesauriOf(lang).map((t) => ({ url: fileUrl(t.source, t.path), size: t.size }));
+    const files = thesauriOf(lang).map((t) => ({ urls: fileUrls(t.source, t.path, t.size), size: t.size }));
     const h = lang.hunspell;
     if (h && isHunspellAvailable()) {
-        files.push({ url: fileUrl(h.source, h.aff.path), size: h.aff.size });
-        files.push({ url: fileUrl(h.source, h.dic.path), size: h.dic.size });
+        files.push({ urls: fileUrls(h.source, h.aff.path, h.aff.size), size: h.aff.size });
+        files.push({ urls: fileUrls(h.source, h.dic.path, h.dic.size), size: h.dic.size });
     }
     return files;
 }
@@ -242,7 +246,7 @@ export async function install(lang, onProgress) {
     for (const file of files) {
         const offset = before;
         bytes.push(
-            await downloadBytes(file.url, function (loaded) {
+            await downloadFirst(file.urls, function (loaded) {
                 onProgress("download", Math.min(1, (offset + loaded) / total));
             }),
         );

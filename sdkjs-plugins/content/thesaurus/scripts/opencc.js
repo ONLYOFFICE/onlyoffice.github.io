@@ -46,7 +46,7 @@
  * where it has several.
  */
 
-import { downloadBytes } from "./download.js";
+import { downloadFirst, githubUrls } from "./download.js";
 
 export const OPENCC_REPOSITORY = "BYVoid/OpenCC";
 export const OPENCC_COMMIT = "73c59b131d602223e91a02d6d094f787488160a9";
@@ -128,10 +128,10 @@ let loading = null;
  */
 export function loadConverter() {
     if (!loading) {
-        const base =
-            "https://raw.githubusercontent.com/" + OPENCC_REPOSITORY + "/" + OPENCC_COMMIT + "/data/dictionary/";
+        const file = (/** @type {string} */ name) =>
+            downloadFirst(githubUrls(OPENCC_REPOSITORY, OPENCC_COMMIT, "data/dictionary/" + name, true));
         const decode = (/** @type {Uint8Array} */ b) => new TextDecoder("utf-8").decode(b);
-        loading = Promise.all([downloadBytes(base + "TSCharacters.txt"), downloadBytes(base + "TSPhrases.txt")]).then(
+        loading = Promise.all([file("TSCharacters.txt"), file("TSPhrases.txt")]).then(
             function (files) {
                 return readTables(decode(files[0]), decode(files[1]));
             },

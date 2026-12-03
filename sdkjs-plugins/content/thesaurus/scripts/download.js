@@ -33,9 +33,16 @@
 // @ts-check
 
 /**
+ * Seconds without a byte after which a download is given up: a blocked
+ * address may hang instead of failing, and the next one is then tried.
+ */
+export const STALL_SECONDS = 20;
+
+/**
  * Downloads a file as bytes, reporting how much of it has arrived.
  * XMLHttpRequest rather than fetch: it reports progress in every browser
- * the plugin runs in.
+ * the plugin runs in. A download that receives nothing for STALL_SECONDS
+ * fails, however large the file.
  * @param {string} url
  * @param {(loaded: number) => void} [onProgress] - bytes received so far
  * @returns {Promise<Uint8Array>}
@@ -43,12 +50,23 @@
 export function downloadBytes(url, onProgress) {
     return new Promise(function (resolve, reject) {
         const xhr = new XMLHttpRequest();
+        /** @type {ReturnType<typeof setTimeout> | undefined} */
+        let timer;
+        function wait() {
+            clearTimeout(timer);
+            timer = setTimeout(function () {
+                xhr.abort();
+                reject(new Error("Timeout: " + url));
+            }, STALL_SECONDS * 1000);
+        }
         xhr.open("GET", url, true);
         xhr.responseType = "arraybuffer";
         xhr.onprogress = function (e) {
+            wait();
             if (onProgress) onProgress(e.loaded);
         };
         xhr.onload = function () {
+            clearTimeout(timer);
             if (xhr.status >= 200 && xhr.status < 300 && xhr.response) {
                 resolve(new Uint8Array(xhr.response));
             } else {
@@ -56,8 +74,54 @@ export function downloadBytes(url, onProgress) {
             }
         };
         xhr.onerror = function () {
+            clearTimeout(timer);
             reject(new Error("Network error: " + url));
         };
+        wait();
         xhr.send();
     });
+}
+
+/**
+ * jsDelivr serves no file larger than this, and no repository larger than
+ * 50 MB at all: the Open Multilingual Wordnet is one.
+ */
+export const JSDELIVR_MAX_SIZE = 20 * 1000 * 1000;
+
+/**
+ * Where a file of a GitHub repository at a pinned commit is downloaded
+ * from: GitHub itself, then the jsDelivr CDN, which mirrors the same commit
+ * and is reached where GitHub is blocked or limits the requests.
+ * @param {string} repository - "owner/name"
+ * @param {string} commit
+ * @param {string} path
+ * @param {boolean} mirrored - whether jsDelivr serves the repository
+ * @param {number} [size] - bytes, when known
+ * @returns {string[]}
+ */
+export function githubUrls(repository, commit, path, mirrored, size) {
+    const urls = ["https://raw.githubusercontent.com/" + repository + "/" + commit + "/" + path];
+    if (mirrored && !(size && size > JSDELIVR_MAX_SIZE)) {
+        urls.push("https://cdn.jsdelivr.net/gh/" + repository + "@" + commit + "/" + path);
+    }
+    return urls;
+}
+
+/**
+ * Downloads a file from the first of its addresses that answers.
+ * @param {string[]} urls
+ * @param {(loaded: number) => void} [onProgress] - bytes of the current try
+ * @returns {Promise<Uint8Array>}
+ */
+export async function downloadFirst(urls, onProgress) {
+    /** @type {unknown} */
+    let error = new Error("No address to download from");
+    for (const url of urls) {
+        try {
+            return await downloadBytes(url, onProgress);
+        } catch (e) {
+            error = e;
+        }
+    }
+    throw error;
 }
