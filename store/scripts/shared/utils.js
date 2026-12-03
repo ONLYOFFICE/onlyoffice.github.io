@@ -351,7 +351,7 @@ const Utils = {
         const renderLink = renderer.link;
         /** @param {string} html */
         renderer.html = function(html) {
-            return self._escapeHtml(html);
+            return self.escapeHtml(html);
         };
         /**
          * @param {string} href
@@ -365,9 +365,13 @@ const Utils = {
         };
         return renderer;
     },
-    /** @param {string} text */
-    _escapeHtml: function(text) {
-        return text
+    /**
+     * Makes a value safe to put into markup, both as text and as an attribute value in quotes.
+     * @param {unknown} value
+     * @returns {string}
+     */
+    escapeHtml: function(value) {
+        return String(value == null ? '' : value)
             .replace(/&/g, '&amp;')
             .replace(/</g, '&lt;')
             .replace(/>/g, '&gt;')
