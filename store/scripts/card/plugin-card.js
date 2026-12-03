@@ -715,6 +715,8 @@ const PluginCard = {
 
 window.addEventListener('message', function(event) {
 	// getting messages from editor or plugin
+	if (!MarketplacePluginService.isHostMessage(event))
+		return;
 	// try to parse message
     /** @type {PluginCardIframeMessage}} */
     let message;

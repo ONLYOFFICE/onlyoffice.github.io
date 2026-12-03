@@ -316,6 +316,8 @@ const Marketplace = {
 			let timeoutId = undefined;
 			/** @param {MessageEvent} event */
 			let onLoad = function(event) {
+				if (!MarketplacePluginService.isHostMessage(event))
+					return;
 				/** @type {PluginReadyMessage} */
 				let message;
 				try {
@@ -514,6 +516,8 @@ function updateAvailablePlugins() {
 
 window.addEventListener('message', function(event) {
     // getting messages from editor or plugin
+    if (!MarketplacePluginService.isHostMessage(event))
+        return;
     // try to parse message
 	/** @type {any} */
 	let message;
