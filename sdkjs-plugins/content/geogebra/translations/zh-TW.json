@@ -1,0 +1,9 @@
+{
+  "App": "應用程式",
+  "Graphing": "繪圖計算機",
+  "Geometry": "幾何",
+  "3D Calculator": "3D 計算機",
+  "Classic": "經典版",
+  "Loading GeoGebra...": "正在載入 GeoGebra...",
+  "GeoGebra could not be loaded. It needs a connection to geogebra.org.": "無法載入 GeoGebra。需要連線到 geogebra.org。"
+}

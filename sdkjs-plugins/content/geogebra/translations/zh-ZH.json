@@ -1,0 +1,9 @@
+{
+  "App": "应用",
+  "Graphing": "图形计算器",
+  "Geometry": "几何",
+  "3D Calculator": "3D 计算器",
+  "Classic": "经典版",
+  "Loading GeoGebra...": "正在加载 GeoGebra...",
+  "GeoGebra could not be loaded. It needs a connection to geogebra.org.": "无法加载 GeoGebra。需要连接到 geogebra.org。"
+}

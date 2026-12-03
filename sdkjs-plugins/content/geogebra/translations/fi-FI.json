@@ -1,0 +1,9 @@
+{
+  "App": "Sovellus",
+  "Graphing": "Graafinen laskin",
+  "Geometry": "Geometria",
+  "3D Calculator": "3D-laskin",
+  "Classic": "Klassinen",
+  "Loading GeoGebra...": "Ladataan GeoGebraa...",
+  "GeoGebra could not be loaded. It needs a connection to geogebra.org.": "GeoGebraa ei voitu ladata. Tarvitaan yhteys osoitteeseen geogebra.org."
+}

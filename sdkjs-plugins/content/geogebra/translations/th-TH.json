@@ -1,0 +1,9 @@
+{
+  "App": "แอป",
+  "Graphing": "เครื่องคิดเลขกราฟ",
+  "Geometry": "เรขาคณิต",
+  "3D Calculator": "เครื่องคิดเลข 3 มิติ",
+  "Classic": "คลาสสิก",
+  "Loading GeoGebra...": "กำลังโหลด GeoGebra...",
+  "GeoGebra could not be loaded. It needs a connection to geogebra.org.": "ไม่สามารถโหลด GeoGebra ได้ ต้องเชื่อมต่อกับ geogebra.org"
+}

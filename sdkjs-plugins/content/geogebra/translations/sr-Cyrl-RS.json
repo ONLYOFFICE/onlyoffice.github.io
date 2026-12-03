@@ -1,0 +1,9 @@
+{
+  "App": "Апликација",
+  "Graphing": "Графички калкулатор",
+  "Geometry": "Геометрија",
+  "3D Calculator": "3D калкулатор",
+  "Classic": "Класични",
+  "Loading GeoGebra...": "Учитавање програма GeoGebra...",
+  "GeoGebra could not be loaded. It needs a connection to geogebra.org.": "GeoGebra није могла да се учита. Потребна је веза са geogebra.org."
+}

@@ -1,0 +1,9 @@
+{
+  "App": "Uygulama",
+  "Graphing": "Grafik Hesap Makinesi",
+  "Geometry": "Geometri",
+  "3D Calculator": "3B Hesap Makinesi",
+  "Classic": "Klasik",
+  "Loading GeoGebra...": "GeoGebra yükleniyor...",
+  "GeoGebra could not be loaded. It needs a connection to geogebra.org.": "GeoGebra yüklenemedi. geogebra.org ile bağlantı gerekiyor."
+}

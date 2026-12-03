@@ -1,0 +1,9 @@
+{
+  "App": "Приложение",
+  "Graphing": "Графичен калкулатор",
+  "Geometry": "Геометрия",
+  "3D Calculator": "3D калкулатор",
+  "Classic": "Класически",
+  "Loading GeoGebra...": "GeoGebra се зарежда...",
+  "GeoGebra could not be loaded. It needs a connection to geogebra.org.": "GeoGebra не можа да се зареди. Необходима е връзка с geogebra.org."
+}

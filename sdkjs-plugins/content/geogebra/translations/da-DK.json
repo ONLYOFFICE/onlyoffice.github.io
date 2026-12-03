@@ -1,0 +1,9 @@
+{
+  "App": "App",
+  "Graphing": "Grafregner",
+  "Geometry": "Geometri",
+  "3D Calculator": "3D-lommeregner",
+  "Classic": "Klassisk",
+  "Loading GeoGebra...": "Indlæser GeoGebra...",
+  "GeoGebra could not be loaded. It needs a connection to geogebra.org.": "GeoGebra kunne ikke indlæses. Der kræves forbindelse til geogebra.org."
+}

@@ -1,0 +1,9 @@
+{
+  "App": "Εφαρμογή",
+  "Graphing": "Αριθμομηχανή γραφικών παραστάσεων",
+  "Geometry": "Γεωμετρία",
+  "3D Calculator": "Αριθμομηχανή 3D",
+  "Classic": "Κλασικό",
+  "Loading GeoGebra...": "Φόρτωση GeoGebra...",
+  "GeoGebra could not be loaded. It needs a connection to geogebra.org.": "Δεν ήταν δυνατή η φόρτωση του GeoGebra. Απαιτείται σύνδεση με το geogebra.org."
+}

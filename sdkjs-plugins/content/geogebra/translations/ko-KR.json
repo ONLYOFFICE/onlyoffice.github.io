@@ -1,0 +1,9 @@
+{
+  "App": "앱",
+  "Graphing": "그래핑 계산기",
+  "Geometry": "기하",
+  "3D Calculator": "3D 계산기",
+  "Classic": "클래식",
+  "Loading GeoGebra...": "GeoGebra를 불러오는 중...",
+  "GeoGebra could not be loaded. It needs a connection to geogebra.org.": "GeoGebra를 불러올 수 없습니다. geogebra.org에 연결되어 있어야 합니다."
+}

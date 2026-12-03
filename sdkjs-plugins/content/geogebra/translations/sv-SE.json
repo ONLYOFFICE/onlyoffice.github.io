@@ -1,0 +1,9 @@
+{
+  "App": "App",
+  "Graphing": "Grafräknare",
+  "Geometry": "Geometri",
+  "3D Calculator": "3D-räknare",
+  "Classic": "Klassisk",
+  "Loading GeoGebra...": "Läser in GeoGebra...",
+  "GeoGebra could not be loaded. It needs a connection to geogebra.org.": "GeoGebra kunde inte läsas in. Det krävs en anslutning till geogebra.org."
+}

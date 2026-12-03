@@ -18,10 +18,16 @@
     message.classList.toggle("hidden", !text);
   }
 
-  /** @returns {string} GeoGebra's code for the editor's interface language */
+  /**
+   * @returns {string} GeoGebra's code for the editor's interface language: the language alone,
+   * except where GeoGebra has regional variants (pt_BR / pt_PT, zh_CN / zh_TW)
+   */
   function geogebraLanguage() {
-    const lang = (plugin.info && plugin.info.lang) || "en";
-    return lang.split(/[-_]/)[0];
+    const [language, region = ""] = ((plugin.info && plugin.info.lang) || "en").split(/[-_]/);
+    const upperRegion = region.toUpperCase();
+    if (language === "pt") return upperRegion === "BR" ? "pt_BR" : "pt_PT";
+    if (language === "zh") return upperRegion === "TW" || upperRegion === "HK" ? "zh_TW" : "zh_CN";
+    return language;
   }
 
   async function showApp(app, ggbBase64) {

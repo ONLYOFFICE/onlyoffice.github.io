@@ -1,0 +1,9 @@
+{
+  "App": "Aplicație",
+  "Graphing": "Calculator grafic",
+  "Geometry": "Geometrie",
+  "3D Calculator": "Calculator 3D",
+  "Classic": "Clasic",
+  "Loading GeoGebra...": "Se încarcă GeoGebra...",
+  "GeoGebra could not be loaded. It needs a connection to geogebra.org.": "GeoGebra nu a putut fi încărcat. Este necesară o conexiune la geogebra.org."
+}

@@ -1,0 +1,9 @@
+{
+  "App": "Alkalmazás",
+  "Graphing": "Grafikus számológép",
+  "Geometry": "Geometria",
+  "3D Calculator": "3D számológép",
+  "Classic": "Klasszikus",
+  "Loading GeoGebra...": "A GeoGebra betöltése...",
+  "GeoGebra could not be loaded. It needs a connection to geogebra.org.": "A GeoGebra nem tölthető be. Kapcsolat szükséges a geogebra.org oldallal."
+}

@@ -1,0 +1,9 @@
+{
+  "App": "アプリ",
+  "Graphing": "グラフ計算機",
+  "Geometry": "幾何",
+  "3D Calculator": "3D 計算機",
+  "Classic": "クラシック",
+  "Loading GeoGebra...": "GeoGebra を読み込んでいます...",
+  "GeoGebra could not be loaded. It needs a connection to geogebra.org.": "GeoGebra を読み込めませんでした。geogebra.org への接続が必要です。"
+}

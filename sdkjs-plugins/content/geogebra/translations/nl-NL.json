@@ -1,0 +1,9 @@
+{
+  "App": "App",
+  "Graphing": "Grafische rekenmachine",
+  "Geometry": "Meetkunde",
+  "3D Calculator": "3D-rekenmachine",
+  "Classic": "Klassiek",
+  "Loading GeoGebra...": "GeoGebra wordt geladen...",
+  "GeoGebra could not be loaded. It needs a connection to geogebra.org.": "GeoGebra kon niet worden geladen. Er is een verbinding met geogebra.org nodig."
+}

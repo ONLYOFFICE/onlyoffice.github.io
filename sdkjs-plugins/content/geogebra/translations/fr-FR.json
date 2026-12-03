@@ -1,0 +1,9 @@
+{
+  "App": "Application",
+  "Graphing": "Grapheur",
+  "Geometry": "Géométrie",
+  "3D Calculator": "Calculatrice 3D",
+  "Classic": "Classique",
+  "Loading GeoGebra...": "Chargement de GeoGebra...",
+  "GeoGebra could not be loaded. It needs a connection to geogebra.org.": "Impossible de charger GeoGebra. Une connexion à geogebra.org est nécessaire."
+}
