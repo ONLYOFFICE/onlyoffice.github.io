@@ -46,12 +46,32 @@ const EDITOR_EVENTS = new Set([
   "onSlideShowBegin", "onSlideShowEnd", "onSlideShowNextSlide", "onSlideShowSlideChanged",
   "onSelectionEnd", "onSelectionCancel",
 ]);
+// Events only one editor sends - PluginEventMap in @onlyoffice/doceditor-plugin-types
+// (src/plugin/events.d.ts, "Word only" / "Cell only" / "Slide only" / "Pdf only").
+const EVENT_EDITOR = Object.fromEntries([
+  ...["onAddComment", "onChangeCommentData", "onChangeCurrentPage", "onRemoveComment", "onSubmitForm",
+    "onFocusContentControl", "onBlurContentControl", "onChangeContentControl", "onHideContentControlTrack",
+    "onShowContentControlTrack", "onInsertOleObjects", "onBlurAnnotation", "onFocusAnnotation",
+    "onClickAnnotation", "onParagraphText"].map((e) => [e, "word"]),
+  ["onChangeCurrentSheet", "cell"],
+  ...["onChangeCurrentSlide", "onSlideShowBegin", "onSlideShowEnd", "onSlideShowNextSlide", "onSlideShowSlideChanged"].map((e) => [e, "slide"]),
+  ...["onSelectionEnd", "onSelectionCancel"].map((e) => [e, "pdf"]),
+]);
 // Code that leaves the plugin API: the frames around the plugin's iframe, read through a global or
 // through an alias a bundler gave `window` (`r.parent.Asc`); and the editor's internals. postMessage
 // is left out: it works across origins, and a page nested in the plugin's own iframe uses it to talk
 // to the plugin.
 const FRAME_ACCESS = /(?<![\w$])(?:(?:window|self|globalThis)\s*\.\s*(?:parent|top|opener|frameElement)\b(?!\s*\.\s*postMessage\b)|(?:[\w$]+\s*\.\s*)?(?:parent|top|opener)\s*\.\s*(?:Asc|editor|document|frames|window|location)\b)/g;
 const EDITOR_INTERNALS = /\bAsc\s*\.\s*editor\b|\.\s*asc_[A-Za-z]\w*\b/g;
+// Places where a string becomes code or markup. The validator cannot follow data, so a sink is
+// reported when its value is not a plain literal; the reader confirms whether document data reaches it.
+const CODE_SINK = /(?<![\w$.])(?:eval\s*\(|new\s+Function\s*\()/g;
+const HTML_SINK = /\.\s*(?:innerHTML|outerHTML)\s*\+?=(?!=)|\.\s*insertAdjacentHTML\s*\(\s*[^,]+,|\bdocument\s*\.\s*write(?:ln)?\s*\(/g;
+const STRING_LITERAL = /(["'])(?:\\.|(?!\1)[^\\\n])*\1|`(?:\\.|[^`\\$]|\$(?!\{))*`/g;
+// The plugin's own translation of a literal is the plugin's own text, not input.
+const OWN_TRANSLATION = /(?:(?:window\s*\.\s*)?Asc\s*\.\s*plugin\s*\.\s*)?\btr\s*\(\s*""\s*\)/g;
+/** A value built only from string literals and tr("literal"), joined by "+". */
+const isOwnText = (value) => value.replace(STRING_LITERAL, '""').replace(OWN_TRANSLATION, '""').replace(/""/g, "").replace(/[\s+()]/g, "") === "";
 const LIBRARY_PATH =/(^|\/)(vendor|vendors|lib|libs|third[-_]?party|node_modules|dist)\/|\.min\.js$|(^|\/)v1\/plugins(-ui)?\.js$/i;
 
 /**
@@ -117,6 +137,7 @@ export function validatePlugin(dir) {
   if (withStore.length !== 1) add("marketplace", "store-count", "variations", `${withStore.length} variations carry "store"; a marketplace listing reads exactly one`);
 
   const events = new Set(variations.flatMap((v) => (Array.isArray(v?.events) ? v.events : [])));
+  const editorsSupported = new Set(variations.flatMap((v) => (Array.isArray(v?.EditorsSupport) ? v.EditorsSupport : [])));
   const minVersion = typeof config.minVersion === "string" ? config.minVersion : null;
 
   variations.forEach((v, i) => {
@@ -139,6 +160,13 @@ export function validatePlugin(dir) {
     }
     if (KINDS_FROM_8_1.has(v.type) && (!minVersion || compareVersions(minVersion, "8.1.0") < 0)) {
       add("warning", "type-needs-8.1", `${at}.type`, `"${v.type}" is read from 8.1.0; older editors place the plugin by its isVisual/isInsideMode flags. Set minVersion to "8.1.0" or later`);
+    }
+    if (i > 0 && v.type === "background") {
+      add("warning", "background-not-first", `${at}.type`, `a "background" variation after variation 0 is never started - it is only an entry in the Plugins-tab button's dropdown. Make it variation 0 (the plugin then has no Plugins-tab button; add one with AddToolbarMenuItem, tab id "plugins") and open other kinds from it with Asc.PluginWindow`);
+    }
+    if (v.initDataType === "ole") {
+      if (i > 0) add("warning", "ole-not-first", `${at}.initDataType`, `a double-click on the plugin's object always starts variation 0, never this one; make the "ole" variation variation 0`);
+      if (Array.isArray(v.EditorsSupport) && v.EditorsSupport.includes("pdf")) add("warning", "ole-in-pdf", `${at}.EditorsSupport`, `AddOleObject/EditOleObject do nothing in the PDF editor; leave "pdf" out of the variation that inserts objects`);
     }
     if (["panel", "window", "panelRight"].includes(v.type) && v.isVisual === undefined && (!minVersion || compareVersions(minVersion, "8.1.0") < 0)) {
       add("warning", "type-without-flags", at, `"type" alone is ignored before 8.1.0, where this plugin then runs invisible; also set isVisual/isInsideMode/isModal`);
@@ -199,6 +227,22 @@ export function validatePlugin(dir) {
     const line = (index) => code.slice(0, index).split("\n").length;
     const at = (index) => `${file}:${line(index)}`;
 
+    // An event of an editor the plugin does not run in attaches without an error and never fires.
+    const reported = new Set();
+    for (const m of code.matchAll(/\b(?:attachEditorEvent|attachEvent)\s*\(\s*["'](\w+)["']|\bevent_(\w+)\s*=(?!=)/g)) {
+      const name = m[1] ?? m[2];
+      const editor = EVENT_EDITOR[name];
+      if (!editor || editorsSupported.has(editor) || reported.has(name)) continue;
+      reported.add(name);
+      add("warning", "event-other-editor", at(m.index), `"${name}" is sent only by the ${editor} editor, and no variation lists "${editor}" in EditorsSupport: the handler never runs (PluginEventMap in the types marks it "${editor[0].toUpperCase() + editor.slice(1)} only")`);
+    }
+    // attachEditorEvent sends Asc.plugin.guid, which is empty until plugins.js has read config.json
+    // in window.onload: called while the script loads, the registration is dropped.
+    const deferred = deferredRanges(code);
+    for (const m of code.matchAll(/\battachEditorEvent\s*\(\s*["'](\w+)["']/g)) {
+      if (deferred(m.index)) continue;
+      add("warning", "event-at-load", at(m.index), `attachEditorEvent("${m[1]}") runs while the script loads, before plugins.js has read config.json: it goes out with an empty Asc.plugin.guid and the editor drops it, so the event never arrives. Call it in Asc.plugin.init`);
+    }
     for (const m of code.matchAll(/attachEditorEvent\(\s*["'](onContextMenuClick|onToolbarMenuClick)["']/g)) {
       add("error", "router-replaced", at(m.index), `attachEditorEvent("${m[1]}") replaces the runtime's click router; per-item handlers never run again. List "${m[1]}" in "events" and use attach${m[1] === "onContextMenuClick" ? "ContextMenu" : "ToolbarMenu"}ClickEvent only`);
     }
@@ -230,9 +274,83 @@ export function validatePlugin(dir) {
     for (const [n, message] of outside) {
       add("warning", "outside-api", `${file}:${n}`, `${message}. Use callCommand with the Office JavaScript API or executeMethod`);
     }
+
+    // Untrusted input turned into code: document data must never reach these unescaped.
+    const sinks = new Map();
+    const inComment = (index) => /^\s*(\/\/|\/?\*)/.test(code.slice(code.lastIndexOf("\n", index) + 1, index));
+    for (const m of code.matchAll(CODE_SINK)) {
+      if (!inComment(m.index)) sinks.set(line(m.index), `${m[0].replace(/\s*\($/, "")}() turns a string into code`);
+    }
+    for (const m of code.matchAll(HTML_SINK)) {
+      // The statement's value: up to a ";" or a line end that is not inside a string literal,
+      // or across lines while it ends in "+" or an open call (`tr(\n "..."\n)`).
+      const rest = code.slice(m.index + m[0].length);
+      const blanked = rest.replace(STRING_LITERAL, (s) => s[0] + " ".repeat(s.length - 2) + s[0]);
+      let end = 0, depth = 0;
+      for (; end < blanked.length; end++) {
+        const ch = blanked[end];
+        if (ch === "(") depth++;
+        else if (ch === ")") depth--;
+        else if (ch === ";" && depth <= 0) break;
+        else if (ch === "\n" && depth <= 0 && !/\+\s*$/.test(blanked.slice(0, end))) break;
+      }
+      const value = rest.slice(0, end);
+      // The page's theme stylesheet (`styleTheme.innerHTML = rule`) is CSS from the editor's theme.
+      const target = code.slice(Math.max(0, m.index - 40), m.index).match(/([\w$]+)\s*$/)?.[1] ?? "";
+      if (inComment(m.index) || /^style/i.test(target) || isOwnText(value) || sinks.has(line(m.index))) continue;
+      sinks.set(line(m.index), `"${m[0].replace(/\s+/g, "").replace(/[,(]$/, "")}" renders a value that is not a literal as HTML`);
+    }
+    for (const [n, message] of sinks) {
+      add("warning", "unsafe-sink", `${file}:${n}`, `${message}; confirm nothing from the document (OLE data, selected text or HTML, comments, fields, opened files) or the network reaches it unescaped - script there holds the plugin API`);
+    }
+    // GeoGebra runs a .ggb file's JavaScript unless told not to; useBrowserForJS: false says "run it".
+    for (const m of code.matchAll(/\bnew\s+(?:window\s*\.\s*)?GGBApplet\s*\(/g)) {
+      if (/\bdisableJavaScript\s*:\s*true\b/.test(code) && !/\buseBrowserForJS\s*:\s*false\b/.test(code)) continue;
+      add("warning", "engine-scripts", at(m.index), `GeoGebra applet without disableJavaScript: true${/\buseBrowserForJS\s*:\s*false\b/.test(code) ? " (and useBrowserForJS: false runs the file's ggbOnInit and object scripts)" : ""} - a construction from the document runs its JavaScript in the plugin's frame`);
+    }
   }
 
   return out;
+}
+
+/**
+ * Whether an index of `code` runs later than the script's load: inside a function body that is not
+ * invoked on the spot (an IIFE wrapper runs at load), or after an arrow on the same statement.
+ * A heuristic over the source with strings and comments blanked; regex literals are not parsed.
+ * @returns {(index: number) => boolean}
+ */
+function deferredRanges(code) {
+  const blank = (s) => s.replace(/[^\n]/g, " ");
+  const text = code
+    .replace(STRING_LITERAL, (s) => s[0] + " ".repeat(Math.max(0, s.length - 2)) + s[s.length - 1])
+    .replace(/\/\*[\s\S]*?\*\//g, blank)
+    .replace(/\/\/[^\n]*/g, blank);
+  const ranges = [];
+  const stack = [];
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === "{") {
+      const before = text.slice(0, i).trimEnd();
+      let fn = before.endsWith("=>");
+      if (!fn && before.endsWith(")")) {
+        let depth = 0, j = before.length - 1;
+        for (; j >= 0; j--) {
+          if (before[j] === ")") depth++;
+          else if (before[j] === "(" && --depth === 0) break;
+        }
+        fn = !/\b(if|for|while|switch|catch|with)\s*$/.test(before.slice(0, Math.max(0, j)));
+      }
+      stack.push({ start: i, fn });
+    } else if (text[i] === "}" && stack.length) {
+      const { start, fn } = stack.pop();
+      const iife = /^\s*(\)\s*)?(\(|\.\s*(call|apply)\s*\()/.test(text.slice(i + 1, i + 40));
+      if (fn && !iife) ranges.push([start, i]);
+    }
+  }
+  return (index) => {
+    if (ranges.some(([a, b]) => a < index && index < b)) return true;
+    const statement = text.slice(0, index).split(/[;{}]/).pop();
+    return statement.includes("=>");
+  };
 }
 
 // A page or icon path as the editor fetches it: a cache-busting ?query or #hash names no file.

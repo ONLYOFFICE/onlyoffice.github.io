@@ -35,7 +35,7 @@ with, in the variation of `config.json`:
 - **Clicks.** `attachContextMenuClickEvent(id, fn)` stores `fn` under the item id; the runtime's own `event_onContextMenuClick` looks the id up and calls it. The editor sends `onContextMenuClick` only to a plugin registered for it - list it in `"events"`. Do **not** register it with `attachEditorEvent("onContextMenuClick", ...)`: that replaces the runtime's router, and no per-item handler runs again.
 - **Show.** `attachEvent("onContextMenuShow", ...)` with the event in `"events"`, or `attachEditorEvent("onContextMenuShow", ...)` which registers it by itself. Either way the handler must answer.
 
-A background plugin is the usual host for context-menu items: it runs without a window, so its items exist without the user opening anything.
+A background plugin is the usual host for context-menu items: it runs without a window, so its items exist without the user opening anything. It must be variation `0` - a `background` variation after a panel never starts - and then the plugin has no Plugins-tab button of its own; a panel that also opens from the menu is built as in [config.md](config.md#several-kinds-in-one-plugin).
 
 ## Toolbar
 
@@ -55,6 +55,7 @@ window.Asc.plugin.attachToolbarMenuClickEvent("insertFooter", function () { /* .
 ```
 
 - **One object `{ guid, tabs }` inside the argument array** - not `[[{ guid, tabs }]]`. sdkjs reads `items.guid` and `items.tabs` directly; the extra array makes `guid` undefined and the call throws inside the editor. Some published examples wrap it twice; the plugins.js button helper (`Asc.Buttons`) sends it once, as above.
+- **The tab `id: "plugins"` is the editor's own Plugins tab:** the items join its buttons instead of opening a new tab (Desktop 10.0, `type: "big-button"` for a large button). This is how a background plugin gets a Plugins-tab button.
 - `UpdateToolbarMenuItem` takes the same shape and replaces items by `id` - use it for a changed caption or state rather than adding again.
 - Toolbar clicks need `onToolbarMenuClick` the same way context-menu clicks need `onContextMenuClick`: list it in `"events"`.
 - Available from 8.1.0; the context menu from 7.4.0.
