@@ -522,15 +522,25 @@ export default {
             "locales": [
                 "ja"
             ],
-            "license": "Apache 2.0",
-            "source": "Sudachi, Works Applications",
+            "license": "Apache 2.0; Japanese WordNet License",
+            "source": "Sudachi, Works Applications; Japanese WordNet, NICT",
             "licenseFolder": "licenses/sudachi",
             "thesaurus": {
                 "source": "sudachi",
                 "format": "sudachi",
                 "path": "src/main/text/synonyms.txt",
                 "size": 3133723
-            }
+            },
+            "moreThesauri": [
+                {
+                    "source": "omw",
+                    "format": "omw",
+                    "path": "wns/jpn/wn-data-jpn.tab",
+                    "size": 31751470,
+                    "license": "Japanese WordNet License",
+                    "author": "Japanese WordNet, NICT"
+                }
+            ]
         },
         {
             "id": "mr",

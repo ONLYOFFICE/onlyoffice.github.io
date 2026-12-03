@@ -35,7 +35,8 @@
 // @ts-check
 
 /**
- * The Wiktionaries online: Wiktionnaire (French) and Wikcionario (Spanish).
+ * The Wiktionaries online: German, French, Italian, Spanish, and the Chinese
+ * thesaurus of the English Wiktionary.
  * This part asks the pages and puts the results together; each language
  * has its own reader of a page, since every Wiktionary writes its pages its
  * own way.
@@ -103,7 +104,7 @@ export function pageUrl(site, title) {
  * @param {string[]} titles
  * @returns {Promise<Pages>}
  */
-function fetchPages(site, titles) {
+export function fetchPages(site, titles) {
     const url =
         site +
         "w/api.php" +

@@ -59,8 +59,13 @@ input[type="text"] {
     margin-bottom: 4px;
 }
 
+/* 36 languages and the online ones: show a dozen at once, fewer in a low panel. */
 #languageWrapper .selectbox-dropdown {
-    max-height: 280px;
+    max-height: none;
+}
+
+#languageWrapper .selectbox-options {
+    max-height: min(360px, calc(100vh - 150px));
 }
 
 #bhtPanel {
@@ -70,6 +75,35 @@ input[type="text"] {
 #bhtPanel p {
     margin: 0 0 6px 0;
     line-height: 1.4;
+}
+
+/* Lookup without a key: the field to fill. */
+#bhtPanel.key-missing .input-field-element,
+#bhtPanel.key-missing .input-field-element:focus {
+    border-color: #f56c6c;
+}
+
+#bhtPanel.key-missing .row {
+    animation: key-missing-shake 0.3s ease-in-out;
+}
+
+@keyframes key-missing-shake {
+    0%,
+    100% {
+        transform: translateX(0);
+    }
+    25% {
+        transform: translateX(-4px);
+    }
+    75% {
+        transform: translateX(4px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #bhtPanel.key-missing .row {
+        animation: none;
+    }
 }
 
 #statusWrapper {

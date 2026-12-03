@@ -25,6 +25,7 @@ export declare class InputField {
     getValue(): string;
     setValue(value: string): void;
     setPlaceholder(value: string): void;
+    focus(): void;
 }
 
 export declare class Button {

@@ -10,6 +10,7 @@ copied here from the same commit.
 | Ελληνικά | wns/ell/wn-data-ell.tab | thesaurus | Apache 2.0 | Greek Wordnet, Open Knowledge Greece |
 | Suomi | wns/fin/wn-data-fin.tab | thesaurus | CC BY 3.0 | FinnWordNet, University of Helsinki |
 | עברית | wns/heb/wn-data-heb.tab | thesaurus | Hebrew WordNet License | Hebrew WordNet, Noam Ordan, Shuly Wintner |
+| 日本語 | wns/jpn/wn-data-jpn.tab | second thesaurus | Japanese WordNet License | Japanese WordNet, NICT |
 | Bahasa Melayu | wns/msa/wn-data-zsm.tab | thesaurus | MIT | Wordnet Bahasa, Francis Bond et al. |
 | Nederlands | wns/nld/wn-data-nld.tab | thesaurus | CC BY-SA 4.0 | Open Dutch WordNet |
 | Português (Brasil) | wns/por/wn-data-por.tab | thesaurus | CC BY-SA 3.0 | OpenWN-PT |

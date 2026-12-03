@@ -60,6 +60,7 @@ import { WIKT_SITE_URL, lookupWiktionnaire, pageUrl as wiktPage } from "./wiktio
 import { WIKC_SITE_URL, lookupWikcionario, pageUrl as wikcPage } from "./wikcionario.js";
 import { DE_WIKT_SITE_URL, lookupDeWiktionary, pageUrl as deWiktPage } from "./wiktionary-de.js";
 import { IT_WIKT_SITE_URL, lookupItWiktionary, pageUrl as itWiktPage } from "./wiktionary-it.js";
+import { ZH_WIKT_SITE_URL, lookupZhWiktionary, pageUrl as zhWiktPage } from "./wiktionary-zh.js";
 import { JDM_SITE_URL, JdmError, lookupJeuxDeMots, pageUrl as jdmPage } from "./jeuxdemots.js";
 import { cachedLookup } from "./online-cache.js";
 
@@ -68,7 +69,15 @@ import { cachedLookup } from "./online-cache.js";
     const BHT_ID = "en-bht";
     /** The thesauri looked up online, not downloaded: their dictionary language. */
     /** @type {Record<string, string>} */
-    const ONLINE = { "en-bht": "en", "de-wikt": "de", "fr-jdm": "fr", "fr-wikt": "fr", "es-wikc": "es", "it-wikt": "it" };
+    const ONLINE = {
+        "en-bht": "en",
+        "de-wikt": "de",
+        "fr-jdm": "fr",
+        "fr-wikt": "fr",
+        "es-wikc": "es",
+        "it-wikt": "it",
+        "zh-wikt": "zh",
+    };
 
     /**
      * The online thesauri that need no key. The footer names the source,
@@ -141,6 +150,18 @@ import { cachedLookup } from "./online-cache.js";
             lookup: lookupItWiktionary,
             limitText: "Wikizionario asks to wait. Try again in a minute.",
             downText: "Wikizionario does not answer. Check the connection and try again.",
+        },
+        // The Chinese thesaurus of the English Wiktionary.
+        "zh-wikt": {
+            name: "Wiktionary",
+            owner: "",
+            site: ZH_WIKT_SITE_URL,
+            page: zhWiktPage,
+            license: "CC BY-SA 4.0",
+            licenseUrl: WIKT_LICENSE_URL + "deed.zh-hans",
+            lookup: lookupZhWiktionary,
+            limitText: "Wiktionary asks to wait. Try again in a minute.",
+            downText: "Wiktionary does not answer. Check the connection and try again.",
         },
     };
     const LANGUAGE_STORAGE_KEY = "Thesaurus_Language";
@@ -217,8 +238,10 @@ import { cachedLookup } from "./online-cache.js";
 
     function fillLanguageList() {
         /** @type {Array<[string, string]>} */
+        // One order for everyone: by the browser's language a Russian
+        // editor would put Cyrillic names before Latin ones.
         const items = LANGUAGES.slice()
-            .sort((a, b) => a.name.localeCompare(b.name))
+            .sort((a, b) => a.name.localeCompare(b.name, "en"))
             .map((l) => [l.id, l.name + (state.installed.has(l.id) ? "  ✓" : "")]);
         const englishIndex = items.findIndex((i) => i[0] === "en");
         items.splice(englishIndex + 1, 0, [BHT_ID, "English — Big Huge Thesaurus (" + tr("online") + ")"]);
@@ -233,6 +256,8 @@ import { cachedLookup } from "./online-cache.js";
         items.splice(germanIndex + 1, 0, ["de-wikt", "Deutsch — Wiktionary (" + tr("online") + ")"]);
         const italianIndex = items.findIndex((i) => i[0] === "it");
         items.splice(italianIndex + 1, 0, ["it-wikt", "Italiano — Wikizionario (" + tr("online") + ")"]);
+        const chineseIndex = items.findIndex((i) => i[0] === "zh");
+        items.splice(chineseIndex + 1, 0, ["zh-wikt", "中文（简体）— Wiktionary (" + tr("online") + ")"]);
         const spanishIndex = items.findIndex((i) => i[0] === "es");
         items.splice(spanishIndex + 1, 0, ["es-wikc", "Español — Wikcionario (" + tr("online") + ")"]);
         languageSelect.clearItems();
@@ -273,6 +298,7 @@ import { cachedLookup } from "./online-cache.js";
         state.onlineTitle = "";
         clearResults();
         elements.bhtPanel.classList.toggle("hidden", id !== BHT_ID);
+        elements.bhtPanel.classList.remove("key-missing");
         updateFooter();
 
         if (OPEN_SOURCES[id]) {
@@ -412,7 +438,13 @@ import { cachedLookup } from "./online-cache.js";
             const title = state.onlineTitle;
             const lang = ONLINE[state.lang];
             const quoted =
-                lang === "fr" ? "« " + title + " »" : lang === "de" ? "„" + title + "“" : "«" + title + "»";
+                lang === "fr"
+                    ? "« " + title + " »"
+                    : lang === "de"
+                      ? "„" + title + "“"
+                      : lang === "zh"
+                        ? "“" + title + "”"
+                        : "«" + title + "»";
             source.appendChild(document.createTextNode(tr("Source:") + " "));
             source.appendChild(
                 externalLink(title ? open.page(title) : open.site, title ? open.name + ", " + quoted : open.name),
@@ -451,8 +483,9 @@ import { cachedLookup } from "./online-cache.js";
 
     /**
      * Looks up the word in the search field.
+     * @param {boolean} [asked] - by the Lookup button or Enter
      */
-    async function search() {
+    async function search(asked) {
         const word = String(searchField.getValue() || "").trim();
         if (!word) {
             clearResults();
@@ -490,6 +523,7 @@ import { cachedLookup } from "./online-cache.js";
                           : tr("Big Huge Thesaurus does not answer. Check the connection and try again."),
                     false,
                 );
+                if (e.code === "key") markKeyField(!!asked);
             } else if ((e instanceof WiktError || e instanceof JdmError) && OPEN_SOURCES[lang]) {
                 const open = OPEN_SOURCES[lang];
                 showStatus(tr(e.code === "limit" ? open.limitText : open.downText), false);
@@ -642,6 +676,54 @@ import { cachedLookup } from "./online-cache.js";
 
     let started = false;
 
+    /**
+     * The Lookup button or Enter in the search field. With no word, the
+     * cursor goes to the search field. Big Huge Thesaurus: a key typed but
+     * not saved is saved and used; with none, the key field is shown as the
+     * one to fill.
+     */
+    function lookupAsked() {
+        if (state.lang === BHT_ID) {
+            const typed = String(keyField.getValue() || "").trim();
+            if (typed && typed !== getBhtKey()) {
+                setBhtKey(typed);
+                elements.bhtPanel.classList.remove("key-missing");
+                hideStatus();
+            }
+            if (!typed) {
+                showStatus(tr("Enter your API key to look words up."), false);
+                markKeyField(true);
+                return;
+            }
+        }
+        if (!String(searchField.getValue() || "").trim()) {
+            searchField.focus();
+            return;
+        }
+        search(true);
+    }
+
+    /**
+     * Shows the key field as the one to fill: outlined, shaken, and with the
+     * cursor when the user asked for the lookup (not for one started by the
+     * selection in the document).
+     * @param {boolean} focus
+     */
+    function markKeyField(focus) {
+        const panel = elements.bhtPanel;
+        panel.classList.remove("key-missing");
+        // Read the layout so the shake plays again on the next click.
+        void panel.offsetWidth;
+        panel.classList.add("key-missing");
+        if (focus) keyField.focus();
+    }
+
+    function saveKey() {
+        setBhtKey(String(keyField.getValue() || "").trim());
+        elements.bhtPanel.classList.remove("key-missing");
+        if (state.lang === BHT_ID) setLanguage(BHT_ID, false);
+    }
+
     function start() {
         started = true;
         state.lang = initialLanguage();
@@ -654,15 +736,17 @@ import { cachedLookup } from "./online-cache.js";
             setLanguage(value, true);
         });
         searchField.subscribe(function (event) {
-            if (event.type === "inputfield:submit") search();
+            if (event.type === "inputfield:submit") lookupAsked();
         });
         searchBtn.subscribe(function (event) {
-            if (event.type === "button:click") search();
+            if (event.type === "button:click") lookupAsked();
         });
         keySaveBtn.subscribe(function (event) {
-            if (event.type !== "button:click") return;
-            setBhtKey(String(keyField.getValue() || "").trim());
-            if (state.lang === BHT_ID) setLanguage(BHT_ID, false);
+            if (event.type === "button:click") saveKey();
+        });
+        keyField.subscribe(function (event) {
+            if (event.type === "inputfield:input") elements.bhtPanel.classList.remove("key-missing");
+            if (event.type === "inputfield:submit") saveKey();
         });
         downloadBtn.subscribe(function (event) {
             if (event.type !== "button:click") return;

@@ -43,9 +43,10 @@ const SOURCES = {
  * th      - a MyThes thesaurus of LibreOffice, or
  * omw     - a wordnet of OMW (wn-data-*.tab, under wns/), or
  * sudachi - the Sudachi synonym file;
- *           th and omw together: the wordnet is a second thesaurus, merged
- *           with the first when the language is installed; omwLicense and
- *           omwSource are its license and makers (ar: Arabic WordNet)
+ *           th or sudachi with omw: the wordnet is a second thesaurus,
+ *           merged with the first when the language is installed; omwLicense
+ *           and omwSource are its license and makers (ar: Arabic WordNet,
+ *           ja: Japanese WordNet)
  * aff/dic - the LibreOffice Hunspell dictionary used to find base forms;
  *           none where the language has none, its words do not inflect, or
  *           the dictionary lists every form as a word of its own and so
@@ -158,7 +159,9 @@ const LANGUAGES = [
         omwDocs: ["heb/LICENSE", "heb/README", "heb/citation.bib"] },
     { id: "ja", name: "日本語", locales: ["ja"], sudachi: "src/main/text/synonyms.txt",
         license: "Apache 2.0", source: "Sudachi, Works Applications",
-        sudachiDocs: ["LICENSE-2.0.txt", "LEGAL", "docs/synonyms.md"] },
+        sudachiDocs: ["LICENSE-2.0.txt", "LEGAL", "docs/synonyms.md"],
+        omw: "jpn/wn-data-jpn.tab", omwLicense: "Japanese WordNet License", omwSource: "Japanese WordNet, NICT",
+        omwDocs: ["jpn/LICENSE", "jpn/README", "jpn/citation.bib"] },
     { id: "ms", name: "Bahasa Melayu", locales: ["ms"], omw: "msa/wn-data-zsm.tab",
         license: "MIT", source: "Wordnet Bahasa, Francis Bond et al.",
         omwDocs: ["msa/LICENSE", "msa/README", "msa/citation.bib"] },
@@ -238,10 +241,11 @@ async function main() {
     }
 
     const languages = LANGUAGES.map((l) => {
-        const kind = l.th ? "libreoffice" : l.omw ? "omw" : "sudachi";
-        const path = SOURCES[kind].prefix + (l.th || l.omw || l.sudachi);
-        const folder = kind === "sudachi" ? "sudachi" : kind + "/" + (l.th || l.omw).split("/")[0];
-        const second = !!(l.th && l.omw);
+        const kind = l.th ? "libreoffice" : l.sudachi ? "sudachi" : "omw";
+        const file = l.th || l.sudachi || l.omw;
+        const path = SOURCES[kind].prefix + file;
+        const folder = kind === "sudachi" ? "sudachi" : kind + "/" + file.split("/")[0];
+        const second = !!((l.th || l.sudachi) && l.omw);
         const out = {
             id: l.id,
             name: l.name,
@@ -253,7 +257,7 @@ async function main() {
                 source: kind,
                 format: kind === "libreoffice" ? "mythes" : kind,
                 path,
-                size: size[kind](l.th || l.omw || l.sudachi),
+                size: size[kind](file),
             },
         };
         if (second) {

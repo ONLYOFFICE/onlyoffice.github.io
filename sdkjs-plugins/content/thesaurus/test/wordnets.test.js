@@ -44,6 +44,15 @@ describe("readOmw", () => {
         expect(synonymsOf(entries, "美丽地")).toEqual([["adverb", ["漂亮地"]]]);
     });
 
+    it("joins a Japanese verb with する, and keeps a plus between Latin words", () => {
+        const entries = readOmw(
+            "00001740-v\tjpn:lemma\t呼吸+する\n00001740-v\tjpn:lemma\t息切れ+する\n00001740-v\tjpn:lemma\tOK+する\n" +
+                "00002000-n\tjpn:lemma\tC++\n00002000-n\tjpn:lemma\ta + b\n",
+        );
+        expect(synonymsOf(entries, "呼吸する")).toEqual([["verb", ["息切れする", "OKする"]]]);
+        expect(synonymsOf(entries, "c++")).toEqual([["noun", ["a + b"]]]);
+    });
+
     it("removes Hebrew vowel points when asked", () => {
         const heb = "00001740-n\theb:lemma\tיֵשׁוּת\n00001740-n\theb:lemma\tהֲוָיָה\n";
         const entries = readOmw(heb, { stripMarks: true });
@@ -58,6 +67,23 @@ describe("readOmw", () => {
             "02853224-n\tarb:lemma:brokenPlural\tبُيُوت",
         ].join("\n");
         const entries = readOmw(arb, { stripMarks: true });
+        expect(synonymsOf(entries, "بيت")).toEqual([["noun", ["منزل"]]]);
+        expect(entries.map((e) => e.key).sort()).toEqual(["بيت", "بيوت", "منزل"]);
+    });
+
+    it("leads a broken plural to the words of its synset, even a synset of one word", () => {
+        const arb = [
+            "02853224-n\tarb:lemma\tبَيْت",
+            "02853224-n\tarb:lemma\tمَنْزِل",
+            "02853224-n\tarb:lemma:brokenplural\tبُيُوت",
+            "02853224-n\tarb:lemma:brokenplural\tمَنَازِل",
+            "05855004-n\tarb:lemma\tشَأْن",
+            "05855004-n\tarb:lemma:brokenplural\tشُؤُون",
+        ].join("\n");
+        const entries = readOmw(arb, { stripMarks: true });
+        expect(synonymsOf(entries, "بيوت")).toEqual([["noun", ["بيت", "منزل"]]]);
+        expect(synonymsOf(entries, "شؤون")).toEqual([["noun", ["شأن"]]]);
+        expect(synonymsOf(entries, "شأن")).toBeNull();
         expect(synonymsOf(entries, "بيت")).toEqual([["noun", ["منزل"]]]);
     });
 });

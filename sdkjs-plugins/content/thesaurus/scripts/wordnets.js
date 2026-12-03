@@ -57,10 +57,10 @@ const HEBREW_MARKS = /[֑-ׇֽֿׁׂׅׄ]/g;
  */
 
 /**
- * The Chinese wordnet marks where the parts of a word meet with "+":
- * "美丽+地".
+ * The Chinese and Japanese wordnets mark where the parts of a word meet
+ * with "+": "美丽+地", "呼吸+する", "OK+する". They are written together.
  */
-const CJK_JOIN = /([㐀-鿿豈-﫿])\+(?=[㐀-鿿豈-﫿])/g;
+const CJK_JOIN = /([^\s+])\+(?=[぀-ヿ㐀-鿿豈-﫿])/g;
 
 /**
  * A word as it is shown and inserted: no characters the meaning line
@@ -83,6 +83,11 @@ const PARTS_OF_SPEECH = { n: "noun", v: "verb", a: "adjective", s: "adjective", 
  * "synset<TAB>lang:lemma<TAB>word") into entries. The synonyms of a word in
  * a meaning are the other words of that synset; a synset of one word only
  * gives nothing.
+ *
+ * The Arabic WordNet also gives the broken plurals of a synset
+ * ("arb:lemma:brokenplural": بيوت of بيت). Hunspell does not bring them to
+ * the singular, so a plural finds the words of its synset, singular, and
+ * is not shown among them.
  * @param {string} text
  * @param {WordnetOptions} [options]
  * @returns {ThesaurusEntry[]}
@@ -91,18 +96,26 @@ export function readOmw(text, options) {
     const stripMarks = !!(options && options.stripMarks);
     /** @type {Map<string, string[]>} synset -> its words */
     const synsets = new Map();
+    /** @type {Map<string, string[]>} synset -> its broken plurals */
+    const plurals = new Map();
     for (const line of text.split(/\r?\n/)) {
         if (!line || line.charAt(0) === "#") continue;
         const cols = line.split("\t");
         if (cols.length < 3) continue;
-        const type = cols[1];
-        if (type !== "lemma" && !type.endsWith(":lemma")) continue;
+        const type = cols[1].toLowerCase();
+        const target =
+            type === "lemma" || type.endsWith(":lemma")
+                ? synsets
+                : type.endsWith(":lemma:brokenplural")
+                  ? plurals
+                  : null;
+        if (!target) continue;
         const word = cleanWord(cols[2], stripMarks);
         if (!word) continue;
-        let words = synsets.get(cols[0]);
+        let words = target.get(cols[0]);
         if (!words) {
             words = [];
-            synsets.set(cols[0], words);
+            target.set(cols[0], words);
         }
         if (!words.some((w) => normalizeKey(w) === normalizeKey(word))) words.push(word);
     }
@@ -110,10 +123,15 @@ export function readOmw(text, options) {
     /** @type {Map<string, ThesaurusEntry>} */
     const entries = new Map();
     for (const [synset, words] of synsets) {
-        if (words.length < 2) continue;
         const label = PARTS_OF_SPEECH[synset.slice(synset.lastIndexOf("-") + 1)] || "";
         const line = label + "|" + words.join("|");
-        for (const word of words) addSense(entries, word, line);
+        if (words.length > 1) {
+            for (const word of words) addSense(entries, word, line);
+        }
+        const keys = words.map(normalizeKey);
+        for (const plural of plurals.get(synset) || []) {
+            if (keys.indexOf(normalizeKey(plural)) < 0) addSense(entries, plural, line);
+        }
     }
     return Array.from(entries.values());
 }
