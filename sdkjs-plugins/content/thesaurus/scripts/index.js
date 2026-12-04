@@ -167,6 +167,8 @@ import { cachedLookup } from "./online-cache.js";
         },
     };
     const LANGUAGE_STORAGE_KEY = "Thesaurus_Language";
+    /** "off" once the warning before replacing a formula is not to be shown again. */
+    const FORMULA_WARNING_STORAGE_KEY = "Thesaurus_FormulaWarning";
     /** What GetSelectedText gives: the text alone, one line per paragraph. */
     const SELECTED_TEXT_OPTIONS = {
         Numbering: false,
@@ -553,6 +555,95 @@ import { cachedLookup } from "./online-cache.js";
     }
 
     /**
+     * Whether the selection in a cell being edited is a formula from its start:
+     * a word put in its place makes the cell text. Only a cell being edited
+     * gives its text; a selected cell gives none, and the plugin asks to
+     * select a word in it.
+     * @param {string} selected - as GetSelectedText gave it
+     * @returns {boolean}
+     */
+    function isFormula(selected) {
+        return window.Asc.plugin.info.editorType === "cell" && /^\s*=/.test(selected);
+    }
+
+    function isFormulaWarningOff() {
+        try {
+            return localStorage.getItem(FORMULA_WARNING_STORAGE_KEY) === "off";
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function turnFormulaWarningOff() {
+        try {
+            localStorage.setItem(FORMULA_WARNING_STORAGE_KEY, "off");
+        } catch (e) {
+            // Shown again next time.
+        }
+    }
+
+    /**
+     * The open warning window before a formula is replaced, and what its
+     * Replace button puts in place.
+     * @type {{ window: any, method: "PasteText" | "InputText", word: string, notAgain: boolean } | null}
+     */
+    let formulaWarning = null;
+
+    /**
+     * Asks before a formula is replaced with a word, in a window of its own
+     * as the Zotero plugin shows its warnings: Replace puts the word, Cancel
+     * or the close leaves the formula. "Don't show again" counts with Replace.
+     * @param {"PasteText" | "InputText"} method
+     * @param {string} word
+     */
+    function showFormulaWarning(method, word) {
+        hideSelectHint();
+        if (formulaWarning) formulaWarning.window.close();
+        const warningWindow = new window.Asc.PluginWindow();
+        const warning = { window: warningWindow, method: method, word: word, notAgain: false };
+        formulaWarning = warning;
+        warningWindow.attachEvent("thesaurusWindowReady", function () {
+            warningWindow.command("thesaurusWarning", {
+                text: tr("The selected text is a formula: the synonym will replace it with text."),
+                notAgain: tr("Don't show again"),
+            });
+        });
+        warningWindow.attachEvent("thesaurusNotAgain", function (/** @type {boolean} */ checked) {
+            warning.notAgain = checked;
+        });
+        warningWindow.attachEvent("thesaurusHeight", function (/** @type {number} */ height) {
+            window.Asc.plugin.executeMethod("ResizeWindow", [warningWindow.id, [348, height]]);
+        });
+        warningWindow.show({
+            url: "warning-window.html",
+            description: tr("Warning"),
+            type: "window",
+            isVisual: true,
+            isModal: true,
+            isInsideMode: false,
+            EditorsSupport: ["cell"],
+            buttons: [
+                { text: tr("Replace"), primary: true },
+                { text: tr("Cancel"), primary: false },
+            ],
+            size: [350, 76],
+        });
+    }
+
+    /**
+     * @param {boolean} replace - Replace was clicked
+     */
+    function answerFormulaWarning(replace) {
+        const warning = formulaWarning;
+        if (!warning) return;
+        formulaWarning = null;
+        warning.window.close();
+        if (!replace) return;
+        if (warning.notAgain) turnFormulaWarningOff();
+        window.Asc.plugin.executeMethod(warning.method, [warning.word]);
+    }
+
+    /**
      * @param {string} href
      * @param {string} text
      * @returns {HTMLAnchorElement}
@@ -856,17 +947,76 @@ import { cachedLookup } from "./online-cache.js";
         window.Asc.plugin.executeMethod("GetSelectedText", [SELECTED_TEXT_OPTIONS], function (selected) {
             const replaced = typeof selected === "string" ? selected : "";
             if (!replaced.trim()) {
-                showSelectHint();
+                if (window.Asc.plugin.info.editorType === "cell") replaceSelectedCell(text, lang);
+                else showSelectHint();
                 return;
             }
             if (isPdfPageText(replaced)) {
                 showSelectHint(tr("In a PDF, a word can be replaced in text being edited: turn on “Edit PDF”, click “Edit Text” and select the word."));
                 return;
             }
-            hideSelectHint();
-            const word = matchCase(replaced, text, lang);
-            window.Asc.plugin.executeMethod(method, [word + (state.trailingSpace ? " " : "")]);
+            // A formula has no letter case for the word to follow.
+            const word = (isFormula(replaced) ? text : matchCase(replaced, text, lang)) + (state.trailingSpace ? " " : "");
+            if (isFormula(replaced) && !isFormulaWarningOff()) {
+                showFormulaWarning(method, word);
+                return;
+            }
+            if (window.Asc.plugin.info.editorType !== "slide") {
+                hideSelectHint();
+                window.Asc.plugin.executeMethod(method, [word]);
+                return;
+            }
+            // Cells of a table selected as a whole are "drawing": the word
+            // would be pasted onto the slide as a new text box. A word selected
+            // in text is "slide" or "text".
+            window.Asc.plugin.executeMethod("GetSelectionType", [], function (type) {
+                if (type === "drawing") {
+                    showSelectHint();
+                    return;
+                }
+                hideSelectHint();
+                window.Asc.plugin.executeMethod(method, [word]);
+            });
         });
+    }
+
+    /**
+     * A cell that is only selected gives no selected text: the word replaces
+     * the whole cell, typed into it as for a word in a cell being edited. A
+     * formula is replaced after the warning. The cell is read with a command,
+     * which answers nothing while a cell is being edited: there, with nothing
+     * selected, and for an empty cell or several cells, the plugin asks to
+     * select the word. The command is sent to the editor as text: a comment
+     * in it breaks it.
+     * @param {string} text - the synonym
+     * @param {string} lang - its language, for the letter case
+     */
+    function replaceSelectedCell(text, lang) {
+        window.Asc.plugin.callCommand(
+            function () {
+                const sheet = Api.GetActiveSheet();
+                if (sheet.GetSelection().GetCount() !== 1) return null;
+                const cell = sheet.GetActiveCell();
+                const formula = cell.GetFormula();
+                return { formula: typeof formula === "string" && formula.charAt(0) === "=", text: String(cell.GetText()) };
+            },
+            false,
+            false,
+            function (/** @type {{ formula: boolean, text: string } | null | undefined} */ cell) {
+                if (!cell || (!cell.formula && !String(cell.text || "").trim())) {
+                    showSelectHint();
+                    return;
+                }
+                // A formula has no letter case for the word to follow.
+                const word = cell.formula ? text : matchCase(cell.text, text, lang);
+                if (cell.formula && !isFormulaWarningOff()) {
+                    showFormulaWarning("InputText", word);
+                    return;
+                }
+                hideSelectHint();
+                window.Asc.plugin.executeMethod("InputText", [word, ""]);
+            },
+        );
     }
 
     // ---- the editor --------------------------------------------------------
@@ -1001,7 +1151,11 @@ import { cachedLookup } from "./online-cache.js";
         });
     };
 
-    window.Asc.plugin.button = function () {
+    window.Asc.plugin.button = function (id, windowId) {
+        if (formulaWarning && windowId && windowId === formulaWarning.window.id) {
+            answerFormulaWarning(id === 0);
+            return;
+        }
         this.executeCommand("close", "");
     };
 
@@ -1036,6 +1190,8 @@ import { cachedLookup } from "./online-cache.js";
      */
     window.Asc.plugin.onThemeChanged = function (theme) {
         window.Asc.plugin.onThemeChangedBase(theme);
+        // The window gets no theme switch of its own.
+        if (formulaWarning) formulaWarning.window.command("thesaurusTheme", theme);
         Theme.fixThemeForIE(theme);
         Theme.addStylesForComponents(theme);
         const rules =

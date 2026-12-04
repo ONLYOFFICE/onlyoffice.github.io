@@ -44,5 +44,9 @@
 	"Hide key": "キーを隠す",
 	"Select the word to replace in the text.": "置き換える単語を本文で選択してください。",
 	"In a PDF, a word can be replaced in text being edited: turn on “Edit PDF”, click “Edit Text” and select the word.": "PDFでは、編集中のテキストの単語を置き換えられます。「PDFの編集」をオンにし、「テキストの編集」をクリックして単語を選択してください。",
-	"Warning": "警告"
+	"Warning": "警告",
+	"The selected text is a formula: the synonym will replace it with text.": "選択したテキストは数式です。類義語で置き換えると、数式はテキストになります。",
+	"Don't show again": "今後表示しない",
+	"Replace": "置換",
+	"Cancel": "キャンセル"
 }

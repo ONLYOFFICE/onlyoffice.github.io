@@ -44,5 +44,9 @@
 	"Hide key": "Fshih çelësin",
 	"Select the word to replace in the text.": "Përzgjidhni në tekst fjalën që doni të zëvendësoni.",
 	"In a PDF, a word can be replaced in text being edited: turn on “Edit PDF”, click “Edit Text” and select the word.": "Në një PDF, një fjalë mund të zëvendësohet në tekstin që po redaktohet: aktivizoni «Redakto PDF», klikoni «Redakto tekstin» dhe përzgjidhni fjalën.",
-	"Warning": "Kujdes"
+	"Warning": "Kujdes",
+	"The selected text is a formula: the synonym will replace it with text.": "Teksti i përzgjedhur është formulë: sinonimi do ta zëvendësojë me tekst.",
+	"Don't show again": "Mos e shfaq më",
+	"Replace": "Zëvendëso",
+	"Cancel": "Anulo"
 }

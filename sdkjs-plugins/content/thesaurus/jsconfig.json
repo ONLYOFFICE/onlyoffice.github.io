@@ -10,5 +10,5 @@
         "lib": ["es2022", "dom", "dom.iterable"],
         "types": ["@onlyoffice/doceditor-plugin-types"]
     },
-    "include": ["scripts/*.js", "scripts/components/*.d.ts"]
+    "include": ["scripts/*.js", "scripts/*.d.ts", "scripts/components/*.d.ts"]
 }

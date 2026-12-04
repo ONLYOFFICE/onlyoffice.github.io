@@ -44,5 +44,9 @@
 	"Hide key": "Sakrij ključ",
 	"Select the word to replace in the text.": "Izaberite u tekstu reč koju želite da zamenite.",
 	"In a PDF, a word can be replaced in text being edited: turn on “Edit PDF”, click “Edit Text” and select the word.": "U PDF-u se reč može zameniti u tekstu koji se uređuje: uključite „Uredi PDF“, kliknite na „Uredi tekst“ i izaberite reč.",
-	"Warning": "Upozorenje"
+	"Warning": "Upozorenje",
+	"The selected text is a formula: the synonym will replace it with text.": "Izabrani tekst je formula: sinonim će je zameniti tekstom.",
+	"Don't show again": "Ne prikazuj ponovo",
+	"Replace": "Zameni",
+	"Cancel": "Otkaži"
 }

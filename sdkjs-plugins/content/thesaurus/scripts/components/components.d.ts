@@ -43,6 +43,15 @@ export declare class Loader {
     static setProgress(fraction: number | null): void;
 }
 
+export declare class Checkbox {
+    constructor(checkbox: string | HTMLInputElement, options: { checked?: boolean; disabled?: boolean; label?: string });
+    subscribe(callback: (event: ComponentEvent) => void): Subscription;
+    getState(): { checked: boolean; disabled: boolean; value: string };
+    setLabel(label: string): void;
+    check(bSilent?: boolean): void;
+    uncheck(bSilent?: boolean): void;
+}
+
 export declare class Message {
     constructor(
         container: string | HTMLElement,

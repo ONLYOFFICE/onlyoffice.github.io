@@ -44,5 +44,9 @@
 	"Hide key": "Ocultar clave",
 	"Select the word to replace in the text.": "Seleccione en el texto la palabra que desea reemplazar.",
 	"In a PDF, a word can be replaced in text being edited: turn on “Edit PDF”, click “Edit Text” and select the word.": "En un PDF, una palabra se puede reemplazar en el texto que se está editando: active «Editar PDF», haga clic en «Editar texto» y seleccione la palabra.",
-	"Warning": "Advertencia"
+	"Warning": "Advertencia",
+	"The selected text is a formula: the synonym will replace it with text.": "El texto seleccionado es una fórmula: el sinónimo la reemplazará por texto.",
+	"Don't show again": "No volver a mostrar",
+	"Replace": "Reemplazar",
+	"Cancel": "Cancelar"
 }

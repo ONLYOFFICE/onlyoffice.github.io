@@ -45,5 +45,9 @@
 	"Hide key": "Скрыть ключ",
 	"Select the word to replace in the text.": "Выделите в тексте слово, которое нужно заменить.",
 	"In a PDF, a word can be replaced in text being edited: turn on “Edit PDF”, click “Edit Text” and select the word.": "В PDF слово можно заменить в редактируемом тексте: включите «Редактировать PDF», нажмите «Редактировать текст» и выделите слово.",
-	"Warning": "Предупреждение"
+	"Warning": "Предупреждение",
+	"The selected text is a formula: the synonym will replace it with text.": "Выделенный текст — формула: синоним заменит её текстом.",
+	"Don't show again": "Больше не показывать",
+	"Replace": "Заменить",
+	"Cancel": "Отмена"
 }
