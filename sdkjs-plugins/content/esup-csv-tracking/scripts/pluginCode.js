@@ -8,6 +8,8 @@ const refresh = document.getElementById("refresh");
 const status = document.getElementById("status");
 const urlField = document.getElementById("export-url");
 const tokenField = document.getElementById("export-token");
+const confirmSource = document.getElementById("confirm-source");
+const confirmUrlField = document.getElementById("confirm-export-url");
 const remember = document.getElementById("remember-token");
 const forget = document.getElementById("forget-token");
 const storagePrefix = "csv-tracking:bearer:";
@@ -42,10 +44,18 @@ Asc.plugin.onThemeChanged = function (theme) {
 
 function updatePanel() {
     settingsPanel.hidden = Boolean(binding);
+    updateSourceConfirmation();
     refresh.textContent = binding ? text("Refresh CSV")
         : preview ? text("Save and import") : text("Analyze CSV");
     document.getElementById("sheet-help").textContent =
         text("Add your annotations to the right of the imported columns in the tracking worksheet.");
+}
+
+function updateSourceConfirmation() {
+    const show = Boolean(binding && tokenField.value.trim());
+    confirmSource.hidden = !show;
+    confirmUrlField.disabled = !show;
+    if (!show) confirmUrlField.value = "";
 }
 
 function resetPreview() {
@@ -219,6 +229,7 @@ forget.addEventListener("click", () => {
 
 separatorField.addEventListener("change", resetPreview);
 urlField.addEventListener("input", resetPreview);
+tokenField.addEventListener("input", updateSourceConfirmation);
 
 form.addEventListener("submit", async event => {
     event.preventDefault();
@@ -227,8 +238,17 @@ form.addEventListener("submit", async event => {
 
     try {
         const source = exportUrl(urlField.value);
-        const token = tokenField.value.trim().replace(/^Bearer +/i, "") || savedToken(source);
+        const enteredToken = tokenField.value.trim().replace(/^Bearer +/i, "");
+        const token = enteredToken || savedToken(source);
         if (!validToken(token)) throw new Error("Enter a valid bearer token.");
+        if (binding && enteredToken) {
+            if (!confirmUrlField.value.trim()) {
+                throw new Error("Paste the URL from the export application before sending your token.");
+            }
+            if (exportUrl(confirmUrlField.value) !== source) {
+                throw new Error("The pasted URL does not match the workbook's export URL.");
+            }
+        }
 
         if (!binding && !preview) {
             const csv = await downloadCsv(source, token);
@@ -245,10 +265,10 @@ form.addEventListener("submit", async event => {
         workbookId = config.id;
         await refreshCsv(source, token, config);
         binding = config;
-        updatePanel();
         urlField.value = source;
         urlField.readOnly = true;
         tokenField.value = "";
+        updatePanel();
 
         try {
             if (remember.checked) localStorage.setItem(storageKey(source), token);
