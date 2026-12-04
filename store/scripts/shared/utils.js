@@ -336,7 +336,47 @@ const Utils = {
         // @ts-ignore
         let lexed = marked.lexer(value, settings);
         // @ts-ignore
+        settings.renderer = this._makeChangelogRenderer();
+        // @ts-ignore
         return marked.parser(lexed, settings);
+    },
+    /**
+     * A changelog comes from the plugin's own folder but is shown inside the store page,
+     * so whatever markup it holds must stay text: raw HTML is escaped and links lead only to the web.
+     */
+    _makeChangelogRenderer: function() {
+        const self = this;
+        // @ts-ignore
+        const renderer = new marked.Renderer();
+        const renderLink = renderer.link;
+        /** @param {string} html */
+        renderer.html = function(html) {
+            return self.escapeHtml(html);
+        };
+        /**
+         * @param {string} href
+         * @param {string} title
+         * @param {string} text
+         */
+        renderer.link = function(href, title, text) {
+            if (!/^(https?:|mailto:)/i.test(href || ''))
+                return text;
+            return renderLink.call(this, href, title, text);
+        };
+        return renderer;
+    },
+    /**
+     * Makes a value safe to put into markup, both as text and as an attribute value in quotes.
+     * @param {unknown} value
+     * @returns {string}
+     */
+    escapeHtml: function(value) {
+        return String(value == null ? '' : value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
     },
     /** @param {string} data */
     _parseChangelog: function(data) {

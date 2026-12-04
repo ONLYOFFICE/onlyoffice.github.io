@@ -333,10 +333,10 @@ const UI = {
             return;
         }
         const imgDiv = pluginDiv.querySelector('.image');
-        if (!imgDiv) {
+        if (!(imgDiv instanceof HTMLElement)) {
             return;
         }
-        imgDiv.setAttribute('style', ('background:' + bg) );
+        this._setPlateBackground(imgDiv, bg);
         const image = imgDiv.firstChild;
         if (src && image && image instanceof HTMLImageElement) {
             image.setAttribute('src', src.src);
@@ -464,9 +464,26 @@ const UI = {
             zoom = (1 / devicePixelRatio) * 2;
         pluginPlate.style.borderStyle = 'solid';
         pluginPlate.style.borderWidth = (zoom > 1 ? 1 : zoom) + 'px';
-        pluginPlate.innerHTML = this._buildPluginPlateHtml(guid, state.config, state, isLocal, defaultBG);
-                
+        pluginPlate.innerHTML = this._buildPluginPlateHtml(guid, state.config, state, isLocal);
+        const imgDiv = pluginPlate.querySelector('.image');
+        const variation = state.config.variations && state.config.variations[0];
+        if (variation && imgDiv instanceof HTMLElement) {
+            const bg = variation.store && variation.store.background ? variation.store.background[Utils.themeType] : defaultBG;
+            this._setPlateBackground(imgDiv, bg);
+        }
+
         return pluginPlate;
+    },
+
+    /**
+     * The background comes from the plugin's config: set as one property, it can neither add
+     * other declarations nor leave the attribute.
+     * @param {HTMLElement} imgDiv
+     * @param {string} bg
+     */
+    _setPlateBackground: function(imgDiv, bg) {
+        imgDiv.removeAttribute('style');
+        imgDiv.style.background = String(bg);
     },
 
     /**
@@ -474,17 +491,16 @@ const UI = {
      * @param {PluginInfo} config
      * @param {PluginPlateState} state
      * @param {boolean} isLocal
-     * @param {string} defaultBG
      * @returns {string}
      */
-    _buildPluginPlateHtml: function(guid, config, state, isLocal, defaultBG) {
+    _buildPluginPlateHtml: function(guid, config, state, isLocal) {
         if (!config.variations) {
             return '<div>Invalid plugin configuration</div>';
         }
+        const escapedGuid = Utils.escapeHtml(guid);
         const variation = config.variations[0];
         const name = Utils.getTranslatedName(config);
         const description = Utils.getTranslatedDescription(variation);
-        const bg = variation.store && variation.store.background ? variation.store.background[Utils.themeType] : defaultBG;
         let offered = String(config.offered || '').trim();
         const isOfficial = offered.toUpperCase() === 'ASCENSIO SYSTEM SIA';
         if (isOfficial) {
@@ -495,18 +511,21 @@ const UI = {
         const imgSrc = PluginIcons.getImageUrl(guid, isLocal);
 
         let intro = '<div class="introduction">' +
-            '<div class="image" style="background: ' + bg + '">' +
-                '<img id="img_' + guid + '" class="plugin_icon" data-guid="' + guid + '" loading="lazy" src="' + imgSrc.src + '" srcset="' + imgSrc.srcset + '">' +
+            '<div class="image">' +
+                '<img id="img_' + escapedGuid +
+                    '" class="plugin_icon" data-guid="' + escapedGuid +
+                    '" loading="lazy" src="' + Utils.escapeHtml(imgSrc.src) +
+                    '" srcset="' + Utils.escapeHtml(imgSrc.srcset) + '">' +
             '</div>' +
             '<div class="name">' +
-                '<div class="plugin-name">' + name + '</div>' +
+                '<div class="plugin-name">' + Utils.escapeHtml(name) + '</div>' +
                 '<div class="manufacturer' + (isOfficial ? ' official' : '') + '">' +
                     (isOfficial ? '<span class="by-onlyoffice">✓</span>' : '') +
-                    offered +
+                    Utils.escapeHtml(offered) +
                 '</div>' +
             '</div>' +
             '</div>' +
-            '<div class="description">' + description + '</div>' +
+            '<div class="description">' + Utils.escapeHtml(description) + '</div>' +
             '<div class="management">';
 
         if (state.config.local || (state.installed && state.installed.local)) {
@@ -556,7 +575,8 @@ const UI = {
             result = '<em class="i18n">' + notRatedText + '</em>';
         } else {
             result = '<div class="stars">';
-            let percents = rating.percent;
+            // the config of a plugin outside the catalog may bring its own "rating"
+            let percents = Number(rating.percent) || 0;
             for (let i = 0; i < 5; i++) {
                 let opacity = percents >= 20 ? 1 : percents === 0 ? 0.1 : percents / 20;
                 if (opacity === 1) {
@@ -571,7 +591,7 @@ const UI = {
                 }
             }
 
-            result += '</div> <span>' + rating.average + '</span><span>(' + rating.total + ')</span>'
+            result += '</div> <span>' + Utils.escapeHtml(rating.average) + '</span><span>(' + Utils.escapeHtml(rating.total) + ')</span>'
         }
 
         return result;
@@ -598,17 +618,20 @@ const UI = {
      * @returns {string}
      */
     _makeActionButtons: function(guid, state) {
-        let additional = state.bNotAvailable ? 'disabled title="' + Utils.getTranslatedMessage('versionWarning') + '"'  : '';
+        let additional = state.bNotAvailable ? 'disabled title="' + Utils.escapeHtml(Utils.getTranslatedMessage('versionWarning')) + '"'  : '';
+        // The guid comes from the config and lands in script inside an attribute: it becomes a JS string
+        // literal first and is escaped for the attribute after that, the browser undoes it in reverse order.
+        const args = Utils.escapeHtml('(' + JSON.stringify(String(guid)) + ', event)');
         let result = '<button class="btn-text-default ';
         if (state.independentMode) {
-            result += 'btn_install" onclick="onClickDownload(\'' + guid + '\', event)" ' + additional + '>'  + Utils.getTranslated("Download");
+            result += 'btn_install" onclick="onClickDownload' + args + '" ' + additional + '>'  + Utils.getTranslated("Download");
         } else if (state.bNeedUpdateButton) {
-            result += 'btn_update" onclick="onClickUpdate(\'' + guid + '\', event)" ' + additional + '>' + Utils.getTranslated("Update");
+            result += 'btn_update" onclick="onClickUpdate' + args + '" ' + additional + '>' + Utils.getTranslated("Update");
         } else if (state.bNeedRemoveButton) {
-            result += 'btn_remove" onclick="onClickRemove(\'' + guid + '\', event)" ' + (state.bNotAvailable ? 'dataDisabled="disabled"' : "") +'>';
+            result += 'btn_remove" onclick="onClickRemove' + args + '" ' + (state.bNotAvailable ? 'dataDisabled="disabled"' : "") +'>';
             result += Utils.getTranslated("Remove");
         } else if (state.bNeedInstallButton) {
-            result += 'btn_install" onclick="onClickInstall(\'' + guid + '\', event)" ' + additional + '>'  + Utils.getTranslated("Install");
+            result += 'btn_install" onclick="onClickInstall' + args + '" ' + additional + '>'  + Utils.getTranslated("Install");
         } else {
             return '';
         }
