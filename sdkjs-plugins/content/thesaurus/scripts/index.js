@@ -54,6 +54,7 @@ import {
     lookup,
 } from "./dictionaries.js";
 import { isStoreAvailable } from "./store.js";
+import { matchCase } from "./letter-case.js";
 import { BHT_KEY_URL, BHT_SITE_URL, BhtError, getBhtKey, setBhtKey, lookupBht } from "./bht.js";
 import { WIKT_LICENSE_URL, WiktError } from "./wiktionary.js";
 import { WIKT_SITE_URL, lookupWiktionnaire, pageUrl as wiktPage } from "./wiktionnaire.js";
@@ -165,6 +166,14 @@ import { cachedLookup } from "./online-cache.js";
         },
     };
     const LANGUAGE_STORAGE_KEY = "Thesaurus_Language";
+    /** What GetSelectedText gives: the text alone, one line per paragraph. */
+    const SELECTED_TEXT_OPTIONS = {
+        Numbering: false,
+        Math: false,
+        TableCellSeparator: "\n",
+        ParaSeparator: "\n",
+        TabSymbol: " ",
+    };
     /** Longer selections are not a word to look up. */
     const MAX_WORD_LENGTH = 100;
 
@@ -287,7 +296,10 @@ import { cachedLookup } from "./online-cache.js";
         shownWord: "",
         /** Whether the selection ended in a space, which the pasted word keeps. */
         trailingSpace: false,
+        /** A dictionary is being downloaded or deleted. */
         busy: false,
+        /** A download asked for while busy: of the language selected then. */
+        downloadWaits: false,
         /** Lookups answer out of order; only the latest one is shown. */
         lookupId: 0,
         storeAvailable: isStoreAvailable(),
@@ -418,7 +430,12 @@ import { cachedLookup } from "./online-cache.js";
      * @param {Language} lang
      */
     async function downloadLanguage(lang) {
-        if (state.busy) return;
+        if (state.busy) {
+            // One download at a time: this one starts when the running one
+            // ends, if the language is still selected then.
+            state.downloadWaits = true;
+            return;
+        }
         state.busy = true;
         hideStatus();
         Loader.setText(tr("Downloading the dictionary...") + " 0%");
@@ -443,7 +460,11 @@ import { cachedLookup } from "./online-cache.js";
             Loader.setProgress(null);
             state.busy = false;
         }
-        if (state.lang !== lang.id) return;
+        if (state.lang !== lang.id) {
+            startWaitingDownload();
+            return;
+        }
+        state.downloadWaits = false;
         if (state.installed.has(lang.id)) {
             hideStatus();
             updateFooter();
@@ -466,7 +487,22 @@ import { cachedLookup } from "./online-cache.js";
             state.busy = false;
         }
         fillLanguageList();
+        if (state.lang !== lang.id) {
+            startWaitingDownload();
+            return;
+        }
         setLanguage(lang.id, false);
+    }
+
+    /**
+     * After a download or a deletion: the download of the language selected
+     * meanwhile, which had to wait.
+     */
+    function startWaitingDownload() {
+        if (!state.downloadWaits) return;
+        state.downloadWaits = false;
+        const lang = getLanguage(state.lang);
+        if (lang && !state.installed.has(lang.id)) downloadLanguage(lang);
     }
 
     // ---- status and footer -------------------------------------------------
@@ -609,13 +645,14 @@ import { cachedLookup } from "./online-cache.js";
             state.onlineTitle = results.length ? results[0].word : "";
             updateFooter();
         }
-        renderResults(results);
+        renderResults(results, word);
     }
 
     /**
      * @param {LookupResult[]} results
+     * @param {string} word - the word looked up
      */
-    function renderResults(results) {
+    function renderResults(results, word) {
         clearResults();
         const box = elements.results;
         if (!results.length) {
@@ -626,6 +663,11 @@ import { cachedLookup } from "./online-cache.js";
             return;
         }
         const editable = !window.Asc.plugin.info.isViewMode;
+        // One headword that is the word in the search field, in any case
+        // ("Good" at the start of a sentence finds "good"), says nothing
+        // new; several ones, or a base form, are told apart by it.
+        const same = (/** @type {string} */ s) => s.normalize().toLocaleLowerCase();
+        const titled = results.length > 1 || !!results[0].from || same(results[0].word) !== same(word);
         for (const result of results) {
             const section = document.createElement("div");
             section.className = "result";
@@ -643,7 +685,7 @@ import { cachedLookup } from "./online-cache.js";
                 from.textContent = " — " + tr("base form of") + " “" + result.from + "”";
                 title.appendChild(from);
             }
-            section.appendChild(title);
+            if (titled) section.appendChild(title);
             // Meanings in a row with the same label ("(синоним)" over every
             // one of them) show it once.
             let previousLabel = "";
@@ -654,6 +696,19 @@ import { cachedLookup } from "./online-cache.js";
             box.appendChild(section);
         }
         box.scrollTop = 0;
+    }
+
+    /** Parts of speech the English thesaurus of LibreOffice abbreviates. */
+    const LABEL_NAMES = /** @type {Record<string, string>} */ ({ adj: "Adjective", adv: "Adverb" });
+
+    /**
+     * A sense label as the translations know it: capitalized, abbreviations
+     * written out ("adj" -> "Adjective").
+     * @param {string} label
+     * @returns {string}
+     */
+    function labelText(label) {
+        return LABEL_NAMES[label.toLowerCase()] || label.charAt(0).toUpperCase() + label.slice(1);
     }
 
     /**
@@ -668,7 +723,7 @@ import { cachedLookup } from "./online-cache.js";
         if (sense.label && showLabel) {
             const label = document.createElement("div");
             label.className = "sense-label";
-            label.textContent = tr(sense.label.charAt(0).toUpperCase() + sense.label.slice(1));
+            label.textContent = tr(labelText(sense.label));
             el.appendChild(label);
         }
         if (sense.synonyms.length) el.appendChild(renderTerms(sense.synonyms, editable));
@@ -720,13 +775,26 @@ import { cachedLookup } from "./online-cache.js";
     }
 
     /**
-     * Replaces the selection with a word. A space that ended the selection
-     * is kept after it.
+     * Replaces the selection with a word, in the letter case of the word it
+     * replaces ("Good" -> "Great"). A space that ended the selection is kept
+     * after it.
+     *
+     * The spreadsheet editor gets the word as typed text: its PasteText never
+     * finishes while a cell is being edited (the paste there does not call
+     * back), and the editor then stays busy and stops answering the plugin.
+     * Typed into a cell that is only selected, the word replaces the cell's
+     * text and the cell stays open until Enter, as when the user types.
      * @param {string} text
      */
     function insertTerm(text) {
         if (window.Asc.plugin.info.isViewMode) return;
-        window.Asc.plugin.executeMethod("PasteText", [text + (state.trailingSpace ? " " : "")]);
+        const lang = ONLINE[state.lang] || state.lang;
+        const method = window.Asc.plugin.info.editorType === "cell" ? "InputText" : "PasteText";
+        window.Asc.plugin.executeMethod("GetSelectedText", [SELECTED_TEXT_OPTIONS], function (selected) {
+            const replaced = typeof selected === "string" ? selected : "";
+            const word = matchCase(replaced, text, lang);
+            window.Asc.plugin.executeMethod(method, [word + (state.trailingSpace ? " " : "")]);
+        });
     }
 
     // ---- the editor --------------------------------------------------------
@@ -850,7 +918,7 @@ import { cachedLookup } from "./online-cache.js";
         startPromise.then(function () {
             window.Asc.plugin.executeMethod(
                 "GetSelectedText",
-                [{ Numbering: false, Math: false, TableCellSeparator: "\n", ParaSeparator: "\n", TabSymbol: " " }],
+                [SELECTED_TEXT_OPTIONS],
                 function (data) {
                     onSelection(typeof data === "string" && data.trim() ? data : text);
                 },
@@ -901,7 +969,7 @@ import { cachedLookup } from "./online-cache.js";
             ".term:not(.term-disabled):hover, .term:not(.term-disabled):focus-visible { background-color: " +
             theme["highlight-button-hover"] + "; }\n" +
             ".term:not(.term-disabled):active { background-color: " + theme["highlight-button-pressed"] + "; }\n" +
-            ".term-note, .sense-label, .terms-caption, .result-from, #footer, .nothing-found { color: " +
+            ".term-note, .result-from, #footer, .nothing-found { color: " +
             theme["text-secondary"] + "; }\n" +
             "#footer { border-top-color: " + theme["border-regular-control"] + "; }\n" +
             ".key-toggle { color: " + theme["text-secondary"] + "; }\n" +

@@ -12,7 +12,9 @@
 		"sq-AL": "Thesaurus",
 		"sr-Cyrl-RS": "Thesaurus",
 		"sr-Latn-RS": "Thesaurus",
-		"zh-ZH": "同义词词典"
+		"zh-ZH": "同义词词典",
+		"cs": "Tezaurus",
+		"ja": "類義語辞典"
 	},
 	"offered": "Ascensio System SIA",
 	"guid": "asc.{BE5CBF95-C0AD-4842-B157-AC40FEDD9840}",
@@ -21,19 +23,21 @@
 
 	"variations": [
 		{
-			"description": "Search for synonyms and antonyms of a word and replace it with the selected one.",
+			"description": "Find synonyms and antonyms in 36 languages and replace a word with one click. Dictionaries work offline after the first download; Wiktionary and other online sources are also available.",
 			"descriptionLocale": {
-				"ru": "Находите синонимы и антонимы для выбранного слова.",
-				"fr": "Recherchez les synonymes et les antonymes d'un mot et remplacez-le par le mot sélectionné.",
-				"es": "Busque sinónimos y antónimos de una palabra y sustitúyala por la seleccionada.",
-				"pt-BR": "Pesquise sinônimos e antônimos de uma palavra e substitua pela selecionada.",
-				"de": "Finden Sie Synonyme und Antonyme eines Wortes und ersetzen Sie es durch die ausgewählte Variante.",
-				"si": "වචනයක සමාන පද සහ විරුද්ධ පද සොයා තෝරාගත් වචනයකට ප්‍රතිස්ථාපනය කරන්න.",
-				"it": "Cerca sinonimi e contrari di una parola e sostituiscila con quella selezionata.",
-				"sq-AL": "Kërkoni sinonime dhe antonime të një fjale dhe zëvëndësojeni atë me fjalën e zgjedhur.",
-				"sr-Cyrl-RS": "Пронађите синониме и антониме речи и замените је изабраном.",
-				"sr-Latn-RS": "Pronađite sinonime i antonime reči i zamenite je izabranom.",
-				"zh-ZH": "搜索某个单词的同义词和反义词，并将其替换为所选的词汇。"
+				"ru": "Находите синонимы и антонимы на 36 языках и заменяйте слово одним щелчком. Словари работают без интернета после первой загрузки; доступны также Викисловарь и другие онлайн-источники.",
+				"fr": "Trouvez des synonymes et des antonymes dans 36 langues et remplacez un mot en un clic. Les dictionnaires fonctionnent hors ligne après le premier téléchargement ; le Wiktionnaire et d'autres sources en ligne sont également disponibles.",
+				"es": "Encuentre sinónimos y antónimos en 36 idiomas y sustituya una palabra con un solo clic. Los diccionarios funcionan sin conexión tras la primera descarga; también están disponibles Wikcionario y otras fuentes en línea.",
+				"pt-BR": "Encontre sinônimos e antônimos em 36 idiomas e substitua uma palavra com um clique. Os dicionários funcionam offline após o primeiro download; o Wikcionário e outras fontes online também estão disponíveis.",
+				"de": "Finden Sie Synonyme und Antonyme in 36 Sprachen und ersetzen Sie ein Wort mit einem Klick. Die Wörterbücher funktionieren nach dem ersten Herunterladen offline; Wiktionary und weitere Online-Quellen stehen ebenfalls zur Verfügung.",
+				"si": "භාෂා 36 කින් සමාන පද සහ විරුද්ධ පද සොයාගෙන, එක් ක්ලික් කිරීමකින් වචනයක් ප්‍රතිස්ථාපනය කරන්න. පළමු බාගැනීමෙන් පසු ශබ්දකෝෂ නොබැඳි ලෙස ක්‍රියා කරයි; Wiktionary සහ වෙනත් සබැඳි මූලාශ්‍ර ද ලබා ගත හැකිය.",
+				"it": "Trova sinonimi e contrari in 36 lingue e sostituisci una parola con un clic. I dizionari funzionano offline dopo il primo download; sono disponibili anche Wikizionario e altre fonti online.",
+				"sq-AL": "Gjeni sinonime dhe antonime në 36 gjuhë dhe zëvendësoni një fjalë me një klikim. Fjalorët funksionojnë pa internet pas shkarkimit të parë; janë të disponueshme edhe Wiktionary dhe burime të tjera në internet.",
+				"sr-Cyrl-RS": "Пронађите синониме и антониме на 36 језика и замените реч једним кликом. Речници раде без интернета после првог преузимања; доступни су и Викиречник и други онлајн извори.",
+				"sr-Latn-RS": "Pronađite sinonime i antonime na 36 jezika i zamenite reč jednim klikom. Rečnici rade bez interneta posle prvog preuzimanja; dostupni su i Vikirečnik i drugi onlajn izvori.",
+				"zh-ZH": "查找 36 种语言的同义词和反义词，一键替换单词。词典首次下载后即可离线使用；还可使用维基词典等在线来源。",
+				"cs": "Vyhledávejte synonyma a antonyma ve 36 jazycích a nahraďte slovo jedním kliknutím. Slovníky po prvním stažení fungují bez připojení k internetu; k dispozici jsou také Wikislovník a další online zdroje.",
+				"ja": "36 言語の類義語と対義語を検索し、ワンクリックで単語を置き換えます。辞書は初回のダウンロード後はオフラインで使えます。ウィクショナリーなどのオンラインソースも利用できます。"
 			},
 			"url": "index.html",
 
@@ -92,7 +96,7 @@
 					"light": "#F44725",
 					"dark": "#F44725"
 				},
-				"screenshots" : ["resources/store/screenshots/screen_1.png"],
+				"screenshots" : ["resources/store/screenshots/screen_1.png", "resources/store/screenshots/screen_2.png", "resources/store/screenshots/screen_3.png"],
 				"icons" : {
 					"light" : "resources/store/icons",
 					"dark"  : "resources/store/icons"

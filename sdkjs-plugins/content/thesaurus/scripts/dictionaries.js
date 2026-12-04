@@ -390,6 +390,7 @@ export async function lookup(langId, word) {
         const endings = (lang && lang.hunspell && lang.hunspell.stemEndings) || [];
         const stems = hunspell.stem(word.trim()).concat(hunspell.stem(key));
         for (const stem of stems) {
+            if (!isBaseForm(langId, key, stem)) continue;
             // The stem itself, or for a language of bare roots the first
             // whole word made of it: one headword per stem.
             for (const candidate of baseFormKeys(key, stem, endings)) {
@@ -406,6 +407,42 @@ export async function lookup(langId, word) {
         }
     }
     return results;
+}
+
+/**
+ * Languages whose Hunspell prefixes inflect a word rather than make a new
+ * one: Arabic al-, wa-, bi- and the like.
+ */
+const INFLECTING_PREFIXES = ["ar"];
+
+/**
+ * The beginning Hunspell took off a word to give a stem: "pro" of
+ * "promote" for "mote", "l'" of "l'homme" for "homme". Empty when the stem
+ * starts as the word does.
+ * @param {string} key - the looked-up word, normalized
+ * @param {string} stem
+ * @returns {string}
+ */
+export function strippedPrefix(key, stem) {
+    const s = normalizeKey(stem);
+    if (!s || key.charAt(0) === s.charAt(0)) return "";
+    const at = key.indexOf(s.slice(0, 3));
+    return at > 0 ? key.slice(0, at) : "";
+}
+
+/**
+ * Whether a stem Hunspell gave is the base form of the word, not another
+ * word: prefixes make new words in most languages ("promote" is not a form
+ * of "mote", "nedobrý" is the opposite of "dobrý"). An elided article
+ * ("l'", "dell'") and the prefixes of INFLECTING_PREFIXES are kept.
+ * @param {string} langId
+ * @param {string} key - the looked-up word, normalized
+ * @param {string} stem
+ * @returns {boolean}
+ */
+export function isBaseForm(langId, key, stem) {
+    const prefix = strippedPrefix(key, stem);
+    return !prefix || /['’]$/.test(prefix) || INFLECTING_PREFIXES.indexOf(langId) >= 0;
 }
 
 /**

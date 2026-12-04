@@ -173,6 +173,12 @@ input[type="text"] {
     margin-bottom: 8px;
 }
 
+/* Parts of speech and "Antonyms" are headings, as in the plugin before 2.0. */
+.sense-label,
+.terms-caption {
+    font-weight: bold;
+}
+
 .sense-label {
     margin-bottom: 2px;
 }

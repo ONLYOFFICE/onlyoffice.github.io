@@ -93,11 +93,25 @@ export function setBhtKey(key) {
 const PARTS = ["noun", "verb", "adjective", "adverb"];
 
 /**
+ * Whether a word can be asked at all: the word goes in the path of the
+ * request, and the service answers a "/" in it (even as %2F) and a path of
+ * dots ("..") without the CORS header, which the browser reports as a
+ * network error. Such words are not in the thesaurus anyway.
+ * @param {string} word
+ * @returns {boolean}
+ */
+export function isAskable(word) {
+    const w = word.trim();
+    return !!w && w.indexOf("/") < 0 && !/^\.+$/.test(w);
+}
+
+/**
  * @param {string} word
  * @param {string} key
  * @returns {Promise<Sense[]>} empty when the word is not found
  */
 export function lookupBht(word, key) {
+    if (!isAskable(word)) return Promise.resolve([]);
     const url =
         BHT_SITE_URL +
         "api/2/" +
