@@ -23,3 +23,4 @@
 * Synonyms and antonyms online: German from Wiktionary, French from JeuxDeMots and Wiktionnaire, Italian from Wikizionario, Spanish from Wikcionario, Simplified Chinese from the Chinese thesaurus of the English Wiktionary. Online answers are kept in the browser for a month.
 * UI improvements.
 * Spreadsheet editor: replacing a word inside a cell being edited no longer leaves the editor unable to edit the cell.
+* A synonym replaces only selected text: with nothing selected the plugin asks to select the word, instead of pasting it at the cursor or, in presentations, as a new text box.

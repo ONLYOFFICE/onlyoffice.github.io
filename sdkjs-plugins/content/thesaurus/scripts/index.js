@@ -305,6 +305,8 @@ import { cachedLookup } from "./online-cache.js";
         storeAvailable: isStoreAvailable(),
         /** The page of the online thesaurus the results on screen come from, linked in the footer. */
         onlineTitle: "",
+        /** The status shows that a word must be selected to be replaced. */
+        selectHintShown: false,
     };
 
     // ---- language list ---------------------------------------------------
@@ -512,13 +514,24 @@ import { cachedLookup } from "./online-cache.js";
      * @param {boolean} withDownload - offer the download button
      */
     function showStatus(text, withDownload) {
+        state.selectHintShown = false;
         elements.statusText.textContent = text;
         downloadBtnContainer.classList.toggle("hidden", !withDownload);
         elements.statusWrapper.classList.remove("hidden");
     }
 
     function hideStatus() {
+        state.selectHintShown = false;
         elements.statusWrapper.classList.add("hidden");
+    }
+
+    function showSelectHint() {
+        showStatus(tr("Select the word to replace in the text."), false);
+        state.selectHintShown = true;
+    }
+
+    function hideSelectHint() {
+        if (state.selectHintShown) hideStatus();
     }
 
     /**
@@ -592,6 +605,7 @@ import { cachedLookup } from "./online-cache.js";
      * @param {boolean} [asked] - by the Lookup button or Enter
      */
     async function search(asked) {
+        hideSelectHint();
         const word = String(searchField.getValue() || "").trim();
         if (!word) {
             clearResults();
@@ -792,6 +806,11 @@ import { cachedLookup } from "./online-cache.js";
         const method = window.Asc.plugin.info.editorType === "cell" ? "InputText" : "PasteText";
         window.Asc.plugin.executeMethod("GetSelectedText", [SELECTED_TEXT_OPTIONS], function (selected) {
             const replaced = typeof selected === "string" ? selected : "";
+            if (!replaced.trim()) {
+                showSelectHint();
+                return;
+            }
+            hideSelectHint();
             const word = matchCase(replaced, text, lang);
             window.Asc.plugin.executeMethod(method, [word + (state.trailingSpace ? " " : "")]);
         });
@@ -806,6 +825,7 @@ import { cachedLookup } from "./online-cache.js";
         if (typeof text !== "string") return;
         const word = text.replace(/\r/g, " ").trim();
         if (!word || word.length > MAX_WORD_LENGTH || word.indexOf("\n") >= 0) return;
+        hideSelectHint();
         state.trailingSpace = /\s$/.test(text);
         if (word === state.shownWord) return;
         searchField.setValue(word);
