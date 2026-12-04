@@ -1,0 +1,252 @@
+html,
+body {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    box-sizing: border-box;
+}
+
+body {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+input[type="text"] {
+    outline: none;
+}
+
+.hidden {
+    display: none !important;
+}
+
+.link {
+    text-decoration: underline dotted;
+    cursor: pointer;
+}
+.link:focus-visible {
+    outline: none;
+}
+
+#content {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    padding: 12px 12px 8px 12px;
+    box-sizing: border-box;
+}
+
+.row {
+    display: flex;
+    gap: 4px;
+    align-items: stretch;
+}
+
+.row > :first-child {
+    flex: 1;
+    min-width: 0;
+}
+
+#languageWrapper {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 10px;
+}
+
+#languageWrapper > label {
+    font-weight: bold;
+    margin-bottom: 4px;
+}
+
+/* 36 languages and the online ones: show a dozen at once, fewer in a low panel. */
+#languageWrapper .selectbox-dropdown {
+    max-height: none;
+}
+
+#languageWrapper .selectbox-options {
+    max-height: min(360px, calc(100vh - 150px));
+}
+
+#bhtPanel {
+    margin-bottom: 10px;
+}
+
+#bhtPanel p {
+    margin: 0 0 6px 0;
+    line-height: 1.4;
+}
+
+/* The API key, hidden behind dots until the eye shows it. */
+#bhtPanel .input-field-element {
+    padding-right: 26px;
+}
+
+#bhtPanel .key-masked {
+    -webkit-text-security: disc;
+}
+
+.key-toggle {
+    position: absolute;
+    right: 1px;
+    top: 1px;
+    bottom: 1px;
+    width: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: none;
+    background: none;
+    cursor: pointer;
+}
+
+.key-toggle:focus-visible {
+    outline: 1px dotted currentColor;
+    outline-offset: -3px;
+}
+
+/* Lookup without a key: the field to fill. */
+#bhtPanel.key-missing .input-field-element,
+#bhtPanel.key-missing .input-field-element:focus {
+    border-color: #f56c6c;
+}
+
+#bhtPanel.key-missing .row {
+    animation: key-missing-shake 0.3s ease-in-out;
+}
+
+@keyframes key-missing-shake {
+    0%,
+    100% {
+        transform: translateX(0);
+    }
+    25% {
+        transform: translateX(-4px);
+    }
+    75% {
+        transform: translateX(4px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #bhtPanel.key-missing .row {
+        animation: none;
+    }
+}
+
+#statusWrapper {
+    margin-top: 12px;
+    line-height: 1.4;
+}
+
+#statusWrapper #statusText {
+    margin-bottom: 8px;
+}
+
+#statusWrapper .custom-button-container {
+    width: 100%;
+}
+
+/* A synonym clicked with nothing to replace: what to do instead, in the
+   Message component as the Zotero plugin shows it. */
+#selectHint {
+    margin-top: 12px;
+}
+
+#selectHint:empty {
+    display: none;
+}
+
+#selectHint .message {
+    margin-bottom: 0;
+}
+
+/* A warning sign in place of the red one of errors, in the same place. */
+#selectHint .message-error:before {
+    background-image: url('data:image/svg+xml,<svg width="12" height="12" viewBox="0 0 12 12" xmlns="http://www.w3.org/2000/svg"><path d="M5.13 1.03a1 1 0 0 1 1.74 0l4.95 8.97A1 1 0 0 1 10.95 11.5H1.05a1 1 0 0 1-.87-1.5z" fill="%23FF8E00"/><path d="M5.25 4h1.5v3.75h-1.5zM5.25 8.5h1.5V10h-1.5z" fill="white"/></svg>');
+}
+
+/* A click while it is shown: the same shake as for the missing key. */
+#selectHint .message-shake {
+    animation: key-missing-shake 0.3s ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #selectHint .message-shake {
+        animation: none;
+    }
+}
+
+#results {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    margin-top: 12px;
+}
+
+.result + .result {
+    margin-top: 14px;
+}
+
+.result-title {
+    font-weight: bold;
+    margin-bottom: 6px;
+    word-break: break-word;
+}
+
+.result-from {
+    font-weight: normal;
+}
+
+.sense {
+    margin-bottom: 8px;
+}
+
+/* Parts of speech and "Antonyms" are headings, as in the plugin before 2.0. */
+.sense-label,
+.terms-caption {
+    font-weight: bold;
+}
+
+.sense-label {
+    margin-bottom: 2px;
+}
+
+.terms {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 4px;
+}
+
+.terms-caption {
+    margin: 4px 0 2px 0;
+}
+
+.term {
+    padding: 2px 5px;
+    border-radius: 2px;
+    cursor: pointer;
+    line-height: 18px;
+    word-break: break-word;
+    outline: none;
+}
+.term-note {
+    margin-left: 3px;
+}
+.term-disabled {
+    cursor: default;
+}
+
+#footer {
+    margin-top: 8px;
+    padding-top: 6px;
+    line-height: 1.4;
+    border-top-width: 1px;
+    border-top-style: solid;
+}
+
+#footer #removeLink {
+    display: inline-block;
+    margin-top: 2px;
+}
