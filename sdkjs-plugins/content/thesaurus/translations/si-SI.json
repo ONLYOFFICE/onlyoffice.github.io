@@ -42,5 +42,7 @@
 	"Adverb": "ක්‍රියාවිශේෂණ පදය",
 	"Show key": "යතුර පෙන්වන්න",
 	"Hide key": "යතුර සඟවන්න",
-	"Select the word to replace in the text.": "ප්‍රතිස්ථාපනය කිරීමට අවශ්‍ය වචනය පාඨයේ තෝරන්න."
+	"Select the word to replace in the text.": "ප්‍රතිස්ථාපනය කිරීමට අවශ්‍ය වචනය පාඨයේ තෝරන්න.",
+	"In a PDF, a word can be replaced in text being edited: turn on “Edit PDF”, click “Edit Text” and select the word.": "PDF එකක, සංස්කරණය වන පෙළෙහි වචනයක් ප්‍රතිස්ථාපනය කළ හැක: “පීඩීඑෆ් සංස්කරණය” සක්‍රිය කර, “පෙළ සංස්කරණය” ක්ලික් කර වචනය තෝරන්න.",
+	"Warning": "අවවාදය"
 }

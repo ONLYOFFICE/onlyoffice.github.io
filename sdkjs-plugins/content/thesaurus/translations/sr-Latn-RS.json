@@ -42,5 +42,7 @@
 	"Adverb": "Prilog",
 	"Show key": "Prikaži ključ",
 	"Hide key": "Sakrij ključ",
-	"Select the word to replace in the text.": "Izaberite u tekstu reč koju želite da zamenite."
+	"Select the word to replace in the text.": "Izaberite u tekstu reč koju želite da zamenite.",
+	"In a PDF, a word can be replaced in text being edited: turn on “Edit PDF”, click “Edit Text” and select the word.": "U PDF-u se reč može zameniti u tekstu koji se uređuje: uključite „Uredi PDF“, kliknite na „Uredi tekst“ i izaberite reč.",
+	"Warning": "Upozorenje"
 }

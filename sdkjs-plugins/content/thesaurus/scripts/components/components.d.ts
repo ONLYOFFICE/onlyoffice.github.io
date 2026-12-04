@@ -43,6 +43,23 @@ export declare class Loader {
     static setProgress(fraction: number | null): void;
 }
 
+export declare class Message {
+    constructor(
+        container: string | HTMLElement,
+        options: {
+            type: "error" | "warning" | "info" | "success";
+            title?: string;
+            text?: string;
+            duration?: number;
+            closeButton?: boolean;
+            autoClose?: boolean;
+            closeOnClickOutside?: boolean;
+        },
+    );
+    show(text?: string, title?: string): Message;
+    close(): void;
+}
+
 export declare const Theme: {
     addStylesForComponents(theme: any): string;
     fixThemeForIE(theme: any): any;

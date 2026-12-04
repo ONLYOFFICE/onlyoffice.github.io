@@ -148,6 +148,36 @@ input[type="text"] {
     width: 100%;
 }
 
+/* A synonym clicked with nothing to replace: what to do instead, in the
+   Message component as the Zotero plugin shows it. */
+#selectHint {
+    margin-top: 12px;
+}
+
+#selectHint:empty {
+    display: none;
+}
+
+#selectHint .message {
+    margin-bottom: 0;
+}
+
+/* A warning sign in place of the red one of errors, in the same place. */
+#selectHint .message-error:before {
+    background-image: url('data:image/svg+xml,<svg width="12" height="12" viewBox="0 0 12 12" xmlns="http://www.w3.org/2000/svg"><path d="M5.13 1.03a1 1 0 0 1 1.74 0l4.95 8.97A1 1 0 0 1 10.95 11.5H1.05a1 1 0 0 1-.87-1.5z" fill="%23FF8E00"/><path d="M5.25 4h1.5v3.75h-1.5zM5.25 8.5h1.5V10h-1.5z" fill="white"/></svg>');
+}
+
+/* A click while it is shown: the same shake as for the missing key. */
+#selectHint .message-shake {
+    animation: key-missing-shake 0.3s ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #selectHint .message-shake {
+        animation: none;
+    }
+}
+
 #results {
     flex: 1;
     min-height: 0;

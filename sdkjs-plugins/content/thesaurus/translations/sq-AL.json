@@ -42,5 +42,7 @@
 	"Adverb": "Ndajfolje",
 	"Show key": "Shfaq çelësin",
 	"Hide key": "Fshih çelësin",
-	"Select the word to replace in the text.": "Përzgjidhni në tekst fjalën që doni të zëvendësoni."
+	"Select the word to replace in the text.": "Përzgjidhni në tekst fjalën që doni të zëvendësoni.",
+	"In a PDF, a word can be replaced in text being edited: turn on “Edit PDF”, click “Edit Text” and select the word.": "Në një PDF, një fjalë mund të zëvendësohet në tekstin që po redaktohet: aktivizoni «Redakto PDF», klikoni «Redakto tekstin» dhe përzgjidhni fjalën.",
+	"Warning": "Kujdes"
 }

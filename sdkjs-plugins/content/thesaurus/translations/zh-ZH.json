@@ -42,5 +42,7 @@
 	"Adverb": "副词",
 	"Show key": "显示密钥",
 	"Hide key": "隐藏密钥",
-	"Select the word to replace in the text.": "请在文本中选择要替换的单词。"
+	"Select the word to replace in the text.": "请在文本中选择要替换的单词。",
+	"In a PDF, a word can be replaced in text being edited: turn on “Edit PDF”, click “Edit Text” and select the word.": "在 PDF 中，可以替换正在编辑的文本中的单词：打开“编辑PDF”，点击“编辑文本”，然后选择单词。",
+	"Warning": "警告"
 }

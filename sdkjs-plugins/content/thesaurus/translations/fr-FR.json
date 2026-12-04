@@ -42,5 +42,7 @@
 	"Adverb": "Adverbe",
 	"Show key": "Afficher la clé",
 	"Hide key": "Masquer la clé",
-	"Select the word to replace in the text.": "Sélectionnez dans le texte le mot à remplacer."
+	"Select the word to replace in the text.": "Sélectionnez dans le texte le mot à remplacer.",
+	"In a PDF, a word can be replaced in text being edited: turn on “Edit PDF”, click “Edit Text” and select the word.": "Dans un PDF, un mot peut être remplacé dans le texte en cours de modification : activez « Modifier PDF », cliquez sur « Modifier le texte » et sélectionnez le mot.",
+	"Warning": "Attention"
 }

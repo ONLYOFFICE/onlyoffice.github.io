@@ -42,6 +42,7 @@ import { SelectBox } from "./components/selectbox.js";
 import { InputField } from "./components/input.js";
 import { Button } from "./components/button.js";
 import { Loader } from "./components/loader.js";
+import { Message } from "./components/message.js";
 import { Theme } from "./components/theme.js";
 import {
     LANGUAGES,
@@ -264,6 +265,7 @@ import { cachedLookup } from "./online-cache.js";
         bhtKeyLink: /** @type {HTMLAnchorElement} */ (byId("bhtKeyLink")),
         statusWrapper: byId("statusWrapper"),
         statusText: byId("statusText"),
+        selectHint: byId("selectHint"),
         results: byId("results"),
         footer: byId("footer"),
         sourceText: byId("sourceText"),
@@ -284,6 +286,10 @@ import { cachedLookup } from "./online-cache.js";
     const downloadBtn = new Button("downloadBtn", { variant: "primary" });
     // Its container takes the place of the button: hide that, not the button.
     const downloadBtnContainer = /** @type {HTMLElement} */ (byId("downloadBtn").parentElement);
+    // Stays until the selection changes, a new lookup or its close button.
+    // The type is the one the Zotero plugin shows its messages with; the
+    // components style no other.
+    const selectHint = new Message("selectHint", { type: "error", closeOnClickOutside: false });
     byId("downloadBtn").classList.remove("hidden");
     downloadBtnContainer.classList.add("hidden");
 
@@ -306,7 +312,6 @@ import { cachedLookup } from "./online-cache.js";
         /** The page of the online thesaurus the results on screen come from, linked in the footer. */
         onlineTitle: "",
         /** The status shows that a word must be selected to be replaced. */
-        selectHintShown: false,
     };
 
     // ---- language list ---------------------------------------------------
@@ -514,24 +519,37 @@ import { cachedLookup } from "./online-cache.js";
      * @param {boolean} withDownload - offer the download button
      */
     function showStatus(text, withDownload) {
-        state.selectHintShown = false;
         elements.statusText.textContent = text;
         downloadBtnContainer.classList.toggle("hidden", !withDownload);
         elements.statusWrapper.classList.remove("hidden");
     }
 
     function hideStatus() {
-        state.selectHintShown = false;
         elements.statusWrapper.classList.add("hidden");
     }
 
-    function showSelectHint() {
-        showStatus(tr("Select the word to replace in the text."), false);
-        state.selectHintShown = true;
+    /**
+     * @param {string} [text] - what to do instead; by default, select a word
+     */
+    function showSelectHint(text) {
+        const hint = text || tr("Select the word to replace in the text.");
+        hideStatus();
+        // A message being closed fades out with its opacity at 0.
+        const shown = elements.selectHint.lastElementChild;
+        const shownText = shown && shown.querySelector(".message-text");
+        if (shown instanceof HTMLElement && shown.style.opacity !== "0" && shownText && shownText.textContent === hint) {
+            // Shown already: a click changes nothing else on screen, so it shakes.
+            shown.classList.remove("message-shake");
+            void shown.offsetWidth;
+            shown.classList.add("message-shake");
+            return;
+        }
+        selectHint.close();
+        selectHint.show(hint, tr("Warning"));
     }
 
     function hideSelectHint() {
-        if (state.selectHintShown) hideStatus();
+        selectHint.close();
     }
 
     /**
@@ -608,8 +626,14 @@ import { cachedLookup } from "./online-cache.js";
         hideSelectHint();
         const word = String(searchField.getValue() || "").trim();
         if (!word) {
+            // A lookup still on its way is not shown either.
+            state.lookupId++;
             clearResults();
             state.shownWord = "";
+            if (state.onlineTitle) {
+                state.onlineTitle = "";
+                updateFooter();
+            }
             return;
         }
         const id = ++state.lookupId;
@@ -676,7 +700,7 @@ import { cachedLookup } from "./online-cache.js";
             box.appendChild(empty);
             return;
         }
-        const editable = !window.Asc.plugin.info.isViewMode;
+        const editable = isEditable();
         // One headword that is the word in the search field, in any case
         // ("Good" at the start of a sentence finds "good"), says nothing
         // new; several ones, or a base form, are told apart by it.
@@ -789,6 +813,31 @@ import { cachedLookup } from "./online-cache.js";
     }
 
     /**
+     * Whether a word can be put in the document. The PDF editor tells
+     * plugins that every PDF is in view mode, also with Edit PDF on, so
+     * there it is known only at the click, from the selection
+     * (isPdfPageText).
+     * @returns {boolean}
+     */
+    function isEditable() {
+        const info = window.Asc.plugin.info;
+        return info.editorSubType === "pdf" || !info.isViewMode;
+    }
+
+    /**
+     * Whether the selection in a PDF is the text of the page, not text being
+     * edited. Pasted there, a word becomes a new text box on the page. The
+     * page text comes with a line break after each line (CFile.copySelection
+     * in sdkjs/pdf/src/file.js); text being edited, in a text box or a form
+     * field, comes from the document without one.
+     * @param {string} selected - as GetSelectedText gave it
+     * @returns {boolean}
+     */
+    function isPdfPageText(selected) {
+        return window.Asc.plugin.info.editorSubType === "pdf" && /\n$/.test(selected);
+    }
+
+    /**
      * Replaces the selection with a word, in the letter case of the word it
      * replaces ("Good" -> "Great"). A space that ended the selection is kept
      * after it.
@@ -801,13 +850,17 @@ import { cachedLookup } from "./online-cache.js";
      * @param {string} text
      */
     function insertTerm(text) {
-        if (window.Asc.plugin.info.isViewMode) return;
+        if (!isEditable()) return;
         const lang = ONLINE[state.lang] || state.lang;
         const method = window.Asc.plugin.info.editorType === "cell" ? "InputText" : "PasteText";
         window.Asc.plugin.executeMethod("GetSelectedText", [SELECTED_TEXT_OPTIONS], function (selected) {
             const replaced = typeof selected === "string" ? selected : "";
             if (!replaced.trim()) {
                 showSelectHint();
+                return;
+            }
+            if (isPdfPageText(replaced)) {
+                showSelectHint(tr("In a PDF, a word can be replaced in text being edited: turn on “Edit PDF”, click “Edit Text” and select the word."));
                 return;
             }
             hideSelectHint();
@@ -836,11 +889,17 @@ import { cachedLookup } from "./online-cache.js";
 
     /**
      * The Lookup button or Enter in the search field. With no word, the
-     * cursor goes to the search field. Big Huge Thesaurus: a key typed but
+     * results are cleared and the cursor goes to the search field (no key
+     * is needed for that). Big Huge Thesaurus: a key typed but
      * not saved is saved and used; with none, the key field is shown as the
      * one to fill.
      */
     function lookupAsked() {
+        if (!String(searchField.getValue() || "").trim()) {
+            search(true);
+            searchField.focus();
+            return;
+        }
         if (state.lang === BHT_ID) {
             const typed = String(keyField.getValue() || "").trim();
             if (typed && typed !== getBhtKey()) {
@@ -853,10 +912,6 @@ import { cachedLookup } from "./online-cache.js";
                 markKeyField(true);
                 return;
             }
-        }
-        if (!String(searchField.getValue() || "").trim()) {
-            searchField.focus();
-            return;
         }
         search(true);
     }

@@ -42,5 +42,7 @@
 	"Adverb": "Příslovce",
 	"Show key": "Zobrazit klíč",
 	"Hide key": "Skrýt klíč",
-	"Select the word to replace in the text.": "Vyberte v textu slovo, které chcete nahradit."
+	"Select the word to replace in the text.": "Vyberte v textu slovo, které chcete nahradit.",
+	"In a PDF, a word can be replaced in text being edited: turn on “Edit PDF”, click “Edit Text” and select the word.": "V PDF lze slovo nahradit v upravovaném textu: zapněte „Upravit PDF“, klikněte na „Upravit text“ a vyberte slovo.",
+	"Warning": "Varování"
 }
