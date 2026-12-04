@@ -77,6 +77,35 @@ input[type="text"] {
     line-height: 1.4;
 }
 
+/* The API key, hidden behind dots until the eye shows it. */
+#bhtPanel .input-field-element {
+    padding-right: 26px;
+}
+
+#bhtPanel .key-masked {
+    -webkit-text-security: disc;
+}
+
+.key-toggle {
+    position: absolute;
+    right: 1px;
+    top: 1px;
+    bottom: 1px;
+    width: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: none;
+    background: none;
+    cursor: pointer;
+}
+
+.key-toggle:focus-visible {
+    outline: 1px dotted currentColor;
+    outline-offset: -3px;
+}
+
 /* Lookup without a key: the field to fill. */
 #bhtPanel.key-missing .input-field-element,
 #bhtPanel.key-missing .input-field-element:focus {

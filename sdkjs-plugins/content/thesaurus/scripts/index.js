@@ -174,6 +174,73 @@ import { cachedLookup } from "./online-cache.js";
     }
 
     /**
+     * The eye of the API key field: open while the key is hidden and can be
+     * shown, crossed out while it is shown.
+     * @param {boolean} crossed
+     * @returns {SVGSVGElement}
+     */
+    function makeEye(crossed) {
+        const ns = "http://www.w3.org/2000/svg";
+        const svg = document.createElementNS(ns, "svg");
+        svg.setAttribute("width", "16");
+        svg.setAttribute("height", "16");
+        svg.setAttribute("viewBox", "0 0 16 16");
+        svg.setAttribute("fill", "none");
+        const shapes = ["M1 8C2.5 5 5 3.5 8 3.5S13.5 5 15 8C13.5 11 11 12.5 8 12.5S2.5 11 1 8Z"];
+        if (crossed) shapes.push("M2.5 13.5L13.5 2.5");
+        for (const d of shapes) {
+            const path = document.createElementNS(ns, "path");
+            path.setAttribute("d", d);
+            path.setAttribute("stroke", "currentColor");
+            svg.appendChild(path);
+        }
+        const pupil = document.createElementNS(ns, "circle");
+        pupil.setAttribute("cx", "8");
+        pupil.setAttribute("cy", "8");
+        pupil.setAttribute("r", "2.5");
+        pupil.setAttribute("stroke", "currentColor");
+        svg.appendChild(pupil);
+        return svg;
+    }
+    /**
+     * Browsers without -webkit-text-security hide the key as a password
+     * field; elsewhere the field stays a text one, which password managers
+     * do not offer to save.
+     */
+    const MASK_WITH_CSS = !!(window.CSS && CSS.supports && CSS.supports("-webkit-text-security", "disc"));
+
+    /**
+     * The button in the API key field that shows or hides the key.
+     * @returns {HTMLButtonElement}
+     */
+    function makeKeyToggle() {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "key-toggle";
+        /** @type {HTMLElement} */ (keyInput.parentElement).appendChild(button);
+        button.addEventListener("mousedown", function (e) {
+            e.preventDefault(); // the caret stays in the field
+        });
+        button.addEventListener("click", function () {
+            showKey(button.getAttribute("aria-pressed") !== "true");
+        });
+        return button;
+    }
+
+    /**
+     * @param {boolean} visible
+     */
+    function showKey(visible) {
+        if (MASK_WITH_CSS) keyInput.classList.toggle("key-masked", !visible);
+        else keyInput.type = visible ? "text" : "password";
+        keyToggle.setAttribute("aria-pressed", visible ? "true" : "false");
+        keyToggle.textContent = "";
+        keyToggle.appendChild(makeEye(visible));
+        keyToggle.title = tr(visible ? "Hide key" : "Show key");
+        keyToggle.setAttribute("aria-label", keyToggle.title);
+    }
+
+    /**
      * @param {string} id
      * @returns {HTMLElement}
      */
@@ -203,6 +270,8 @@ import { cachedLookup } from "./online-cache.js";
     const searchBtn = new Button("searchBtn", { variant: "secondary" });
     const keyField = new InputField("bhtKeyField", { type: "text", showClear: false });
     const keySaveBtn = new Button("bhtSaveBtn", { variant: "secondary" });
+    const keyInput = /** @type {HTMLInputElement} */ (byId("bhtKeyField"));
+    const keyToggle = makeKeyToggle();
     const downloadBtn = new Button("downloadBtn", { variant: "primary" });
     // Its container takes the place of the button: hide that, not the button.
     const downloadBtnContainer = /** @type {HTMLElement} */ (byId("downloadBtn").parentElement);
@@ -309,6 +378,7 @@ import { cachedLookup } from "./online-cache.js";
         if (id === BHT_ID) {
             hideStatus();
             keyField.setValue(getBhtKey());
+            showKey(false);
             if (getBhtKey()) search();
             else showStatus(tr("Enter your API key to look words up."), false);
             return;
@@ -810,6 +880,7 @@ import { cachedLookup } from "./online-cache.js";
         keyField.setPlaceholder(tr("API key"));
         searchBtn.setText(tr("Lookup"));
         keySaveBtn.setText(tr("Save"));
+        showKey(keyToggle.getAttribute("aria-pressed") === "true");
         downloadBtn.setText(tr("Download"));
         if (started) {
             fillLanguageList();
@@ -832,7 +903,9 @@ import { cachedLookup } from "./online-cache.js";
             ".term:not(.term-disabled):active { background-color: " + theme["highlight-button-pressed"] + "; }\n" +
             ".term-note, .sense-label, .terms-caption, .result-from, #footer, .nothing-found { color: " +
             theme["text-secondary"] + "; }\n" +
-            "#footer { border-top-color: " + theme["border-regular-control"] + "; }\n";
+            "#footer { border-top-color: " + theme["border-regular-control"] + "; }\n" +
+            ".key-toggle { color: " + theme["text-secondary"] + "; }\n" +
+            ".key-toggle:hover { color: " + theme["text-normal"] + "; }\n";
         let style = document.getElementById("pluginStyles");
         if (!style) {
             style = document.createElement("style");
