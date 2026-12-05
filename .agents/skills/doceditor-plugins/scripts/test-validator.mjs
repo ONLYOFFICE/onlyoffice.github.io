@@ -325,6 +325,38 @@ el.textContent = text;`,
     codes: [],
   },
   {
+    name: "a script from another host without integrity warns",
+    change: { html: GOOD_HTML.replace("</head>", '<script src="https://example.com/app/1.2.3/app.js"></script></head>') },
+    exit: 0,
+    codes: ["remote-code-integrity"],
+  },
+  {
+    name: "a remote script pinned with integrity and crossorigin is fine",
+    change: { html: GOOD_HTML.replace("</head>", '<script src="https://example.com/app/1.2.3/app.js" integrity="sha384-abc" crossorigin="anonymous"></script><link rel="stylesheet" href="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins.css"></head>') },
+    exit: 0,
+    codes: [],
+  },
+  {
+    name: "integrity without crossorigin warns",
+    change: { html: GOOD_HTML.replace("</head>", '<script src="https://example.com/app/1.2.3/app.js" integrity="sha384-abc"></script><link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons"></head>') },
+    exit: 0,
+    codes: ["integrity-crossorigin"],
+  },
+  {
+    name: "a floating version warns even with integrity",
+    change: { html: GOOD_HTML.replace("</head>", '<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" integrity="sha384-abc" crossorigin="anonymous"></script><script src="https://cdn.jsdelivr.net/npm/@simonwep/pickr"></script><link rel="icon" href="https://example.com/favicon.ico"></head>') },
+    exit: 0,
+    codes: ["remote-code-floating"],
+  },
+  {
+    name: "remote code fetched or started from a script warns",
+    change: {
+      code: `${GOOD_CODE}\nWebAssembly.instantiateStreaming(fetch("https://example.github.io/solver/main.wasm"), {});\nfetch("https://example.github.io/solver/pinned.wasm", { integrity: "sha384-abc" });\nfetch("https://api.example.com/v1/translate");\nnew Worker("https://example.github.io/solver/worker.js");\nconst s = document.createElement("script"); s.src = "https://example.github.io/solver/extra.js";`,
+    },
+    exit: 0,
+    codes: ["remote-code-integrity", "remote-code-unpinnable"],
+  },
+  {
     name: "toolbar click handler without onToolbarMenuClick in events",
     change: { code: `${GOOD_CODE}\nwindow.Asc.plugin.attachToolbarMenuClickEvent("footer", function () {});` },
     exit: 1,

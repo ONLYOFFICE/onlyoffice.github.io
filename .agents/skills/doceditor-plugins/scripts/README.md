@@ -46,6 +46,16 @@ is in the skill's [README](../README.md); this page is for whoever maintains the
   left able to run scripts from its input: today GeoGebra's `GGBApplet` without
   `disableJavaScript: true`, or with `useBrowserForJS: false`, which runs a `.ggb` file's
   `ggbOnInit` and object scripts (GeoGebra App Parameters). Add an engine here when one is found.
+- Code loaded from another host, all `warning`s: a `<script src>` on any page of the plugin
+  (`remote-code-integrity` without `integrity`; `integrity-crossorigin` with `integrity` but no
+  `crossorigin` - the browser then blocks the file; `remote-code-floating` for an address whose
+  file changes under it: `latest`, `@3`, `@3.2`, an npm CDN path with no version), and in the
+  plugin's own scripts a `fetch` of a `.js`/`.wasm` file without `{ integrity }`, a script
+  element's remote `src` in a file that never sets `.integrity`, and `new Worker`/`importScripts`/
+  `import()` of a remote address (`remote-code-unpinnable`: they take no hash). The marketplace's
+  own `https://onlyoffice.github.io/sdkjs-plugins/` is not reported; stylesheets are not either.
+  A service's own loader (YouTube `iframe_api`, Google Translate, a video-call SDK) is reported
+  too: it cannot be pinned, and the review decides ([audit.md](../references/audit.md#review-discipline)).
 
 Exit code 1 when there is an `error`. `--json` prints the findings with a stable `code` each.
 
@@ -75,4 +85,8 @@ for the Desktop bridge (`pdf-bookmarks`) - both real. `unsafe-sink` (2026-11-30)
 plugins, each a variable reaching `eval` or HTML - among them `eval` of provider code and of a tool
 call's parameters (`ai`) and selected or fetched text set as `innerHTML` in several plugins; they
 need reading, not all are exploitable. The plugins' own translations, literals and the theme stylesheet no
-longer appear.
+longer appear. Remote code (2026-12-05): 41 findings in 12 plugins, none with `integrity` - the
+author's own code on another host (`nlpsolver`: scripts and `main.wasm` from `karl1b.github.io`),
+CDN libraries (jQuery, moment, jsrsasign), floating versions (`mathjax@3`, `jsrsasign-latest`,
+`momentjs/latest`, npm paths without a version) and service loaders (Zoom, YouTube, Google
+Translate, Glavred).

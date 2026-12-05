@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Validates an ONLYOFFICE Docs editor plugin folder: config.json, the files it names, how its pages
-// load the plugin runtime, and whether the events its scripts listen for can reach them.
+// load the plugin runtime, whether the events its scripts listen for can reach them, and code it
+// loads from other hosts without an integrity hash.
 //
 //   node validate-plugin.mjs <plugin-dir> [--json]
 //
@@ -73,6 +74,16 @@ const OWN_TRANSLATION = /(?:(?:window\s*\.\s*)?Asc\s*\.\s*plugin\s*\.\s*)?\btr\s
 /** A value built only from string literals and tr("literal"), joined by "+". */
 const isOwnText = (value) => value.replace(STRING_LITERAL, '""').replace(OWN_TRANSLATION, '""').replace(/""/g, "").replace(/[\s+()]/g, "") === "";
 const LIBRARY_PATH =/(^|\/)(vendor|vendors|lib|libs|third[-_]?party|node_modules|dist)\/|\.min\.js$|(^|\/)v1\/plugins(-ui)?\.js$/i;
+// Code loaded from another host runs whatever that host serves today, not what was reviewed.
+// onlyoffice.github.io/sdkjs-plugins/ is the marketplace itself: the packer makes it local for Desktop.
+const OWN_HOST = /^(https?:)?\/\/onlyoffice\.github\.io\/sdkjs-plugins\//i;
+const REMOTE_SCRIPT_TAG = /<script\b[^>]*\bsrc\s*=[^>]*>/gi;
+// An address whose file changes under it: "latest", a major or major.minor tag, an npm CDN path with no version.
+const FLOATING_VERSION = /\blatest\b|@\d+(?:\.\d+)?(?=[/?#]|$)|\/\/(?:cdn\.jsdelivr\.net\/npm|unpkg\.com)\/(?:@[\w.-]+\/)?[\w.-]+(?=[/?#]|$)/i;
+const REMOTE_FETCH = /\bfetch\s*\(\s*["'`](https?:\/\/[^"'`]+?\.(?:wasm|m?js)(?:[?#][^"'`]*)?)["'`]\s*(\)|,[^)]*\))/g;
+const REMOTE_UNPINNABLE = /\b(new\s+(?:Shared)?Worker|importScripts|import)\s*\(\s*["'`](https?:\/\/[^"'`]+)["'`]/g;
+const REMOTE_SCRIPT_SRC = /\.src\s*=\s*["'`](https?:\/\/[^"'`]+?\.m?js(?:[?#][^"'`]*)?)["'`]/g;
+const SHIP_IT = "ship the file in the plugin's folder (a build is enough, the sources are not required)";
 
 /**
  * @typedef {{ level: "error" | "warning" | "marketplace", code: string, where: string, message: string }} Finding
@@ -219,6 +230,25 @@ export function validatePlugin(dir) {
     }
   });
 
+  // Scripts every page loads from another host. Stylesheets are left out: they hold no plugin API.
+  for (const page of walk(dir).filter((f) => f.endsWith(".html"))) {
+    const html = readFileSync(path.join(dir, page), "utf8");
+    const line = (index) => html.slice(0, index).split("\n").length;
+    for (const m of html.matchAll(REMOTE_SCRIPT_TAG)) {
+      const tag = m[0];
+      const url = tag.match(/\bsrc\s*=\s*["']([^"']+)["']/i)?.[1];
+      if (!url || !/^(https?:)?\/\//i.test(url) || OWN_HOST.test(url)) continue;
+      const where = `${page}:${line(m.index)}`;
+      if (FLOATING_VERSION.test(url)) {
+        add("warning", "remote-code-floating", where, `"${url}" names no exact version: the file behind it changes without review, and no integrity hash can pin it. Ship the file in the plugin's folder (a build is enough, the sources are not required), or use an exact version with integrity`);
+      } else if (!/\bintegrity\s*=/i.test(tag)) {
+        add("warning", "remote-code-integrity", where, `"${url}" runs whatever its host serves today, not the code that was reviewed. Ship the file in the plugin's folder (a build is enough, the sources are not required); if it must stay on that host, pin it with integrity="sha384-..." and crossorigin="anonymous"`);
+      } else if (!/\bcrossorigin\b/i.test(tag)) {
+        add("warning", "integrity-crossorigin", where, `"${url}" has integrity but no crossorigin="anonymous": a file from another host is then fetched without CORS, its hash cannot be checked, and the browser blocks it`);
+      }
+    }
+  }
+
   // What the plugin's own scripts listen for. A page a variation names is the plugin; any other page
   // is a window the plugin opens, whose Asc.plugin.attachEvent hears the plugin, not the editor.
   const mainPages = new Set(variations.map((v) => v?.url).filter((u) => typeof u === "string").map((u) => path.posix.normalize(filePart(u))));
@@ -302,6 +332,21 @@ export function validatePlugin(dir) {
     }
     for (const [n, message] of sinks) {
       add("warning", "unsafe-sink", `${file}:${n}`, `${message}; confirm nothing from the document (OLE data, selected text or HTML, comments, fields, opened files) or the network reaches it unescaped - script there holds the plugin API`);
+    }
+    // Code the script itself fetches from another host: the same gap as a remote <script>.
+    for (const m of code.matchAll(REMOTE_FETCH)) {
+      if (OWN_HOST.test(m[1]) || /\bintegrity\s*:/.test(m[2])) continue;
+      add("warning", "remote-code-integrity", at(m.index), `fetch("${m[1]}") runs code its host can change without review; ${SHIP_IT}, or pass { integrity: "sha384-..." } to fetch`);
+    }
+    if (!/\.integrity\s*=/.test(code)) {
+      for (const m of code.matchAll(REMOTE_SCRIPT_SRC)) {
+        if (OWN_HOST.test(m[1])) continue;
+        add("warning", "remote-code-integrity", at(m.index), `a script element loads "${m[1]}" with no integrity; ${SHIP_IT}, or set its integrity and crossorigin = "anonymous" before src`);
+      }
+    }
+    for (const m of code.matchAll(REMOTE_UNPINNABLE)) {
+      if (OWN_HOST.test(m[2])) continue;
+      add("warning", "remote-code-unpinnable", at(m.index), `${m[1].replace(/\s+/g, " ")}("${m[2]}") takes no integrity hash, so code from that host can change without review; ${SHIP_IT}`);
     }
     // GeoGebra runs a .ggb file's JavaScript unless told not to; useBrowserForJS: false says "run it".
     for (const m of code.matchAll(/\bnew\s+(?:window\s*\.\s*)?GGBApplet\s*\(/g)) {

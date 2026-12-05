@@ -77,6 +77,30 @@ with `"events": ["onContextMenuShow", "onContextMenuClick", "onToolbarMenuClick"
 
 Do not write a relative path: the plugin's folder is one level deeper in the marketplace repository (`sdkjs-plugins/content/<name>/`) than in an installed editor (`sdkjs-plugins/<name>/`), so `../v1/plugins.js` works only installed and `../../v1/plugins.js` only in the marketplace. The marketplace's packer (`packer/pack.py`) rewrites the absolute address to `../v1/` when it builds the `.plugin` archives, which is how Desktop gets the runtime without a network.
 
+## Code from other hosts
+
+Everything the plugin executes ships in its folder: its own scripts, libraries, WebAssembly, workers. An author who keeps the sources private ships the build - minified, bundled - and the review reads that build. Code fetched from the author's site or a CDN at run time changes without review, and Desktop without a network does not load it.
+
+When a file must stay on its host - too large for the repository, or its license forbids redistributing it - pin it to the bytes that were reviewed:
+
+```html
+<script src="https://cdn.example.com/lib/2.4.1/lib.min.js"
+        integrity="sha384-..." crossorigin="anonymous"></script>
+```
+
+```js
+const wasm = await WebAssembly.instantiateStreaming(
+  fetch("https://example.github.io/solver/1.3.0/main.wasm", { integrity: "sha384-..." }), imports);
+```
+
+- **An exact version in the address.** `latest`, `@3` or `@3.2`, or an npm CDN path with no version, serves a different file after a release, and its hash then fails.
+- **`crossorigin="anonymous"` beside `integrity`.** Without it a file from another host is fetched without CORS, its hash cannot be checked, and the browser refuses it. The host must send `Access-Control-Allow-Origin` (GitHub Pages and the large CDNs do).
+- **The hash of the exact file:** `openssl dgst -sha384 -binary lib.min.js | openssl base64 -A`, prefixed with `sha384-`. Every update of that file is then a pull request with a new hash - the same work as shipping it.
+- **What takes no hash ships:** `new Worker(url)`, `importScripts`, `import()` and a script element created in code without `.integrity` set before `src`.
+- **A service's loader is not pinned.** YouTube's `iframe_api`, a translation widget or a video-call SDK is the service itself and changes with it. Keep it, name the service and what it receives in the README (below), and expect the review to ask about it.
+
+Stylesheets and fonts from another host are outside this rule: they hold no plugin API. Network requests for data - an API the plugin calls - are not code either.
+
 ## What the marketplace adds
 
 What the editor runs without but a marketplace listing needs - see [Submit to marketplace](https://api.onlyoffice.com/docs/plugins/development-workflow/publishing/submit-to-marketplace.md).
