@@ -38,11 +38,34 @@ is in the skill's [README](../README.md); this page is for whoever maintains the
   `asc_*` members. `postMessage` to the parent is not reported - it works across origins, and a
   page nested in the plugin's own iframe uses it. Built bundles are skipped like libraries, so a
   review still sweeps them by hand ([audit.md](../references/audit.md#review-discipline)).
-- Untrusted input turned into code, both `warning`s, since the validator cannot follow data:
+- Untrusted input turned into code, all `warning`s, since the validator cannot follow data:
   `unsafe-sink` for `eval`/`new Function` and for `innerHTML`/`outerHTML`/`insertAdjacentHTML`/
-  `document.write` whose value is not built only from string literals and `tr("literal")` (a
-  commented-out line and a `style...` target - the theme stylesheet - are skipped); the reader
-  confirms whether document or network data reaches it. `engine-scripts` for an embedded engine
+  `srcdoc`/`document.write`, jQuery `.html()` and - on a `$(...)`/`$name` receiver, since DOM
+  nodes have the same names for text - `.append`/`.prepend`/`.after`/`.before`/`.replaceWith`,
+  `createContextualFragment`, a string first argument of `setTimeout`/`setInterval`, and a
+  `javascript:` literal glued to a value - whenever the value is not built only from string
+  literals, `tr("literal")` and `escapeHtml(...)`-style calls (a commented-out line, a `style...`
+  target - the theme stylesheet - and a jQuery element argument such as `$item` or `$("<li>")`
+  are skipped); the reader confirms whether document or network data reaches it.
+  `dynamic-code` for code loaded from an address in a variable - `import()`, `new Worker`,
+  `importScripts`, `$.getScript`, the `src` of an element made by `createElement("script")` - or
+  built from a string: a `blob:`/`data:` worker, that element's `text`/`textContent`.
+  `$(htmlString)` with a variable is not reported: the same call takes a selector or an element.
+  `command-string` for a command the editor runs as source text built at run time: `callCommand`
+  with a string (a literal, or anything glued with `+`; a function or a name is not reported),
+  `executeCommand("command" | "close", value)` with a value that is not a literal, and
+  `callModule` with an address that is not a literal local file - it downloads a script and runs
+  it as a command (sdkjs `common/plugins/plugin_base_api.js`; `loadModule` only reads text).
+- Libraries with published vulnerabilities (`vulnerable-library`, a `warning`): every `.js` file in
+  the folder, libraries included, by its path (`jquery-3.4.1.js`, `/jquery/2.2.2/`) or, failing
+  that, its first 4 KB (the license header), and every `<script src>` from another host by its
+  address. `VULNERABLE_LIBRARIES` gives each library the first version with no open XSS or
+  code-execution advisory (`below`) and the advisories behind it, read from OSV - the GitHub
+  Advisory Database - on 2026-12-05. New advisories keep raising these (DOMPurify alone has
+  35), so refresh them before a release and when adding a library: list a package's advisories
+  with `curl -s -X POST https://api.osv.dev/v1/query -d '{"package":{"name":"dompurify","ecosystem":"npm"}}'`
+  and take the highest `fixed` of the XSS/code-execution ones; a range with only `last_affected`
+  has no fix, so that line is reported whole. `engine-scripts` for an embedded engine
   left able to run scripts from its input: today GeoGebra's `GGBApplet` without
   `disableJavaScript: true`, or with `useBrowserForJS: false`, which runs a `.ggb` file's
   `ggbOnInit` and object scripts (GeoGebra App Parameters). Add an engine here when one is found.
@@ -52,7 +75,7 @@ is in the skill's [README](../README.md); this page is for whoever maintains the
   file changes under it: `latest`, `@3`, `@3.2`, an npm CDN path with no version), and in the
   plugin's own scripts a `fetch` of a `.js`/`.wasm` file without `{ integrity }`, a script
   element's remote `src` in a file that never sets `.integrity`, and `new Worker`/`importScripts`/
-  `import()` of a remote address (`remote-code-unpinnable`: they take no hash). The marketplace's
+  `import()`/`$.getScript` of a remote address (`remote-code-unpinnable`: they take no hash). The marketplace's
   own `https://onlyoffice.github.io/sdkjs-plugins/` is not reported; stylesheets are not either.
   A service's own loader (YouTube `iframe_api`, Google Translate, a video-call SDK) is reported
   too: it cannot be pinned, and the review decides ([audit.md](../references/audit.md#review-discipline)).
@@ -89,4 +112,11 @@ longer appear. Remote code (2026-12-05): 41 findings in 12 plugins, none with `i
 author's own code on another host (`nlpsolver`: scripts and `main.wasm` from `karl1b.github.io`),
 CDN libraries (jQuery, moment, jsrsasign), floating versions (`mathjax@3`, `jsrsasign-latest`,
 `momentjs/latest`, npm paths without a version) and service loaders (Zoom, YouTube, Google
-Translate, Glavred).
+Translate, Glavred). Script-running sinks and `dynamic-code` (2026-12-05): `unsafe-sink` went from
+64 to 81 findings in 28 plugins - jQuery `.html()`/`.append()` with fetched or composed markup in
+`ai`, `thesaurus` (synonyms from the network), `wordpress`, `easybib` - and four `innerHTML` lines
+passed through `escape()` dropped out; `dynamic-code`: `import(TRANSLATOR_MODULE_URL)` in
+`bergamot` and a `new Worker(n)` in `onlymath`'s built bundle. `command-string`: two, both real -
+`easybib` glues bibliography text from the network into `AddText('...')`, `pixabay` an image
+address from its API into `CreateImage('...')`. `vulnerable-library`: jQuery 3.4.1 in `insertQR`,
+jQuery 2.2.2 from a CDN in `zhipu` and `videoembedder` (`deprecated/`); the rest ship jQuery 3.7.1.

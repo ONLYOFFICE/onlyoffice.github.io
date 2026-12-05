@@ -357,6 +357,82 @@ el.textContent = text;`,
     codes: ["remote-code-integrity", "remote-code-unpinnable"],
   },
   {
+    name: "jQuery insertion, createContextualFragment, a string timer, srcdoc and a javascript: URL from values warn",
+    change: {
+      code: `${GOOD_CODE}\n$("#out").html(text);\n$("#list").append("<li>" + item.title + "</li>");\nconst frag = range.createContextualFragment(html);\nsetTimeout("update(" + id + ")", 10);\nframe.srcdoc = page;\nlink.href = "javascript:" + action;`,
+    },
+    exit: 0,
+    codes: ["unsafe-sink"],
+  },
+  {
+    name: "jQuery elements, escaped values, literals, DOM append and function timers are not sinks",
+    change: {
+      code: `${GOOD_CODE}\n$header.append($title);\nthis.$wrap.prepend(item.$el);\n$("#list").append($("<li>").text(name));\n$("#log").append("<pre>" + escapeHtml(result) + "</pre>");\n$("#hint").html(tr("Select a range"));\nconst t = $("#out").html();\nlist.append(node);\nsetTimeout(() => update(id), 10);\nsetTimeout(update, 10);\nlink.href = "javascript:void(0)";`,
+    },
+    exit: 0,
+    codes: [],
+  },
+  {
+    name: "code loaded from a variable or built from a string warns",
+    change: {
+      code: `${GOOD_CODE}\nconst m = await import(MODULE_URL);\nconst w = new Worker(URL.createObjectURL(new Blob([src])));\nconst u = URL.createObjectURL(blob);\nconst v = new Worker(u);\n$.getScript(address);\nconst s = document.createElement("script");\ns.src = base + "/extra.js";\ns.textContent = code;`,
+    },
+    exit: 0,
+    codes: ["dynamic-code"],
+  },
+  {
+    name: "code loaded from the plugin's own files is fine",
+    change: {
+      code: `${GOOD_CODE}\nconst m = await import("./module.js");\nconst w = new Worker("scripts/worker.js");\nimportScripts("helpers.js");\nconst s = document.createElement("script");\ns.src = "scripts/extra.js";`,
+    },
+    exit: 0,
+    codes: [],
+  },
+  {
+    name: "a command built from a string, executeCommand with a variable and a remote callModule warn",
+    change: {
+      code: `${GOOD_CODE}\nwindow.Asc.plugin.callCommand("Api.GetDocument().InsertContent([" + text + "])");\nwindow.Asc.plugin.executeCommand("command", sScript);\nwindow.Asc.plugin.callModule("https://example.com/insert.js");`,
+    },
+    exit: 0,
+    codes: ["command-string"],
+  },
+  {
+    name: "commands as functions, a literal command and a local callModule are fine",
+    change: {
+      code: `${GOOD_CODE}\nwindow.Asc.plugin.callCommand(function () { Api.GetDocument().AddElement(0, Api.CreateParagraph()); });\nAsc.plugin.callCommand(() => { const s = "a" + Asc.scope.text; });\nwindow.Asc.plugin.callCommand(insertParagraph);\nwindow.Asc.plugin.executeCommand("close", "");\nwindow.Asc.plugin.callModule("./scripts/insert.js");\nwindow.Asc.plugin.loadModule(address, show);`,
+    },
+    exit: 0,
+    codes: [],
+  },
+  {
+    name: "an old jQuery, by file name, by license header or from a CDN, warns",
+    change: {
+      html: GOOD_HTML.replace("</head>", '<script src="https://ajax.googleapis.com/ajax/libs/jquery/2.2.2/jquery.min.js"></script></head>'),
+      files: {
+        "vendor/jquery-3.4.1.min.js": "/*! jQuery v3.4.1 | (c) JS Foundation */",
+        "vendor/lib.js": "/*!\n * jQuery JavaScript Library v1.12.4\n */",
+        "vendor/bootstrap/bootstrap.min.js": "/*!\n * Bootstrap v3.4.1 (https://getbootstrap.com/)\n */",
+        "vendor/purify.min.js": "/*! @license DOMPurify 2.5.4 */",
+      },
+    },
+    exit: 0,
+    codes: ["remote-code-integrity", "vulnerable-library"],
+  },
+  {
+    name: "current libraries and unrelated names are fine",
+    change: {
+      files: {
+        "vendor/jquery/jquery-3.7.1.min.js": "/*! jQuery v3.7.1 | (c) OpenJS Foundation */",
+        "vendor/jquery-ui-1.13.2.js": "/*! jQuery UI - v1.13.2 */",
+        "vendor/bootstrap-colorpicker.js": "/* Bootstrap Colorpicker v2.5.1 */",
+        "vendor/purify.js": "/*! @license DOMPurify 3.5.0 */",
+        "vendor/bootstrap.bundle.js": "/*!\n * Bootstrap v5.3.3 (https://getbootstrap.com/)\n */",
+      },
+    },
+    exit: 0,
+    codes: [],
+  },
+  {
     name: "toolbar click handler without onToolbarMenuClick in events",
     change: { code: `${GOOD_CODE}\nwindow.Asc.plugin.attachToolbarMenuClickEvent("footer", function () {});` },
     exit: 1,

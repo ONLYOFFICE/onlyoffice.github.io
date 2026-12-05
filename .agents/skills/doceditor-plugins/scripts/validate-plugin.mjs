@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Validates an ONLYOFFICE Docs editor plugin folder: config.json, the files it names, how its pages
-// load the plugin runtime, whether the events its scripts listen for can reach them, and code it
-// loads from other hosts without an integrity hash.
+// load the plugin runtime, whether the events its scripts listen for can reach them, and its
+// security leads: input turned into code or markup, editor commands built from strings, code it
+// loads from other hosts or from addresses it cannot read, and libraries with known vulnerabilities.
 //
 //   node validate-plugin.mjs <plugin-dir> [--json]
 //
@@ -9,7 +10,7 @@
 // fires; `warning` - works, probably not as meant; `marketplace` - runs, but a marketplace listing
 // needs it. Exit code 1 when there is an error. Node only, no dependencies, no network.
 
-import { readFileSync, existsSync, statSync, readdirSync } from "node:fs";
+import { readFileSync, existsSync, statSync, readdirSync, openSync, readSync, closeSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -67,12 +68,30 @@ const EDITOR_INTERNALS = /\bAsc\s*\.\s*editor\b|\.\s*asc_[A-Za-z]\w*\b/g;
 // Places where a string becomes code or markup. The validator cannot follow data, so a sink is
 // reported when its value is not a plain literal; the reader confirms whether document data reaches it.
 const CODE_SINK = /(?<![\w$.])(?:eval\s*\(|new\s+Function\s*\()/g;
-const HTML_SINK = /\.\s*(?:innerHTML|outerHTML)\s*\+?=(?!=)|\.\s*insertAdjacentHTML\s*\(\s*[^,]+,|\bdocument\s*\.\s*write(?:ln)?\s*\(/g;
+const HTML_SINK = /\.\s*(?:innerHTML|outerHTML|srcdoc)\s*\+?=(?!=)|\.\s*insertAdjacentHTML\s*\(\s*[^,]+,|\.\s*setAttribute\s*\(\s*["']srcdoc["']\s*,|\bdocument\s*\.\s*write(?:ln)?\s*\(/g;
+// jQuery (and d3's .html) parse a string as HTML; jQuery and createContextualFragment, unlike
+// innerHTML, also run the <script> in it. DOM's own append/prepend/after/before take nodes and text.
+const JQUERY_INSERT = /\.\s*(html|append|prepend|after|before|replaceWith)\s*\(/g;
+const RANGE_FRAGMENT = /\.\s*createContextualFragment\s*\(/g;
+// A string first argument of a timer is eval.
+const TIMER = /(?<![\w$.])(?:window\s*\.\s*)?(setTimeout|setInterval)\s*\(/g;
+// A javascript: URL glued to a value runs the value.
+const JS_URL = /(["'])javascript:(?:\\.|(?!\1)[^\\\n])*\1\s*\+|`javascript:[^`]*\$\{/gi;
+// Code loaded from an address held in a variable, or built from a string.
+const DYNAMIC_LOAD = /(?<![\w$.])(import|importScripts|new\s+(?:Shared)?Worker|(?:\$|jQuery)\s*\.\s*getScript)\s*\(/g;
+const SCRIPT_ELEMENT = /([\w$]+)\s*=\s*(?:window\s*\.\s*)?document\s*\.\s*createElement\s*\(\s*["'`]script["'`]\s*\)/g;
+const FROM_STRING = /createObjectURL\s*\(|\bnew\s+Blob\b|["'`]data:/;
+// The editor runs a command as source text: callCommand sends func.toString(), so a string is taken
+// as is; executeCommand("command" | "close", code) sends the string; callModule(url) downloads a
+// script and runs it (sdkjs common/plugins/plugin_base_api.js; loadModule only reads text).
+const COMMAND_CALL = /\.\s*(callCommand|callCommandAsync)\s*\(|\.\s*executeCommand\s*\(\s*["'](?:command|close)["']\s*,|\.\s*(callModule)\s*\(/g;
 const STRING_LITERAL = /(["'])(?:\\.|(?!\1)[^\\\n])*\1|`(?:\\.|[^`\\$]|\$(?!\{))*`/g;
 // The plugin's own translation of a literal is the plugin's own text, not input.
 const OWN_TRANSLATION = /(?:(?:window\s*\.\s*)?Asc\s*\.\s*plugin\s*\.\s*)?\btr\s*\(\s*""\s*\)/g;
-/** A value built only from string literals and tr("literal"), joined by "+". */
-const isOwnText = (value) => value.replace(STRING_LITERAL, '""').replace(OWN_TRANSLATION, '""').replace(/""/g, "").replace(/[\s+()]/g, "") === "";
+// A value passed through an HTML escape is text, whatever it holds.
+const ESCAPED = /(?<![\w$])(?:[\w$]+\s*\.\s*)?(?:escape(?:Html|HTML|Xml|XML)?|htmlEscape)\s*\([^()]*\)/g;
+/** A value built only from string literals, tr("literal") and escaped values, joined by "+". */
+const isOwnText = (value) => value.replace(STRING_LITERAL, '""').replace(OWN_TRANSLATION, '""').replace(ESCAPED, '""').replace(/""/g, "").replace(/[\s+()]/g, "") === "";
 const LIBRARY_PATH =/(^|\/)(vendor|vendors|lib|libs|third[-_]?party|node_modules|dist)\/|\.min\.js$|(^|\/)v1\/plugins(-ui)?\.js$/i;
 // Code loaded from another host runs whatever that host serves today, not what was reviewed.
 // onlyoffice.github.io/sdkjs-plugins/ is the marketplace itself: the packer makes it local for Desktop.
@@ -81,9 +100,38 @@ const REMOTE_SCRIPT_TAG = /<script\b[^>]*\bsrc\s*=[^>]*>/gi;
 // An address whose file changes under it: "latest", a major or major.minor tag, an npm CDN path with no version.
 const FLOATING_VERSION = /\blatest\b|@\d+(?:\.\d+)?(?=[/?#]|$)|\/\/(?:cdn\.jsdelivr\.net\/npm|unpkg\.com)\/(?:@[\w.-]+\/)?[\w.-]+(?=[/?#]|$)/i;
 const REMOTE_FETCH = /\bfetch\s*\(\s*["'`](https?:\/\/[^"'`]+?\.(?:wasm|m?js)(?:[?#][^"'`]*)?)["'`]\s*(\)|,[^)]*\))/g;
-const REMOTE_UNPINNABLE = /\b(new\s+(?:Shared)?Worker|importScripts|import)\s*\(\s*["'`](https?:\/\/[^"'`]+)["'`]/g;
+const REMOTE_UNPINNABLE = /(?<![\w$.])(new\s+(?:Shared)?Worker|importScripts|import|(?:\$|jQuery)\s*\.\s*getScript)\s*\(\s*["'`](https?:\/\/[^"'`]+)["'`]/g;
 const REMOTE_SCRIPT_SRC = /\.src\s*=\s*["'`](https?:\/\/[^"'`]+?\.m?js(?:[?#][^"'`]*)?)["'`]/g;
 const SHIP_IT = "ship the file in the plugin's folder (a build is enough, the sources are not required)";
+// Libraries with published vulnerabilities a plugin reaches through its ordinary use: the version is
+// read from the file's address (jquery-3.4.1.js, /jquery/2.2.2/, jquery@3.4.1) or its license header.
+// `below` is the first version with no open XSS or code-execution advisory, `update` what to tell
+// the author when that differs (a line that gets no fixes). Read from OSV (GitHub Advisory Database)
+// on 2026-12-05; advisories keep coming, so refresh them as scripts/README.md says.
+const VULNERABLE_LIBRARIES = [
+  { name: "jQuery", address: /\bjquery[-.@/]v?(\d+\.\d+\.\d+)/i, header: /\bjQuery (?:JavaScript Library )?v(\d+\.\d+\.\d+)/,
+    below: "3.5.0", why: "HTML given to .html(), .append() and the like runs script even after it was sanitized (CVE-2020-11022, CVE-2020-11023; older versions more)" },
+  { name: "jQuery UI", address: /\bjquery[-.]?ui[-.@/]v?(\d+\.\d+\.\d+)/i, header: /\bjQuery UI - v(\d+\.\d+\.\d+)/,
+    below: "1.13.2", why: "widget options and labels run script (CVE-2021-41182, CVE-2021-41183, CVE-2021-41184 before 1.13.0; CVE-2022-31160 before 1.13.2)" },
+  { name: "Bootstrap", address: /\bbootstrap[-.@/]v?(\d+\.\d+\.\d+)/i, header: /\bBootstrap v(\d+\.\d+\.\d+)/,
+    below: "4.3.1", update: "4.3.1 or later - Bootstrap 3 gets no fixes", why: "tooltip, popover and data-* attributes run script (CVE-2019-8331 before 4.3.1; every 3.x: CVE-2024-6485, CVE-2025-1647)" },
+  { name: "Lodash", address: /\blodash[-.@/]v?(\d+\.\d+\.\d+)/i, header: /\bLodash\b[\s\S]{0,2000}?\bVERSION\s*=\s*['"](\d+\.\d+\.\d+)/,
+    below: "4.18.1", why: "_.template runs code from its options and imports (CVE-2021-23337, CVE-2026-4800), and path functions pollute Object.prototype (CVE-2020-8203, CVE-2025-13465, CVE-2026-2950)" },
+  { name: "Handlebars", address: /\bhandlebars[-.@/]v?(\d+\.\d+\.\d+)/i, header: /\bhandlebars v(\d+\.\d+\.\d+)/i,
+    below: "4.7.10", why: "a template compiled from input runs code (CVE-2021-23369, CVE-2026-33937, CVE-2026-106446) or pollutes prototypes (CVE-2021-23383)" },
+  { name: "DOMPurify", address: /\bdompurify[-.@/]v?(\d+\.\d+\.\d+)/i, header: /\bDOMPurify (\d+\.\d+\.\d+)/,
+    below: "3.5.0", update: "3.5.0 or later - the 2.x line gets no fixes", why: "crafted markup passes the sanitizer (CVE-2024-45801, CVE-2024-47875, CVE-2025-26791, CVE-2026-144292 and others)" },
+];
+/** The first `bytes` of a file: where a library keeps its license header. */
+function fileHead(file, bytes = 4096) {
+  const fd = openSync(file, "r");
+  try {
+    const buffer = Buffer.alloc(bytes);
+    return buffer.toString("utf8", 0, readSync(fd, buffer, 0, bytes, 0));
+  } finally {
+    closeSync(fd);
+  }
+}
 
 /**
  * @typedef {{ level: "error" | "warning" | "marketplace", code: string, where: string, message: string }} Finding
@@ -249,6 +297,29 @@ export function validatePlugin(dir) {
     }
   }
 
+  // Libraries with published vulnerabilities: every script file in the folder (libraries included,
+  // read by address and license header) and every script a page loads from another host.
+  const vulnerable = (where, text, pattern) => {
+    for (const lib of VULNERABLE_LIBRARIES) {
+      const version = text.match(lib[pattern])?.[1];
+      if (!version || compareVersions(version, lib.below) >= 0) continue;
+      add("warning", "vulnerable-library", where, `${lib.name} ${version} has published vulnerabilities: ${lib.why}. Update to ${lib.update ?? `${lib.below} or later`}`);
+      return;
+    }
+  };
+  const files = walk(dir);
+  for (const file of files.filter((f) => /\.m?js$/i.test(f))) {
+    const before = out.length;
+    vulnerable(file, file, "address");
+    if (out.length === before) vulnerable(file, fileHead(path.join(dir, file)), "header");
+  }
+  for (const page of files.filter((f) => f.endsWith(".html"))) {
+    const html = readFileSync(path.join(dir, page), "utf8");
+    for (const m of html.matchAll(/<script\b[^>]*\bsrc\s*=\s*["']((?:https?:)?\/\/[^"']+)["']/gi)) {
+      vulnerable(`${page}:${html.slice(0, m.index).split("\n").length}`, m[1], "address");
+    }
+  }
+
   // What the plugin's own scripts listen for. A page a variation names is the plugin; any other page
   // is a window the plugin opens, whose Asc.plugin.attachEvent hears the plugin, not the editor.
   const mainPages = new Set(variations.map((v) => v?.url).filter((u) => typeof u === "string").map((u) => path.posix.normalize(filePart(u))));
@@ -312,26 +383,84 @@ export function validatePlugin(dir) {
       if (!inComment(m.index)) sinks.set(line(m.index), `${m[0].replace(/\s*\($/, "")}() turns a string into code`);
     }
     for (const m of code.matchAll(HTML_SINK)) {
-      // The statement's value: up to a ";" or a line end that is not inside a string literal,
-      // or across lines while it ends in "+" or an open call (`tr(\n "..."\n)`).
-      const rest = code.slice(m.index + m[0].length);
-      const blanked = rest.replace(STRING_LITERAL, (s) => s[0] + " ".repeat(s.length - 2) + s[0]);
-      let end = 0, depth = 0;
-      for (; end < blanked.length; end++) {
-        const ch = blanked[end];
-        if (ch === "(") depth++;
-        else if (ch === ")") depth--;
-        else if (ch === ";" && depth <= 0) break;
-        else if (ch === "\n" && depth <= 0 && !/\+\s*$/.test(blanked.slice(0, end))) break;
-      }
-      const value = rest.slice(0, end);
+      const value = statementValue(code, m.index + m[0].length);
       // The page's theme stylesheet (`styleTheme.innerHTML = rule`) is CSS from the editor's theme.
       const target = code.slice(Math.max(0, m.index - 40), m.index).match(/([\w$]+)\s*$/)?.[1] ?? "";
       if (inComment(m.index) || /^style/i.test(target) || isOwnText(value) || sinks.has(line(m.index))) continue;
       sinks.set(line(m.index), `"${m[0].replace(/\s+/g, "").replace(/[,(]$/, "")}" renders a value that is not a literal as HTML`);
     }
+    // A value that is an element, not markup: `$("<li>")`, `document.createElement(...)`, and by
+    // the jQuery naming habit `$item`, `this.$button`.
+    const isElement = (arg) => /^(?:\$|jQuery)\s*\(|^(?:window\s*\.\s*)?document\s*\.\s*create(?:Element|TextNode|DocumentFragment)\b|^(?:[\w$]+\s*\.\s*)*\$[\w$]*$/.test(arg);
+    for (const m of code.matchAll(JQUERY_INSERT)) {
+      if (inComment(m.index) || sinks.has(line(m.index))) continue;
+      const arg = firstArgument(code, m.index + m[0].length);
+      if (!arg || isOwnText(arg) || isElement(arg)) continue;
+      // append/prepend/after/before/replaceWith exist on DOM nodes too: only a jQuery receiver parses HTML.
+      const before = code.slice(code.lastIndexOf("\n", m.index) + 1, m.index);
+      if (m[1] !== "html" && !/(?<![\w$])(?:\$|jQuery)\s*\(|(?<![\w$])\$[\w$]*\s*$/.test(before)) continue;
+      sinks.set(line(m.index), `.${m[1]}() parses a value that is not a literal as HTML, and jQuery runs the <script> in it`);
+    }
+    for (const m of code.matchAll(RANGE_FRAGMENT)) {
+      const arg = firstArgument(code, m.index + m[0].length);
+      if (inComment(m.index) || !arg || isOwnText(arg) || sinks.has(line(m.index))) continue;
+      sinks.set(line(m.index), `createContextualFragment() parses a value that is not a literal as HTML and runs the <script> in it`);
+    }
+    for (const m of code.matchAll(TIMER)) {
+      const arg = firstArgument(code, m.index + m[0].length);
+      if (inComment(m.index) || !/^["'`]/.test(arg) || isOwnText(arg) || sinks.has(line(m.index))) continue;
+      sinks.set(line(m.index), `${m[1]}() with a string runs it as code, as eval does`);
+    }
+    for (const m of code.matchAll(JS_URL)) {
+      if (inComment(m.index) || sinks.has(line(m.index))) continue;
+      sinks.set(line(m.index), `a javascript: URL built from a value runs that value as code`);
+    }
+
+    // Code loaded from an address the validator cannot read, or built from a string. A literal
+    // address is the plugin's own file or a remote-code-* finding above.
+    const dynamic = new Map();
+    const fromString = (arg) => FROM_STRING.test(arg)
+      || /^[\w$.]+$/.test(arg) && new RegExp(`(?<![\\w$.])${arg.replace(/[$.]/g, "\\$&")}\\s*=\\s*(?:window\\s*\\.\\s*)?URL\\s*\\.\\s*createObjectURL\\s*\\(`).test(code);
+    const loaded = (what, arg) => fromString(arg)
+      ? `${what} runs code built from a string (a blob: or data: URL) - eval in another form; ship that code as a file and confirm nothing from the document or the network goes into it`
+      : `${what} loads code from "${arg.length > 40 ? arg.slice(0, 37) + "..." : arg}", an address the validator cannot read; confirm it is a file in the plugin's folder - another host must be shipped or pinned, and an address from the document or the network runs foreign code with the plugin API`;
+    for (const m of code.matchAll(DYNAMIC_LOAD)) {
+      const arg = firstArgument(code, m.index + m[0].length);
+      if (inComment(m.index) || !arg || isOwnText(arg)) continue;
+      dynamic.set(line(m.index), loaded(`${m[1].replace(/\s+/g, " ")}()`, arg));
+    }
+    for (const s of code.matchAll(SCRIPT_ELEMENT)) {
+      const name = s[1].replace(/\$/g, "\\$");
+      for (const p of code.matchAll(new RegExp(`(?<![\\w$.])${name}\\s*\\.\\s*(src|text|textContent|innerText|innerHTML)\\s*=(?!=)`, "g"))) {
+        const value = statementValue(code, p.index + p[0].length).trim();
+        if (inComment(p.index) || !value || isOwnText(value)) continue;
+        sinks.delete(line(p.index));
+        dynamic.set(line(p.index), p[1] === "src"
+          ? loaded("a script element's src", value)
+          : `a script element's ${p[1]} set from a value runs it as code - eval in another form`);
+      }
+    }
+    // A command built from a string runs in the editor with the whole document; data goes in through Asc.scope.
+    for (const m of code.matchAll(COMMAND_CALL)) {
+      if (inComment(m.index)) continue;
+      const arg = firstArgument(code, m.index + m[0].length);
+      if (m[2]) {
+        // A file of the plugin's own folder, named by a literal, is code the review reads.
+        if (isOwnText(arg) && !/^["'`](?:https?:)?\/\//.test(arg)) continue;
+        add("warning", "command-string", at(m.index), `callModule(${arg.length > 40 ? arg.slice(0, 37) + "..." : arg}) downloads a script and runs it in the editor with the whole document; ship it in the plugin's folder, or pass a function to callCommand`);
+        continue;
+      }
+      // A function, or a name that holds one, is code the reviewer can read; a string is assembled at run time.
+      const isFunction = /^(?:async\s+)?function\b|^(?:async\s*)?(?:\([^()]*\)|[\w$]+)\s*=>/.test(arg);
+      const isString = /^["'`]/.test(arg) || /["'`]\s*\+|\+\s*["'`]/.test(arg) || m[0].includes("executeCommand");
+      if (!arg || isFunction || !isString || isOwnText(arg)) continue;
+      add("warning", "command-string", at(m.index), `${m[1] ?? "executeCommand"}() runs a command built from a string in the editor; anything from the document or the network in it runs with the whole document. Pass a function and the data through Asc.scope`);
+    }
     for (const [n, message] of sinks) {
       add("warning", "unsafe-sink", `${file}:${n}`, `${message}; confirm nothing from the document (OLE data, selected text or HTML, comments, fields, opened files) or the network reaches it unescaped - script there holds the plugin API`);
+    }
+    for (const [n, message] of dynamic) {
+      add("warning", "dynamic-code", `${file}:${n}`, message);
     }
     // Code the script itself fetches from another host: the same gap as a remote <script>.
     for (const m of code.matchAll(REMOTE_FETCH)) {
@@ -356,6 +485,41 @@ export function validatePlugin(dir) {
   }
 
   return out;
+}
+
+/** `code` with every string literal's contents blanked, so brackets and ";" inside them are not read. */
+const blankStrings = (code) => code.replace(STRING_LITERAL, (s) => s[0] + " ".repeat(s.length - 2) + s[0]);
+
+/**
+ * The value of the statement that starts at `start`: up to a ";" or a line end outside a string
+ * literal, or across lines while it ends in "+" or an open call (`tr(\n "..."\n)`).
+ */
+function statementValue(code, start) {
+  const rest = code.slice(start);
+  const blanked = blankStrings(rest);
+  let end = 0, depth = 0;
+  for (; end < blanked.length; end++) {
+    const ch = blanked[end];
+    if (ch === "(") depth++;
+    else if (ch === ")") depth--;
+    else if (ch === ";" && depth <= 0) break;
+    else if (ch === "\n" && depth <= 0 && !/\+\s*$/.test(blanked.slice(0, end))) break;
+  }
+  return rest.slice(0, end);
+}
+
+/** The first argument of the call whose "(" ends just before `start`, trimmed. */
+function firstArgument(code, start) {
+  const rest = code.slice(start);
+  const blanked = blankStrings(rest);
+  let end = 0, depth = 0;
+  for (; end < blanked.length; end++) {
+    const ch = blanked[end];
+    if ("([{".includes(ch)) depth++;
+    else if (")]}".includes(ch)) { if (depth === 0) break; depth--; }
+    else if (ch === "," && depth === 0) break;
+  }
+  return rest.slice(0, end).trim();
 }
 
 /**

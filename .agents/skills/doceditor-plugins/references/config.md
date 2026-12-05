@@ -96,7 +96,7 @@ const wasm = await WebAssembly.instantiateStreaming(
 - **An exact version in the address.** `latest`, `@3` or `@3.2`, or an npm CDN path with no version, serves a different file after a release, and its hash then fails.
 - **`crossorigin="anonymous"` beside `integrity`.** Without it a file from another host is fetched without CORS, its hash cannot be checked, and the browser refuses it. The host must send `Access-Control-Allow-Origin` (GitHub Pages and the large CDNs do).
 - **The hash of the exact file:** `openssl dgst -sha384 -binary lib.min.js | openssl base64 -A`, prefixed with `sha384-`. Every update of that file is then a pull request with a new hash - the same work as shipping it.
-- **What takes no hash ships:** `new Worker(url)`, `importScripts`, `import()` and a script element created in code without `.integrity` set before `src`.
+- **What takes no hash ships:** `new Worker(url)`, `importScripts`, `import()`, jQuery's `$.getScript` and a script element created in code without `.integrity` set before `src`.
 - **A service's loader is not pinned.** YouTube's `iframe_api`, a translation widget or a video-call SDK is the service itself and changes with it. Keep it, name the service and what it receives in the README (below), and expect the review to ask about it.
 
 Stylesheets and fonts from another host are outside this rule: they hold no plugin API. Network requests for data - an API the plugin calls - are not code either.
