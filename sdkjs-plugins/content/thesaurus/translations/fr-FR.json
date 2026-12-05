@@ -48,5 +48,10 @@
 	"The selected text is a formula: the synonym will replace it with text.": "Le texte sélectionné est une formule : le synonyme la remplacera par du texte.",
 	"Don't show again": "Ne plus afficher",
 	"Replace": "Remplacer",
-	"Cancel": "Annuler"
+	"Cancel": "Annuler",
+	"The words you look up are sent to %1.": "Les mots que vous recherchez sont envoyés à %1.",
+	"Privacy policy": "Politique de confidentialité",
+	"Allow": "Autoriser",
+	"Click Lookup to look it up online.": "Cliquez sur Rechercher pour le chercher en ligne.",
+	"The downloaded dictionary differs from the one the plugin expects, so it was not installed.": "Le dictionnaire téléchargé diffère de celui qu’attend le plugin : il n’a pas été installé."
 }

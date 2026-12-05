@@ -33,6 +33,11 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <!-- What the plugin may load and where it may send anything: its own files, the
+         dictionaries (GitHub, jsDelivr) and the online thesauri. 'unsafe-eval': plugins.js
+         runs the code the editor sends it; 'wasm-unsafe-eval': Hunspell. The hash is that of
+         the script for browsers without modules below: change it with that script. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://onlyoffice.github.io 'unsafe-eval' 'wasm-unsafe-eval' 'sha256-WaXdGbTWEUbA81pTpzg1uGUlurNlFf45YDeOYta+PIE='; style-src 'self' https://onlyoffice.github.io 'unsafe-inline'; img-src 'self' data:; font-src 'self' https://onlyoffice.github.io data:; connect-src 'self' https://raw.githubusercontent.com https://cdn.jsdelivr.net https://words.bighugelabs.com https://jdm-api.demo.lirmm.fr https://de.wiktionary.org https://en.wiktionary.org https://es.wiktionary.org https://fr.wiktionary.org https://it.wiktionary.org; base-uri 'none'; form-action 'none'; object-src 'none'">
     <title>Thesaurus</title>
     <link rel="stylesheet" href="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins.css">
     <link rel="stylesheet" href="resources/css/components.css">
@@ -63,6 +68,14 @@
         <div id="languageWrapper">
             <label class="i18n">Language</label>
             <div id="languageSelect"></div>
+        </div>
+
+        <div id="onlinePanel" class="hidden">
+            <p id="onlineText"></p>
+            <p>
+                <a id="onlinePrivacyLink" class="link i18n" target="_blank" rel="noopener">Privacy policy</a>
+            </p>
+            <button id="onlineAllowBtn" class="i18n">Allow</button>
         </div>
 
         <div id="bhtPanel" class="hidden">

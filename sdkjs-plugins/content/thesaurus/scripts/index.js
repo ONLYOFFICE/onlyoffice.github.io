@@ -65,6 +65,8 @@ import { IT_WIKT_SITE_URL, lookupItWiktionary, pageUrl as itWiktPage } from "./w
 import { ZH_WIKT_SITE_URL, lookupZhWiktionary, pageUrl as zhWiktPage } from "./wiktionary-zh.js";
 import { JDM_SITE_URL, JdmError, lookupJeuxDeMots, pageUrl as jdmPage } from "./jeuxdemots.js";
 import { cachedLookup } from "./online-cache.js";
+import { IntegrityError } from "./download.js";
+import { PROVIDERS, allow, isAllowed, isPlainWord } from "./online-privacy.js";
 
 
 (function (window) {
@@ -79,6 +81,20 @@ import { cachedLookup } from "./online-cache.js";
         "es-wikc": "es",
         "it-wikt": "it",
         "zh-wikt": "zh",
+    };
+    /**
+     * Who receives the words each online thesaurus is sent: allowed once per
+     * receiver, before the first word goes out.
+     * @type {Record<string, import("./online-privacy.js").ProviderId>}
+     */
+    const PROVIDER_OF = {
+        "en-bht": "bht",
+        "de-wikt": "wikimedia",
+        "fr-jdm": "jdm",
+        "fr-wikt": "wikimedia",
+        "es-wikc": "wikimedia",
+        "it-wikt": "wikimedia",
+        "zh-wikt": "wikimedia",
     };
 
     /**
@@ -263,6 +279,9 @@ import { cachedLookup } from "./online-cache.js";
     }
 
     const elements = {
+        onlinePanel: byId("onlinePanel"),
+        onlineText: byId("onlineText"),
+        onlinePrivacyLink: /** @type {HTMLAnchorElement} */ (byId("onlinePrivacyLink")),
         bhtPanel: byId("bhtPanel"),
         bhtKeyLink: /** @type {HTMLAnchorElement} */ (byId("bhtKeyLink")),
         statusWrapper: byId("statusWrapper"),
@@ -283,6 +302,7 @@ import { cachedLookup } from "./online-cache.js";
     const searchBtn = new Button("searchBtn", { variant: "secondary" });
     const keyField = new InputField("bhtKeyField", { type: "text", showClear: false });
     const keySaveBtn = new Button("bhtSaveBtn", { variant: "secondary" });
+    const onlineAllowBtn = new Button("onlineAllowBtn", { variant: "primary" });
     const keyInput = /** @type {HTMLInputElement} */ (byId("bhtKeyField"));
     const keyToggle = makeKeyToggle();
     const downloadBtn = new Button("downloadBtn", { variant: "primary" });
@@ -313,6 +333,12 @@ import { cachedLookup } from "./online-cache.js";
         storeAvailable: isStoreAvailable(),
         /** The page of the online thesaurus the results on screen come from, linked in the footer. */
         onlineTitle: "",
+        /**
+         * The search field holds what the selection put there and is not one
+         * plain word (a whole cell, digits, several words): an online
+         * thesaurus is sent it only by the Lookup button.
+         */
+        askOnline: false,
         /** The status shows that a word must be selected to be replaced. */
     };
 
@@ -389,6 +415,7 @@ import { cachedLookup } from "./online-cache.js";
         clearResults();
         elements.bhtPanel.classList.toggle("hidden", id !== BHT_ID);
         elements.bhtPanel.classList.remove("key-missing");
+        updateOnlinePanel();
         updateFooter();
 
         if (OPEN_SOURCES[id]) {
@@ -450,6 +477,7 @@ import { cachedLookup } from "./online-cache.js";
         Loader.setText(tr("Downloading the dictionary...") + " 0%");
         Loader.setProgress(0);
         Loader.show();
+        let changed = false;
         try {
             await install(lang, function (stage, fraction) {
                 const percent = Math.round(fraction * 100) + "%";
@@ -463,6 +491,7 @@ import { cachedLookup } from "./online-cache.js";
             state.installed.add(lang.id);
             fillLanguageList();
         } catch (e) {
+            changed = e instanceof IntegrityError;
             console.error("Thesaurus: the dictionary could not be installed", e);
         } finally {
             Loader.hide();
@@ -478,6 +507,13 @@ import { cachedLookup } from "./online-cache.js";
             hideStatus();
             updateFooter();
             search();
+        } else if (changed) {
+            // Not the file the plugin was released with: from a mirror, or
+            // changed on the way.
+            showStatus(
+                tr("The downloaded dictionary differs from the one the plugin expects, so it was not installed."),
+                true,
+            );
         } else {
             showStatus(tr("The dictionary could not be downloaded. Check the connection and try again."), true);
         }
@@ -703,6 +739,42 @@ import { cachedLookup } from "./online-cache.js";
         elements.footer.classList.remove("hidden");
     }
 
+    // ---- online thesauri: what may be sent -----------------------------------
+
+    /**
+     * Before the first word goes to an online thesaurus: who receives it, its
+     * privacy policy and the button that allows it.
+     */
+    function updateOnlinePanel() {
+        const provider = PROVIDER_OF[state.lang];
+        const show = !!provider && !isAllowed(provider);
+        elements.onlinePanel.classList.toggle("hidden", !show);
+        elements.onlinePanel.classList.remove("online-missing");
+        if (!provider || !show) return;
+        elements.onlineText.textContent = tr("The words you look up are sent to %1.").replace(
+            "%1",
+            PROVIDERS[provider].name,
+        );
+        elements.onlinePrivacyLink.href = PROVIDERS[provider].privacyUrl;
+    }
+
+    /** A lookup asked for before it is allowed: the panel shakes, as the key field does. */
+    function markOnlinePanel() {
+        const panel = elements.onlinePanel;
+        panel.classList.remove("online-missing");
+        void panel.offsetWidth;
+        panel.classList.add("online-missing");
+    }
+
+    function allowOnline() {
+        const provider = PROVIDER_OF[state.lang];
+        if (!provider) return;
+        allow(provider);
+        updateOnlinePanel();
+        if (state.lang === BHT_ID && !getBhtKey()) return;
+        search();
+    }
+
     // ---- lookup and results ------------------------------------------------
 
     function clearResults() {
@@ -724,6 +796,21 @@ import { cachedLookup } from "./online-cache.js";
             if (state.onlineTitle) {
                 state.onlineTitle = "";
                 updateFooter();
+            }
+            return;
+        }
+        const provider = PROVIDER_OF[state.lang];
+        if (provider && (!isAllowed(provider) || (!asked && state.askOnline))) {
+            // Nothing goes out: not allowed yet, or not a word to send by itself.
+            state.lookupId++;
+            clearResults();
+            state.shownWord = "";
+            if (!isAllowed(provider)) {
+                hideStatus();
+                updateOnlinePanel();
+                if (asked) markOnlinePanel();
+            } else {
+                showStatus(tr("Click Lookup to look it up online."), false);
             }
             return;
         }
@@ -1023,14 +1110,17 @@ import { cachedLookup } from "./online-cache.js";
 
     /**
      * @param {string} text - the selected text
+     * @param {boolean} picked - selected by the user, not the value of a
+     *     whole cell the editor gives for a selected one
      */
-    function onSelection(text) {
+    function onSelection(text, picked) {
         if (typeof text !== "string") return;
         const word = text.replace(/\r/g, " ").trim();
         if (!word || word.length > MAX_WORD_LENGTH || word.indexOf("\n") >= 0) return;
         hideSelectHint();
         state.trailingSpace = /\s$/.test(text);
         if (word === state.shownWord) return;
+        state.askOnline = !picked || !isPlainWord(word);
         searchField.setValue(word);
         search();
     }
@@ -1050,6 +1140,7 @@ import { cachedLookup } from "./online-cache.js";
             searchField.focus();
             return;
         }
+        state.askOnline = false;
         if (state.lang === BHT_ID) {
             const typed = String(keyField.getValue() || "").trim();
             if (typed && typed !== getBhtKey()) {
@@ -1099,7 +1190,12 @@ import { cachedLookup } from "./online-cache.js";
             setLanguage(value, true);
         });
         searchField.subscribe(function (event) {
+            // A word typed is the user's own: no longer the selection's.
+            if (event.type === "inputfield:input") state.askOnline = false;
             if (event.type === "inputfield:submit") lookupAsked();
+        });
+        onlineAllowBtn.subscribe(function (event) {
+            if (event.type === "button:click") allowOnline();
         });
         searchBtn.subscribe(function (event) {
             if (event.type === "button:click") lookupAsked();
@@ -1145,7 +1241,10 @@ import { cachedLookup } from "./online-cache.js";
                 "GetSelectedText",
                 [SELECTED_TEXT_OPTIONS],
                 function (data) {
-                    onSelection(typeof data === "string" && data.trim() ? data : text);
+                    // Nothing selected: the editor gives the value of the
+                    // selected cell, which is not sent online by itself.
+                    const picked = typeof data === "string" && !!data.trim();
+                    onSelection(picked ? data : text, picked);
                 },
             );
         });
@@ -1177,6 +1276,7 @@ import { cachedLookup } from "./online-cache.js";
         keyField.setPlaceholder(tr("API key"));
         searchBtn.setText(tr("Lookup"));
         keySaveBtn.setText(tr("Save"));
+        onlineAllowBtn.setText(tr("Allow"));
         showKey(keyToggle.getAttribute("aria-pressed") === "true");
         downloadBtn.setText(tr("Download"));
         if (started) {

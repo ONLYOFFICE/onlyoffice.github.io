@@ -27,3 +27,7 @@
 * A synonym replaces only selected text: with nothing selected the plugin asks to select the word, instead of pasting it at the cursor or, in presentations, as a new text box.
 * Presentation editor: with the cells of a table selected as a whole, the plugin asks to select the word instead of pasting it onto the slide as a new text box.
 * Spreadsheet editor: before a synonym replaces a formula selected in a cell being edited, the plugin asks in a warning window (Replace, Cancel, "Don't show again").
+* Online thesauri: no word is sent before the user allows the service that receives it, once per service; the plugin names the receiver and links its privacy policy.
+* Online thesauri: a selection is sent by itself only when it is one plain word; the value of a selected cell, text with digits or signs, and several words are sent only by the Lookup button.
+* Every downloaded file (dictionaries, Chinese conversion tables) is checked against the SHA-256 it was released with; a file with other bytes is not used.
+* A Content Security Policy limits what the plugin windows load and where they connect: the dictionaries and the online thesauri only.

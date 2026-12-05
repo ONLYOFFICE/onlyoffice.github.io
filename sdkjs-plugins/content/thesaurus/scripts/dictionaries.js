@@ -48,6 +48,7 @@ import * as store from "./store.js";
  * @typedef {Object} FileRef
  * @property {string} path
  * @property {number} size
+ * @property {string} sha256 - hex: a download with other bytes is not used
  */
 
 /**
@@ -63,6 +64,7 @@ import * as store from "./store.js";
  * @property {ThesaurusFormat} format
  * @property {string} path
  * @property {number} size
+ * @property {string} sha256 - hex: a download with other bytes is not used
  * @property {boolean} [stripMarks] - remove Hebrew and Arabic vowel marks from the words
  * @property {string} [license] - of a second thesaurus: its license
  * @property {string} [author] - of a second thesaurus: who made it
@@ -153,14 +155,19 @@ function thesauriOf(lang) {
  * The files a language downloads here: its thesauri and, where words can
  * be brought to their base form, the Hunspell dictionary.
  * @param {Language} lang
- * @returns {{urls: string[], size: number}[]}
+ * @returns {{urls: string[], size: number, sha256: string}[]}
  */
 function filesOf(lang) {
-    const files = thesauriOf(lang).map((t) => ({ urls: fileUrls(t.source, t.path, t.size), size: t.size }));
+    /**
+     * @param {string} source
+     * @param {FileRef} f
+     */
+    const file = (source, f) => ({ urls: fileUrls(source, f.path, f.size), size: f.size, sha256: f.sha256 });
+    const files = thesauriOf(lang).map((t) => file(t.source, t));
     const h = lang.hunspell;
     if (h && isHunspellAvailable()) {
-        files.push({ urls: fileUrls(h.source, h.aff.path, h.aff.size), size: h.aff.size });
-        files.push({ urls: fileUrls(h.source, h.dic.path, h.dic.size), size: h.dic.size });
+        files.push(file(h.source, h.aff));
+        files.push(file(h.source, h.dic));
     }
     return files;
 }
@@ -246,7 +253,7 @@ export async function install(lang, onProgress) {
     for (const file of files) {
         const offset = before;
         bytes.push(
-            await downloadFirst(file.urls, function (loaded) {
+            await downloadFirst(file.urls, file.sha256, function (loaded) {
                 onProgress("download", Math.min(1, (offset + loaded) / total));
             }),
         );

@@ -49,5 +49,10 @@
 	"The selected text is a formula: the synonym will replace it with text.": "Выделенный текст — формула: синоним заменит её текстом.",
 	"Don't show again": "Больше не показывать",
 	"Replace": "Заменить",
-	"Cancel": "Отмена"
+	"Cancel": "Отмена",
+	"The words you look up are sent to %1.": "Слова, которые вы ищете, отправляются в %1.",
+	"Privacy policy": "Политика конфиденциальности",
+	"Allow": "Разрешить",
+	"Click Lookup to look it up online.": "Нажмите «Найти», чтобы найти это онлайн.",
+	"The downloaded dictionary differs from the one the plugin expects, so it was not installed.": "Скачанный словарь отличается от того, который ожидает плагин, поэтому он не установлен."
 }

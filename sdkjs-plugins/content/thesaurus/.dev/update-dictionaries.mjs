@@ -12,14 +12,18 @@
  *                 Sudachi synonym dictionary, for Japanese
  *
  * The plugin downloads the files from raw.githubusercontent.com at those
- * commits, so they never change under it. This script records their paths
- * and sizes and copies the license and readme files into the plugin.
+ * commits, so they never change under it. This script records their paths,
+ * sizes and SHA-256, which the plugin checks every download against (a
+ * mirror or anything on the way could change a file), and copies the
+ * license and readme files into the plugin. It downloads every file once
+ * for that: about 280 MB.
  *
  * Usage (from the plugin folder):
  *   node .dev/update-dictionaries.mjs [libreoffice=<sha>] [omw=<sha>] [sudachi=<sha>]
  * A source not named keeps its commit from scripts/dictionaries-data.js.
  */
 
+import { createHash } from "node:crypto";
 import { writeFile, mkdir, rm } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -232,6 +236,25 @@ async function fileSizes(name, sha) {
     };
 }
 
+/**
+ * Downloads a file of a source at a commit and gives its SHA-256, checking
+ * its size against the one GitHub lists.
+ * @param {keyof typeof SOURCES} name
+ * @param {string} sha - the commit
+ * @param {string} path - with the source's prefix
+ * @param {number} size
+ * @returns {Promise<string>} hex
+ */
+async function sha256Of(name, sha, path, size) {
+    const url = `https://raw.githubusercontent.com/${SOURCES[name].repository}/${sha}/${path}`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(url + ": " + res.status);
+    const bytes = Buffer.from(await res.arrayBuffer());
+    if (bytes.length !== size) throw new Error(`${url}: ${bytes.length} bytes, GitHub lists ${size}`);
+    console.log("sha256", path);
+    return createHash("sha256").update(bytes).digest("hex");
+}
+
 async function main() {
     const sha = await commits();
     /** @type {Record<string, (path: string) => number>} */
@@ -240,10 +263,21 @@ async function main() {
         size[name] = await fileSizes(name, sha[name]);
     }
 
-    const languages = LANGUAGES.map((l) => {
+    /**
+     * Path, size and SHA-256 of a file of a source.
+     * @param {keyof typeof SOURCES} name
+     * @param {string} file - without the source's prefix
+     */
+    const fileOf = async (name, file) => {
+        const path = SOURCES[name].prefix + file;
+        const bytes = size[name](file);
+        return { path, size: bytes, sha256: await sha256Of(name, sha[name], path, bytes) };
+    };
+
+    const languages = [];
+    for (const l of LANGUAGES) {
         const kind = l.th ? "libreoffice" : l.sudachi ? "sudachi" : "omw";
         const file = l.th || l.sudachi || l.omw;
-        const path = SOURCES[kind].prefix + file;
         const folder = kind === "sudachi" ? "sudachi" : kind + "/" + file.split("/")[0];
         const second = !!((l.th || l.sudachi) && l.omw);
         const out = {
@@ -256,16 +290,14 @@ async function main() {
             thesaurus: {
                 source: kind,
                 format: kind === "libreoffice" ? "mythes" : kind,
-                path,
-                size: size[kind](file),
+                ...(await fileOf(kind, file)),
             },
         };
         if (second) {
             const more = {
                 source: "omw",
                 format: "omw",
-                path: SOURCES.omw.prefix + l.omw,
-                size: size.omw(l.omw),
+                ...(await fileOf("omw", l.omw)),
                 license: l.omwLicense,
                 author: l.omwSource,
             };
@@ -277,13 +309,13 @@ async function main() {
         if (l.aff) {
             out.hunspell = {
                 source: "libreoffice",
-                aff: { path: l.aff, size: size.libreoffice(l.aff) },
-                dic: { path: l.dic, size: size.libreoffice(l.dic) },
+                aff: await fileOf("libreoffice", l.aff),
+                dic: await fileOf("libreoffice", l.dic),
             };
             if (l.stemEndings) out.hunspell.stemEndings = l.stemEndings;
         }
-        return out;
-    });
+        languages.push(out);
+    }
     languages.sort((a, b) => (a.id < b.id ? -1 : 1));
 
     /** @type {Record<string, {repository: string, commit: string}>} */

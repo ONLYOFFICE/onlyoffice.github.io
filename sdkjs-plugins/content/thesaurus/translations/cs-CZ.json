@@ -48,5 +48,10 @@
 	"The selected text is a formula: the synonym will replace it with text.": "Vybraný text je vzorec: synonymum ho nahradí textem.",
 	"Don't show again": "Znovu nezobrazovat",
 	"Replace": "Nahradit",
-	"Cancel": "Zrušit"
+	"Cancel": "Zrušit",
+	"The words you look up are sent to %1.": "Slova, která vyhledáte, se odesílají do %1.",
+	"Privacy policy": "Zásady ochrany osobních údajů",
+	"Allow": "Povolit",
+	"Click Lookup to look it up online.": "Chcete-li to vyhledat online, klikněte na Hledat.",
+	"The downloaded dictionary differs from the one the plugin expects, so it was not installed.": "Stažený slovník se liší od toho, který plugin očekává, proto nebyl nainstalován."
 }

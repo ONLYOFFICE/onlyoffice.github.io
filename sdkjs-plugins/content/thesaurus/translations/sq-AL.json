@@ -48,5 +48,10 @@
 	"The selected text is a formula: the synonym will replace it with text.": "Teksti i përzgjedhur është formulë: sinonimi do ta zëvendësojë me tekst.",
 	"Don't show again": "Mos e shfaq më",
 	"Replace": "Zëvendëso",
-	"Cancel": "Anulo"
+	"Cancel": "Anulo",
+	"The words you look up are sent to %1.": "Fjalët që kërkoni i dërgohen %1.",
+	"Privacy policy": "Politika e privatësisë",
+	"Allow": "Lejo",
+	"Click Lookup to look it up online.": "Klikoni Kërko për ta kërkuar në internet.",
+	"The downloaded dictionary differs from the one the plugin expects, so it was not installed.": "Fjalori i shkarkuar ndryshon nga ai që pret shtojca, prandaj nuk u instalua."
 }

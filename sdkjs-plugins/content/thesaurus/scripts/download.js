@@ -32,6 +32,8 @@
 
 // @ts-check
 
+import { sha256 } from "./sha256.js";
+
 /**
  * Seconds without a byte after which a download is given up: a blocked
  * address may hang instead of failing, and the next one is then tried.
@@ -107,20 +109,39 @@ export function githubUrls(repository, commit, path, mirrored, size) {
     return urls;
 }
 
+/** A file that arrived with other bytes than the plugin was released with. */
+export class IntegrityError extends Error {
+    /**
+     * @param {string} url
+     */
+    constructor(url) {
+        super("SHA-256 mismatch: " + url);
+        this.name = "IntegrityError";
+    }
+}
+
 /**
- * Downloads a file from the first of its addresses that answers.
+ * Downloads a file from the first of its addresses that answers with the
+ * expected bytes. A file with another SHA-256 is not used: the next address
+ * is tried, and if none gives the file, it fails with an IntegrityError.
  * @param {string[]} urls
+ * @param {string} expected - SHA-256 of the file, hex
  * @param {(loaded: number) => void} [onProgress] - bytes of the current try
  * @returns {Promise<Uint8Array>}
  */
-export async function downloadFirst(urls, onProgress) {
+export async function downloadFirst(urls, expected, onProgress) {
+    if (!/^[0-9a-f]{64}$/.test(expected)) throw new Error("No SHA-256 to check the download against");
     /** @type {unknown} */
     let error = new Error("No address to download from");
+    let changed = false;
     for (const url of urls) {
         try {
-            return await downloadBytes(url, onProgress);
+            const bytes = await downloadBytes(url, onProgress);
+            if ((await sha256(bytes)) === expected) return bytes;
+            changed = true;
+            error = new IntegrityError(url);
         } catch (e) {
-            error = e;
+            if (!changed) error = e;
         }
     }
     throw error;

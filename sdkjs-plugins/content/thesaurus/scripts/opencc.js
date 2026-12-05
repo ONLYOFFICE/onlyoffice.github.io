@@ -50,6 +50,11 @@ import { downloadFirst, githubUrls } from "./download.js";
 
 export const OPENCC_REPOSITORY = "BYVoid/OpenCC";
 export const OPENCC_COMMIT = "73c59b131d602223e91a02d6d094f787488160a9";
+/** SHA-256 of the tables at that commit: a download with other bytes is not used. */
+const OPENCC_SHA256 = {
+    "TSCharacters.txt": "9ff46a7d30e5765375eb13d33f2b03a34d298913caf2b120380679f33ae1642d",
+    "TSPhrases.txt": "1b1e60a3d50492bc088bcd4372152570b5f0ccbe2ded0b66c90b6b8eeb5f849f",
+};
 
 /**
  * @typedef {Object} Converter
@@ -128,8 +133,11 @@ let loading = null;
  */
 export function loadConverter() {
     if (!loading) {
-        const file = (/** @type {string} */ name) =>
-            downloadFirst(githubUrls(OPENCC_REPOSITORY, OPENCC_COMMIT, "data/dictionary/" + name, true));
+        const file = (/** @type {"TSCharacters.txt" | "TSPhrases.txt"} */ name) =>
+            downloadFirst(
+                githubUrls(OPENCC_REPOSITORY, OPENCC_COMMIT, "data/dictionary/" + name, true),
+                OPENCC_SHA256[name],
+            );
         const decode = (/** @type {Uint8Array} */ b) => new TextDecoder("utf-8").decode(b);
         loading = Promise.all([file("TSCharacters.txt"), file("TSPhrases.txt")]).then(
             function (files) {

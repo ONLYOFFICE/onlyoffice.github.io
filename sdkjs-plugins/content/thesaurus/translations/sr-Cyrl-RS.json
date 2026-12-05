@@ -48,5 +48,10 @@
 	"The selected text is a formula: the synonym will replace it with text.": "Изабрани текст је формула: синоним ће је заменити текстом.",
 	"Don't show again": "Не приказуј поново",
 	"Replace": "Замени",
-	"Cancel": "Откажи"
+	"Cancel": "Откажи",
+	"The words you look up are sent to %1.": "Речи које тражите шаљу се у %1.",
+	"Privacy policy": "Политика приватности",
+	"Allow": "Дозволи",
+	"Click Lookup to look it up online.": "Кликните „Тражи“ да бисте то потражили онлајн.",
+	"The downloaded dictionary differs from the one the plugin expects, so it was not installed.": "Преузети речник се разликује од оног који додатак очекује, па није инсталиран."
 }

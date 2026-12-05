@@ -48,5 +48,10 @@
 	"The selected text is a formula: the synonym will replace it with text.": "තෝරාගත් පෙළ සූත්‍රයකි: සමාන පදය එය පෙළකින් ප්‍රතිස්ථාපනය කරයි.",
 	"Don't show again": "නැවත නොපෙන්වන්න",
 	"Replace": "ප්‍රතිස්ථාපනය කරන්න",
-	"Cancel": "අවලංගු කරන්න"
+	"Cancel": "අවලංගු කරන්න",
+	"The words you look up are sent to %1.": "ඔබ සොයන වචන %1 වෙත යවනු ලැබේ.",
+	"Privacy policy": "රහස්‍යතා ප්‍රතිපත්තිය",
+	"Allow": "ඉඩ දෙන්න",
+	"Click Lookup to look it up online.": "මාර්ගගතව සෙවීමට සොයන්න ක්ලික් කරන්න.",
+	"The downloaded dictionary differs from the one the plugin expects, so it was not installed.": "බාගත් ශබ්දකෝෂය ප්ලගිනය අපේක්ෂා කරන එකට වඩා වෙනස් බැවින් එය ස්ථාපනය නොකළේය."
 }

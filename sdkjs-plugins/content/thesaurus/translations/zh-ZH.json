@@ -48,5 +48,10 @@
 	"The selected text is a formula: the synonym will replace it with text.": "所选文本是公式：同义词会将其替换为文本。",
 	"Don't show again": "不再显示",
 	"Replace": "替换",
-	"Cancel": "取消"
+	"Cancel": "取消",
+	"The words you look up are sent to %1.": "您查找的词语会发送到 %1。",
+	"Privacy policy": "隐私政策",
+	"Allow": "允许",
+	"Click Lookup to look it up online.": "点击“查找”以在线查找。",
+	"The downloaded dictionary differs from the one the plugin expects, so it was not installed.": "下载的词典与插件预期的不一致，因此未安装。"
 }

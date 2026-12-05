@@ -68,8 +68,19 @@ input[type="text"] {
     max-height: min(360px, calc(100vh - 150px));
 }
 
-#bhtPanel {
+#bhtPanel,
+#onlinePanel {
     margin-bottom: 10px;
+}
+
+#onlinePanel p {
+    margin: 0 0 6px 0;
+    line-height: 1.4;
+}
+
+/* A lookup asked for before it is allowed. */
+#onlinePanel.online-missing {
+    animation: key-missing-shake 0.3s ease-in-out;
 }
 
 #bhtPanel p {
@@ -130,7 +141,8 @@ input[type="text"] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    #bhtPanel.key-missing .row {
+    #bhtPanel.key-missing .row,
+    #onlinePanel.online-missing {
         animation: none;
     }
 }
