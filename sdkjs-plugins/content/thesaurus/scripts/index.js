@@ -591,10 +591,9 @@ import { PROVIDERS, allow, isAllowed, isPlainWord } from "./online-privacy.js";
     }
 
     /**
-     * Whether the selection in a cell being edited is a formula from its start:
-     * a word put in its place makes the cell text. Only a cell being edited
-     * gives its text; a selected cell gives none, and the plugin asks to
-     * select a word in it.
+     * Whether the text selected in a cell being edited is a formula from its
+     * start: a word put in its place makes the cell text. A formula in a cell
+     * that is only selected is read with a command, see replaceInSheet.
      * @param {string} selected - as GetSelectedText gave it
      * @returns {boolean}
      */
@@ -1019,38 +1018,36 @@ import { PROVIDERS, allow, isAllowed, isPlainWord } from "./online-privacy.js";
      * Replaces the selection with a word, in the letter case of the word it
      * replaces ("Good" -> "Great"). A space that ended the selection is kept
      * after it.
-     *
-     * The spreadsheet editor gets the word as typed text: its PasteText never
-     * finishes while a cell is being edited (the paste there does not call
-     * back), and the editor then stays busy and stops answering the plugin.
-     * Typed into a cell that is only selected, the word replaces the cell's
-     * text and the cell stays open until Enter, as when the user types.
      * @param {string} text
      */
     function insertTerm(text) {
         if (!isEditable()) return;
         const lang = ONLINE[state.lang] || state.lang;
-        const method = window.Asc.plugin.info.editorType === "cell" ? "InputText" : "PasteText";
+        if (window.Asc.plugin.info.editorType === "cell") replaceInSheet(text, lang);
+        else replaceSelectedText(text, lang);
+    }
+
+    /**
+     * Pastes a word in place of the selected text: the editors other than the
+     * spreadsheet one.
+     * @param {string} text - the synonym
+     * @param {string} lang - its language, for the letter case
+     */
+    function replaceSelectedText(text, lang) {
         window.Asc.plugin.executeMethod("GetSelectedText", [SELECTED_TEXT_OPTIONS], function (selected) {
             const replaced = typeof selected === "string" ? selected : "";
             if (!replaced.trim()) {
-                if (window.Asc.plugin.info.editorType === "cell") replaceSelectedCell(text, lang);
-                else showSelectHint();
+                showSelectHint();
                 return;
             }
             if (isPdfPageText(replaced)) {
                 showSelectHint(tr("In a PDF, a word can be replaced in text being edited: turn on “Edit PDF”, click “Edit Text” and select the word."));
                 return;
             }
-            // A formula has no letter case for the word to follow.
-            const word = (isFormula(replaced) ? text : matchCase(replaced, text, lang)) + (state.trailingSpace ? " " : "");
-            if (isFormula(replaced) && !isFormulaWarningOff()) {
-                showFormulaWarning(method, word);
-                return;
-            }
+            const word = matchCase(replaced, text, lang) + (state.trailingSpace ? " " : "");
             if (window.Asc.plugin.info.editorType !== "slide") {
                 hideSelectHint();
-                window.Asc.plugin.executeMethod(method, [word]);
+                window.Asc.plugin.executeMethod("PasteText", [word]);
                 return;
             }
             // Cells of a table selected as a whole are "drawing": the word
@@ -1062,48 +1059,112 @@ import { PROVIDERS, allow, isAllowed, isPlainWord } from "./online-privacy.js";
                     return;
                 }
                 hideSelectHint();
-                window.Asc.plugin.executeMethod(method, [word]);
+                window.Asc.plugin.executeMethod("PasteText", [word]);
             });
         });
     }
 
     /**
-     * A cell that is only selected gives no selected text: the word replaces
-     * the whole cell, typed into it as for a word in a cell being edited. A
-     * formula is replaced after the warning. The cell is read with a command,
-     * which answers nothing while a cell is being edited: there, with nothing
-     * selected, and for an empty cell or several cells, the plugin asks to
-     * select the word. The command is sent to the editor as text: a comment
-     * in it breaks it.
+     * What a command reads of the sheet before a word replaces anything:
+     * - drawing: a drawing is selected, the word goes into its text;
+     * - legacy: an editor before 9.3, which cannot tell a drawing (see below);
+     * - count: the cells selected; formula: the active cell holds one (text
+     *   that only begins with "=", in a cell formatted as text, is none, and
+     *   GetFormula gives it as its value); text: the text of the active cell.
+     * @typedef {{ drawing?: boolean, legacy?: boolean, count?: number, formula?: boolean, text?: string }} SheetSelection
+     */
+
+    /**
+     * The spreadsheet editor gets the word as typed text: its PasteText never
+     * finishes while a cell is being edited (the paste there does not call
+     * back), and the editor then stays busy and stops answering the plugin.
+     * Typed into a cell that is only selected, the word replaces the cell's
+     * text and the cell stays open until Enter, as when the user types.
+     *
+     * Where the word goes is read with a command first. GetSelectedText
+     * cannot tell: since 10.0.1 it gives the text of cells that are only
+     * selected as well, the value of a formula among them, as if it were text
+     * selected in a cell. GetSelectionInfo (10.0.5) could, but throws while a
+     * formula is being edited, and the editor then stops with an error. The
+     * command fails there instead (the sheet has no selection while a formula
+     * is edited) and answers nothing, which tells that case; the text
+     * selected in the formula is replaced then, after the warning if it is
+     * the formula from its start. A formula in a cell that is only selected
+     * is replaced whole, after the warning; several cells selected, the
+     * plugin asks to select the word. The command is sent to the editor as
+     * text: a comment in it breaks it.
      * @param {string} text - the synonym
      * @param {string} lang - its language, for the letter case
      */
-    function replaceSelectedCell(text, lang) {
+    function replaceInSheet(text, lang) {
         window.Asc.plugin.callCommand(
             function () {
                 const sheet = Api.GetActiveSheet();
-                if (sheet.GetSelection().GetCount() !== 1) return null;
+                const legacy = typeof sheet.GetSelectedDrawings !== "function";
+                if (!legacy && sheet.GetSelectedDrawings().length) return { drawing: true };
                 const cell = sheet.GetActiveCell();
                 const formula = cell.GetFormula();
-                return { formula: typeof formula === "string" && formula.charAt(0) === "=", text: String(cell.GetText()) };
+                return {
+                    legacy: legacy,
+                    count: sheet.GetSelection().GetCount(),
+                    formula: typeof formula === "string" && formula.charAt(0) === "=" && formula !== String(cell.GetValue2()),
+                    text: String(cell.GetText()),
+                };
             },
             false,
             false,
-            function (/** @type {{ formula: boolean, text: string } | null | undefined} */ cell) {
-                if (!cell || (!cell.formula && !String(cell.text || "").trim())) {
-                    showSelectHint();
+            function (/** @type {SheetSelection | null | undefined} */ answer) {
+                const cell = answer && !answer.drawing ? answer : null;
+                if (cell && !cell.legacy && (cell.count !== 1 || cell.formula)) {
+                    replaceCell(cell, text, lang);
                     return;
                 }
-                // A formula has no letter case for the word to follow.
-                const word = cell.formula ? text : matchCase(cell.text, text, lang);
-                if (cell.formula && !isFormulaWarningOff()) {
-                    showFormulaWarning("InputText", word);
-                    return;
-                }
-                hideSelectHint();
-                window.Asc.plugin.executeMethod("InputText", [word, ""]);
+                window.Asc.plugin.executeMethod("GetSelectedText", [SELECTED_TEXT_OPTIONS], function (selected) {
+                    const replaced = typeof selected === "string" ? selected : "";
+                    if (!replaced.trim()) {
+                        // A cell only selected, before 10.0.1, or a cell
+                        // being edited with nothing selected in it.
+                        if (cell) replaceCell(cell, text, lang);
+                        else showSelectHint();
+                        return;
+                    }
+                    // Not answered: a formula being edited. An editor before
+                    // 9.3 answers for the cell, which tells nothing then.
+                    const formula = (!answer || !!(cell && cell.legacy)) && isFormula(replaced);
+                    // A formula has no letter case for the word to follow.
+                    const word = (formula ? text : matchCase(replaced, text, lang)) + (state.trailingSpace ? " " : "");
+                    if (formula && !isFormulaWarningOff()) {
+                        showFormulaWarning("InputText", word);
+                        return;
+                    }
+                    hideSelectHint();
+                    window.Asc.plugin.executeMethod("InputText", [word, ""]);
+                });
             },
         );
+    }
+
+    /**
+     * Types a word in place of the whole active cell, a formula after the
+     * warning. Several cells or an empty one: the plugin asks to select the
+     * word.
+     * @param {SheetSelection} cell
+     * @param {string} text - the synonym
+     * @param {string} lang - its language, for the letter case
+     */
+    function replaceCell(cell, text, lang) {
+        if (cell.count !== 1 || (!cell.formula && !String(cell.text || "").trim())) {
+            showSelectHint();
+            return;
+        }
+        // A formula has no letter case for the word to follow.
+        const word = cell.formula ? text : matchCase(String(cell.text), text, lang);
+        if (cell.formula && !isFormulaWarningOff()) {
+            showFormulaWarning("InputText", word);
+            return;
+        }
+        hideSelectHint();
+        window.Asc.plugin.executeMethod("InputText", [word, ""]);
     }
 
     // ---- the editor --------------------------------------------------------
