@@ -1,0 +1,13 @@
+{
+    "excludes": [
+        ".dev/*",
+        "node_modules/*",
+        "test/*",
+        "*.d.ts",
+        "jsconfig.json",
+        "package.json",
+        "package-lock.json",
+        "vitest.config.mjs",
+        ".gitignore"
+    ]
+}
