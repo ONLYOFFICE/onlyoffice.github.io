@@ -205,7 +205,7 @@ const PluginCardUI = {
             result = '<em class="i18n">' + notRatedText + '</em>';
         } else {
             result = '<div class="stars">';
-            let percents = rating.percent;
+            let percents = Number(rating.percent) || 0;
             for (let i = 0; i < 5; i++) {
                 let opacity = percents >= 20 ? 1 : percents === 0 ? 0.1 : percents / 20;
                 if (opacity === 1) {
@@ -220,7 +220,7 @@ const PluginCardUI = {
                 }
             }
 
-            result += '</div> <span>' + rating.average + '</span> <span>(' + rating.total + ')</span>'
+            result += '</div> <span>' + Utils.escapeHtml(rating.average) + '</span> <span>(' + Utils.escapeHtml(rating.total) + ')</span>'
         }
 
         return result;
