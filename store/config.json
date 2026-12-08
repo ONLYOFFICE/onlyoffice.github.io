@@ -61,5 +61,6 @@
 	{ "name": "vn-document-format", "discussion": "" },
 	{ "name": "random-cat", "discussion": "" },
 	{ "name": "serbian-text-converter", "discussion": "" },
-	{ "name": "tiltype", "discussion": "" }
+	{ "name": "tiltype", "discussion": "" },
+	{ "name": "numbered-equation", "discussion": "" }
 ]
