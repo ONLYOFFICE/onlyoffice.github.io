@@ -380,7 +380,11 @@ const Utils = {
     },
     /** @param {string} data */
     _parseChangelog: function(data) {
-        let arr = data.replace(/\r\n/g, '\n').replace('# Change Log', '').split('\n\n## ');
+        let arr = data
+            .replace(/\r\n/g, '\n')
+            .replace('# Change Log', '')
+            .replace('# Changelog', '')
+            .split('\n\n## ');
         if (arr[0] == '')
             arr.shift();
 
