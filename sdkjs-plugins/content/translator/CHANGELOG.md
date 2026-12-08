@@ -40,4 +40,4 @@
 
 ## 1.0.9
 
-* Show the list of languages in the editor interface language instead of the browser language.
+* Show the list of languages in the editor interface language instead of the browser language.
