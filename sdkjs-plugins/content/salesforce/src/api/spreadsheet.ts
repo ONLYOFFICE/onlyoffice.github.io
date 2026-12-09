@@ -225,7 +225,8 @@ export function readSheetData(): Promise<SheetData> {
         for (let c = startCol; c <= lastCol; c++) {
           const cell = sheet.GetRange(colLetter(c) + r);
           const value = cell.GetValue();
-          rowData.push(value === '' ? null : value);
+          // the range is one cell, so the value is never the array that several cells give
+          rowData.push(value === '' || Array.isArray(value) ? null : value);
         }
         data.push(rowData);
       }

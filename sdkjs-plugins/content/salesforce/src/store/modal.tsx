@@ -19,6 +19,7 @@
 import { createContext, ComponentType } from 'preact';
 import { signal, ReadonlySignal } from '@preact/signals';
 import { useContext } from 'preact/hooks';
+import type { EditorType } from '@onlyoffice/doceditor-plugin-types';
 
 import { useTranslation } from '@hooks';
 
@@ -103,7 +104,7 @@ const getPluginWindowConfig = (title: string, size: [number, number], buttons: M
   isModal: true,
   buttons,
   size,
-  EditorsSupport: ['cell'],
+  EditorsSupport: ['cell'] as EditorType[],
   isDisplayedInViewer: true,
 });
 

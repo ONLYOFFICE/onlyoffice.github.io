@@ -1,6 +1,6 @@
 {
   "name": "onlyoffice-salesforce-plugin",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "ONLYOFFICE plugin for Salesforce integration",
   "license": "Apache-2.0",
   "bugs": {
@@ -43,6 +43,7 @@
   "devDependencies": {
     "@eslint/compat": "^2.1.1",
     "@eslint/js": "^9.39.2",
+    "@onlyoffice/doceditor-plugin-types": "^10.0.0",
     "@preact/preset-vite": "^2.10.5",
     "@stylistic/eslint-plugin": "^6.1.0",
     "@types/node": "^26.6.11",
