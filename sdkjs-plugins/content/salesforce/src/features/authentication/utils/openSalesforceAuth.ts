@@ -21,7 +21,7 @@ const SALESFORCE_URLS = {
   sandbox: 'https://test.salesforce.com',
 };
 
-export function openSalesforceAuth(clientId: string, environment: 'production' | 'sandbox' = 'production'): void {
+export function openSalesforceAuth(clientId: string, state: string, environment: 'production' | 'sandbox' = 'production'): Window | null {
   const redirectUri = import.meta.env.VITE_REDIRECT_URI ?? new URL('../oauth.html', import.meta.url).href;
   const baseUrl = SALESFORCE_URLS[environment];
 
@@ -29,8 +29,9 @@ export function openSalesforceAuth(clientId: string, environment: 'production' |
     response_type: 'token',
     client_id: clientId,
     redirect_uri: redirectUri,
+    state,
   });
 
   const url = `${baseUrl}/services/oauth2/authorize?${params.toString()}`;
-  window.open(url, 'salesforce_auth', 'width=500,height=700');
+  return window.open(url, 'salesforce_auth', 'width=500,height=700');
 }
