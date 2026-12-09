@@ -35,19 +35,19 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@preact/signals": "^2.5.1",
-    "preact": "^10.29.7",
+    "@preact/signals": "^2.11.4",
+    "preact": "^11.3.0",
     "preact-iso": "^2.11.0",
-    "preact-render-to-string": "^6.6.3"
+    "preact-render-to-string": "^6.8.3"
   },
   "devDependencies": {
-    "@eslint/compat": "^1.4.1",
+    "@eslint/compat": "^2.1.1",
     "@eslint/js": "^9.39.2",
     "@preact/preset-vite": "^2.10.5",
-    "@stylistic/eslint-plugin": "^3.1.0",
-    "@types/node": "^22.10.2",
+    "@stylistic/eslint-plugin": "^6.1.0",
+    "@types/node": "^26.6.11",
     "eslint": "^9.39.2",
-    "eslint-config-airbnb-extended": "^2.3.3",
+    "eslint-config-airbnb-extended": "^3.3.0",
     "eslint-config-preact": "^2.0.0",
     "eslint-import-resolver-typescript": "^4.4.4",
     "eslint-plugin-import-x": "^4.16.1",
@@ -57,7 +57,7 @@
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.51.0",
     "vite": "^8.1.4",
-    "vite-plugin-static-copy": "^3.4.0"
+    "vite-plugin-static-copy": "^4.1.1"
   },
   "eslintConfig": {
     "extends": "preact"
