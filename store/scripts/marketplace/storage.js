@@ -174,7 +174,7 @@ const MarketplaceStorage = {
         if (category === 'installed') {
             filteredPlugins = this._installedPlugins;
         } else if (category === 'updates') {
-            filteredPlugins = this.getPluginsToUpdate();
+            filteredPlugins = this.getPluginsWithNewVersion();
         } else if (category === "onlyoffice") {
             filteredPlugins = filteredPlugins.filter(function(plugin) {
                 if (!plugin) {
@@ -241,6 +241,18 @@ const MarketplaceStorage = {
     getPluginsToUpdate: function() {
         return this._filterPluginsByEditor(this._allPlugins.filter(function(el) {
             return el.bHasUpdate;
+        }));
+    },
+    /** @returns {number} the updates to install now and those that wait for a newer editor */
+    getNumOfPluginsWithNewVersion: function() {
+        return this.getNumOfPluginsToUpdate() + this._filterPluginsByEditor(this._allPlugins.filter(function(el) {
+            return el.bUpdateNeedsNewerEditor;
+        })).length;
+    },
+    /** @returns {Array<PluginInfo>} the updates to install now and those that wait for a newer editor */
+    getPluginsWithNewVersion: function() {
+        return this._filterPluginsByEditor(this._allPlugins.filter(function(el) {
+            return el.bHasUpdate || el.bUpdateNeedsNewerEditor;
         }));
     },
 

@@ -30,7 +30,7 @@
  * @property {boolean} bHasUpdate
  * @property {boolean} bActionDisabled
  * @property {boolean} [bOffline] - no connection: there is nothing to install from
- * @property {PluginInfo} [configIfNewVersionIncompatibleWithEditor]
+ * @property {PluginInfo} [configIfNewVersionIncompatibleWithEditor] - the local copy Install brings back after a removal
  * @property {boolean} removed
  * @property {boolean} canRemoved
  * @property {boolean} independentMode
@@ -77,6 +77,7 @@
  * @property {string} baseUrl
  * @property {Object<string, string>} [nameLocale]
  * @property {boolean} [bHasUpdate]
+ * @property {boolean} [bUpdateNeedsNewerEditor] - the catalog has a newer version, but this editor cannot run it
  * @property {boolean} [isConnector]
  * @property {Rating} [rating]
  * @property {string} [offered]
@@ -106,6 +107,7 @@
  * @property {boolean} bHasUpdate
  * @property {boolean} bRemoved
  * @property {boolean} bNotAvailable
+ * @property {boolean} bUpdateNeedsNewerEditor - the catalog has a newer version, but this editor cannot run it
  * @property {boolean} bNeedUpdateButton
  * @property {boolean} bNeedRemoveButton
  * @property {boolean} bNeedInstallButton

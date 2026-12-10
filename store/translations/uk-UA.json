@@ -57,6 +57,7 @@
 	"Special abilities": "Особливі здібності",
 	"The minimum supported editors version" : "Мінімальна підтримувана версія редактора",
 	"This plugin will only work in a newer version of the editor.": "Цей плагін буде працювати тільки в більш новій версії редактора.",
+	"A new version of this plugin is available, but it requires a newer version of the editor.": "Доступна нова версія цього плагіна, але для неї потрібна новіша версія редактора.",
 	"Works only in the web version": "Працює лише у веб-версії",
 	"Works only in the desktop editors": "Працює лише в десктопних редакторах",
 	"Web": "Веб",

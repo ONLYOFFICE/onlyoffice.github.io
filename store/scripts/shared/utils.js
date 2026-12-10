@@ -36,6 +36,7 @@
 /**
  * @typedef {Object} Messages
  * @property {string} versionWarning
+ * @property {string} updateVersionWarning
  * @property {string} installed
  * @property {string} marketplace
  * @property {string} webOnly
@@ -55,6 +56,7 @@ const Utils = {
     /** @type {Messages} */
     _MESSAGES: {
         versionWarning: 'This plugin will only work in a newer version of the editor.',
+        updateVersionWarning: 'A new version of this plugin is available, but it requires a newer version of the editor.',
         installed: 'Install plugin manually',
         marketplace: 'Submit your own plugin',
         webOnly: 'Works only in the web version',
@@ -377,6 +379,14 @@ const Utils = {
             .replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;')
             .replace(/'/g, '&#39;');
+    },
+    /**
+     * Whether an address from a plugin config may become a link: a javascript: or data: one would run in the store page.
+     * @param {unknown} url
+     * @returns {boolean}
+     */
+    isWebUrl: function(url) {
+        return typeof url === 'string' && /^https?:\/\//i.test(url);
     },
     /** @param {string} data */
     _parseChangelog: function(data) {
