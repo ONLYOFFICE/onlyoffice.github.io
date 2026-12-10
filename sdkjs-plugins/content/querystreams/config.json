@@ -1,0 +1,102 @@
+{
+  "name": "Query Streams",
+  "guid": "asc.{35DE3648-8F99-476D-B0D7-40571C06C1D4}",
+  "version": "1.1.1",
+  "minVersion": "10.0.0",
+  "offered": "Query Streams",
+  "variations": [
+    {
+      "description": "Live results of your saved database queries, streamed into the spreadsheet.",
+      "descriptionLocale": {
+        "de": "Live-Ergebnisse deiner gespeicherten Datenbankabfragen, direkt in die Tabellenkalkulation gestreamt.",
+        "es": "Resultados en vivo de tus consultas guardadas, enviados a la hoja de cálculo.",
+        "fr": "Résultats en direct de tes requêtes de base de données enregistrées, diffusés dans la feuille de calcul.",
+        "id": "Hasil langsung dari kueri database yang kamu simpan, di-stream ke spreadsheet.",
+        "it": "Risultati in tempo reale delle tue query salvate, trasmessi nel foglio di calcolo.",
+        "ja": "保存したデータベースクエリのライブ結果を、スプレッドシートに流し込みます。",
+        "ko": "저장된 데이터베이스 쿼리의 실시간 결과를 스프레드시트에 스트리밍해요.",
+        "nl": "Live resultaten van je opgeslagen databasequery's, rechtstreeks in de spreadsheet gestreamd.",
+        "pl": "Wyniki na żywo Twoich zapisanych zapytań do bazy danych, przesyłane do arkusza kalkulacyjnego.",
+        "pt": "Resultados ao vivo das suas consultas salvas, enviados para a planilha.",
+        "zh": "将你保存的数据库查询的实时结果流式输出到电子表格中。"
+      },
+      "url": "index.html",
+      "icons": [
+        "resources/light/icon.png",
+        "resources/light/icon@2x.png"
+      ],
+      "icons2": [
+        {
+          "style": "light",
+          "100%": {
+            "normal": "resources/light/icon.png"
+          },
+          "125%": {
+            "normal": "resources/light/icon@1.25x.png"
+          },
+          "150%": {
+            "normal": "resources/light/icon@1.5x.png"
+          },
+          "175%": {
+            "normal": "resources/light/icon@1.75x.png"
+          },
+          "200%": {
+            "normal": "resources/light/icon@2x.png"
+          }
+        },
+        {
+          "style": "dark",
+          "100%": {
+            "normal": "resources/dark/icon.png"
+          },
+          "125%": {
+            "normal": "resources/dark/icon@1.25x.png"
+          },
+          "150%": {
+            "normal": "resources/dark/icon@1.5x.png"
+          },
+          "175%": {
+            "normal": "resources/dark/icon@1.75x.png"
+          },
+          "200%": {
+            "normal": "resources/dark/icon@2x.png"
+          }
+        }
+      ],
+      "store": {
+        "background": {
+          "light": "linear-gradient(180deg, #13323B 0%, #0E272E 100%)",
+          "dark": "linear-gradient(180deg, #13323B 0%, #0E272E 100%)"
+        },
+        "icons": {
+          "light": "resources/store/icons",
+          "dark": "resources/store/icons"
+        },
+        "categories": [
+          "specAbilities",
+          "work"
+        ],
+        "screenshots": [
+          "resources/store/screenshots/screen_1.png",
+          "resources/store/screenshots/screen_2.png",
+          "resources/store/screenshots/screen_3.png"
+        ]
+      },
+      "isViewer": false,
+      "EditorsSupport": [
+        "cell"
+      ],
+      "type": "panelRight",
+      "size": [
+        547,
+        600
+      ],
+      "isVisual": true,
+      "isModal": false,
+      "isInsideMode": true,
+      "initDataType": "none",
+      "initData": "",
+      "buttons": []
+    }
+  ]
+}

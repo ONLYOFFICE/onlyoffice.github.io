@@ -62,5 +62,6 @@
 	{ "name": "random-cat", "discussion": "" },
 	{ "name": "serbian-text-converter", "discussion": "" },
 	{ "name": "tiltype", "discussion": "" },
-	{ "name": "numbered-equation", "discussion": "" }
+	{ "name": "numbered-equation", "discussion": "" },
+	{ "name": "querystreams" }
 ]
