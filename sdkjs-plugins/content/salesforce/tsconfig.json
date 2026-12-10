@@ -10,6 +10,7 @@
 		"jsx": "react-jsx",
 		"jsxImportSource": "preact",
 		"skipLibCheck": true,
+		"types": ["@onlyoffice/doceditor-plugin-types", "@onlyoffice/doceditor-plugin-types/cell", "node"],
 		"paths": {
 			"react": ["./node_modules/preact/compat/"],
 			"react-dom": ["./node_modules/preact/compat/"],

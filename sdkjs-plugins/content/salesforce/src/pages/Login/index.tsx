@@ -23,6 +23,7 @@ import {
   Button, Label, Select, Paragraph,
 } from '@components';
 import { useAuthentication, openSalesforceAuth } from '@features/authentication';
+import type { Authentication } from '@features/authentication';
 
 import { useTranslation } from '@hooks';
 
@@ -31,6 +32,9 @@ import { openGuide } from '@utils';
 import './login.css';
 
 type Environment = 'production' | 'sandbox';
+
+/** The authorization request in flight: oauth.html must answer from this popup with this `state`. */
+let pendingAuth: { popup: Window; state: string } | null = null;
 
 export function Login() {
   const { route } = useLocation();
@@ -42,13 +46,21 @@ export function Login() {
 
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
-      if (event.data?.type === 'salesforce_auth' && event.data.params) {
-        if (event.data.redirectUri) {
-          localStorage.setItem('salesforce_redirect_uri', event.data.redirectUri);
-        }
-        authenticate({ ...event.data.params });
-        route('/');
-      }
+      if (!pendingAuth || event.source !== pendingAuth.popup || event.origin !== window.location.origin) return;
+
+      const params: Record<string, string> | undefined = event.data?.type === 'salesforce_auth'
+        ? event.data.params
+        : undefined;
+      if (params?.state !== pendingAuth.state) return;
+      pendingAuth = null;
+      if (!params.access_token || !params.instance_url?.startsWith('https://')) return;
+
+      const { state, ...authentication } = params;
+      authenticate({
+        ...authentication,
+        issued_at: Number(authentication.issued_at),
+      } as Omit<Authentication, 'expires_at'>);
+      route('/');
     };
 
     window.addEventListener('message', handleMessage);
@@ -63,7 +75,9 @@ export function Login() {
 
   const handleAuthorize = () => {
     if (!clientId.trim()) return;
-    openSalesforceAuth(clientId.trim(), environment);
+    const state = crypto.randomUUID();
+    const popup = openSalesforceAuth(clientId.trim(), state, environment);
+    pendingAuth = popup ? { popup, state } : null;
   };
 
   if (!isReady) {

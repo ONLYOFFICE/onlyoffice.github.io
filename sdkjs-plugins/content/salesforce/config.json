@@ -1,4 +1,5 @@
 {
+	"$schema": "https://raw.githubusercontent.com/ONLYOFFICE/doceditor-plugin-types/refs/heads/master/schemas/config.schema.json",
   "name": "Salesforce",
   "nameLocale": {
     "ru": "Salesforce",
@@ -13,6 +14,8 @@
   },
 	"offered": "Ascensio System SIA",
   "guid": "asc.{64993D68-3B46-47DE-A944-8A6C1FB1C955}",
+  "version": "1.0.1",
+	"minVersion": "7.5.0",
   "variations": [
     {
       "description": "Import data from Salesforce objects and reports into your spreadsheet, and export records back to Salesforce.",

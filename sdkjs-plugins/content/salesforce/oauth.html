@@ -26,11 +26,10 @@
         (function () {
             function parseLocation() {
                 try {
-                    const hash = window.location.hash.slice(1);
-                    if (hash && window.opener) {
-                        const params = Object.fromEntries(new URLSearchParams(hash));
-                        const redirectUri = new URL('./oauth.html', window.location.href).href;
-                        window.opener.postMessage({ type: 'salesforce_auth', params, redirectUri }, '*');
+                    if (window.opener) {
+                        const params = Object.fromEntries(new URLSearchParams(window.location.hash.slice(1)));
+                        // The browser delivers the token only to an opener of this page's own origin.
+                        window.opener.postMessage({ type: 'salesforce_auth', params }, window.location.origin);
                     }
                 } finally {
                     window.close();
