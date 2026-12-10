@@ -772,10 +772,6 @@ function updateListOfPlugins(bDirectLoad) {
  * @returns {boolean}
  */
 function isSupportedByEditor(config) {
-	if (config.minVersion) {
-		console.log('Plugin ' + config.name + ' editor: ' + editorVersion + ', plugin: ' + Utils.convertPluginVersionToNumber(config.minVersion));
-		console.warn(Utils.convertPluginVersionToNumber(config.minVersion) <= editorVersion);
-	}
 	return !config.minVersion || Utils.convertPluginVersionToNumber(config.minVersion) <= editorVersion;
 }
 
