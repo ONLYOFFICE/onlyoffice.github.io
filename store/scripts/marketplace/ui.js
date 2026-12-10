@@ -264,6 +264,7 @@ const UI = {
             rule += 'button.btn_update{border-color: ' + ('#0e8a7e') + ';}\n';    
             rule += 'button.btn_update:hover{background-color: ' + ('#007a6f') + ';}\n';    
             rule += 'button.btn_update{background-color: ' + ('#0e8a7e') + ';}\n'; 
+            rule += 'button.btn_update[disabled]:hover,button.btn_update[disabled]:active{background-color: #0e8a7e !important; border-color: #0e8a7e !important; color: ' + (theme["text-contrast-background"] || '#fff') + ' !important;}\n';
             rule += '.plugin-plate .by-onlyoffice,\n';    
             rule += '.filter-by label span.mark{background-color: ' + ('#0e8a7e') + ' !important;}\n';
 
@@ -283,6 +284,7 @@ const UI = {
             rule += 'button.btn_update{border-color: ' + ('#39bda0') + ';}\n';    
             rule += 'button.btn_update:hover{background-color: ' + ('#26b094') + ';}\n';    
             rule += 'button.btn_update{background-color: ' + ('#39bda0') + ';}\n';
+            rule += 'button.btn_update[disabled]:hover,button.btn_update[disabled]:active{background-color: #39bda0 !important; border-color: #39bda0 !important; color: ' + (theme["text-contrast-background"] || '#fff') + ' !important;}\n';
             rule += '.plugin-plate .by-onlyoffice,\n';     
             rule += '.filter-by label span.mark{background-color: ' + ('#39bda0') + ' !important;}\n';    
 
@@ -626,9 +628,10 @@ const UI = {
         if (state.independentMode) {
             result += 'btn_install" onclick="onClickDownload' + args + '" ' + additional + '>'  + Utils.getTranslated("Download");
         } else if (state.bNeedUpdateButton) {
-            result += 'btn_update" onclick="onClickUpdate' + args + '" ' + additional + '>' + Utils.getTranslated("Update");
+            const updateDisabled = state.bUpdateNeedsNewerEditor ? 'disabled title="' + Utils.escapeHtml(Utils.getTranslatedMessage('updateVersionWarning')) + '"' : '';
+            result += 'btn_update" onclick="onClickUpdate' + args + '" ' + updateDisabled + '>' + Utils.getTranslated("Update");
         } else if (state.bNeedRemoveButton) {
-            result += 'btn_remove" onclick="onClickRemove' + args + '" ' + (state.bNotAvailable ? 'dataDisabled="disabled"' : "") +'>';
+            result += 'btn_remove" onclick="onClickRemove' + args + '">';
             result += Utils.getTranslated("Remove");
         } else if (state.bNeedInstallButton) {
             result += 'btn_install" onclick="onClickInstall' + args + '" ' + additional + '>'  + Utils.getTranslated("Install");

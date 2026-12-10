@@ -50,6 +50,8 @@ const PluginCard = {
 	/** @type {PluginInfo} */
     // @ts-ignore
     config: null,
+	/** @type {PluginInfo | undefined} */
+    configIfNewVersionIncompatibleWithEditor: undefined,
     releaseUrl: '',
     /** @type {any} */
     PsChangelog: null,
@@ -92,6 +94,7 @@ const PluginCard = {
         this.releaseUrl = data.releaseUrl;
         // @ts-ignore
         this.config = data.plugin || (data.available && data.available.obj);
+        this.configIfNewVersionIncompatibleWithEditor = data.configIfNewVersionIncompatibleWithEditor;
         this.editorVersion = data.editorVersion;
         this.backup = data.isLocal && !data.plugin;
         this.PsChangelog = null;
@@ -240,14 +243,7 @@ const PluginCard = {
             PluginCardUI.arrowNext.classList.add("hidden");
         }
 
-        const minVersion = (this.available && this.available.obj && this.available.obj.minVersion) || this.config.minVersion;
-        if (minVersion) {
-            PluginCardUI.spanMinVersion.textContent = String(minVersion);
-            PluginCardUI.divMinVersion.classList.remove("hidden");
-        } else {
-            PluginCardUI.spanMinVersion.textContent = "";
-            PluginCardUI.divMinVersion.classList.add("hidden");
-        }
+        this._showMinVersion((this.removed && this.configIfNewVersionIncompatibleWithEditor) || this.config);
 
         const editorBadgesHtml = this._buildEditorBadgesHtml(this.config.variations && this.config.variations[0])
             + this._buildPlatformBadgeHtml(this.config);
@@ -299,7 +295,7 @@ const PluginCard = {
         } else {
             PluginCardUI.spanOnlyOfficeBadge.classList.add("hidden");
         }
-        const version = this.installed && this.installed.version || this.config.version;
+        const version = this.installed && this.installed.version || (this.configIfNewVersionIncompatibleWithEditor || this.config).version;
         if (version) {
             PluginCardUI.version.classList.remove('hidden');
             PluginCardUI.version.textContent = "· v" + version;
@@ -310,7 +306,8 @@ const PluginCard = {
         
         
         PluginCardUI.spanSelectedDescr.textContent = data.pluginDescription;
-        if (bWebUrl) {
+        // a plugin outside the catalog brings its own baseUrl, so the links are checked as well
+        if (bWebUrl && Utils.isWebUrl(githubUrl) && Utils.isWebUrl(pluginUrl)) {
             PluginCardUI.divGitLink.classList.remove("hidden");
             PluginCardUI.linkGithub.setAttribute("href", githubUrl);
             PluginCardUI.linkReadme.setAttribute(
@@ -324,7 +321,8 @@ const PluginCard = {
             PluginCardUI.divReadme.classList.add("hidden");
         }
 
-        if (discussionUrl)
+        // without a discussion entry in the store config the address comes from the plugin's own config.json
+        if (Utils.isWebUrl(discussionUrl))
             PluginCardUI.discussionLink.setAttribute("href", discussionUrl);
         else PluginCardUI.discussionLink.removeAttribute("href");
 
@@ -332,6 +330,14 @@ const PluginCard = {
             PluginCardUI.btnUpdate.classList.remove("hidden");
         } else {
             PluginCardUI.btnUpdate.classList.add("hidden");
+        }
+
+        if (this._catalogVersionNeedsNewerEditor()) {
+            PluginCardUI.btnUpdate.setAttribute("disabled", "");
+            PluginCardUI.btnUpdate.setAttribute("title", Utils.getTranslatedMessage('updateVersionWarning'));
+        } else {
+            PluginCardUI.btnUpdate.removeAttribute("disabled");
+            PluginCardUI.btnUpdate.removeAttribute("title");
         }
 
         if (data.independentMode) {
@@ -535,17 +541,25 @@ const PluginCard = {
             this.onClickClose();
         }
 
-        const url = this.config.url;
-        const guid = this.config.guid;
+        const self = this;
+        const config = this.configIfNewVersionIncompatibleWithEditor || this.config;
+        const url = this.configIfNewVersionIncompatibleWithEditor ? this.configIfNewVersionIncompatibleWithEditor.baseUrl : this.config.url;
+        // the restored local copy is older than the catalog version, which still waits for a newer editor
+        const bUpdateNeedsNewerEditor = config !== this.config
+            && Utils.convertPluginVersionToNumber(this.config.version || '') > Utils.convertPluginVersionToNumber(config.version || '');
 
-        return MarketplacePluginService.doInstall(url, guid, this.config).then(function (message) {
+        return MarketplacePluginService.doInstall(url, config.guid, config).then(function (message) {
             PluginCardUI.toggleLoader(false);
             if (!message || !message.guid) {
                 return;
             }
             PluginCardUI.btnRemove.classList.remove('hidden');
             PluginCardUI.btnInstall.classList.add('hidden');
-            
+            if (bUpdateNeedsNewerEditor) {
+                PluginCardUI.btnUpdate.classList.remove('hidden');
+            }
+            self._showMinVersion(self.config);
+
         });
         
     },
@@ -587,12 +601,41 @@ const PluginCard = {
             PluginCardUI.btnRemove.classList.add('hidden');
             PluginCardUI.btnUpdate.classList.add('hidden');
             PluginCardUI.btnInstall.classList.remove('hidden');
-            if (self.plugin) {
-                PluginCardUI.version.textContent = "· v" + String(self.plugin.version);
-                PluginCardUI.version.title = Utils.getTranslated("Version") + ": " + String(self.plugin.version);
+
+            if (self._catalogVersionNeedsNewerEditor() && !self.configIfNewVersionIncompatibleWithEditor) {
+                PluginCardUI.btnInstall.setAttribute('disabled', '');
+                PluginCardUI.btnInstall.setAttribute('title', Utils.getTranslatedMessage('versionWarning'));
+            } else {
+                PluginCardUI.btnInstall.removeAttribute('disabled');
+                PluginCardUI.btnInstall.removeAttribute('title');
+            }
+
+            const toInstall = self.configIfNewVersionIncompatibleWithEditor || self.plugin;
+            if (toInstall) {
+                PluginCardUI.version.textContent = "· v" + String(toInstall.version);
+                PluginCardUI.version.title = Utils.getTranslated("Version") + ": " + String(toInstall.version);
+                self._showMinVersion(toInstall);
             }
         });
         
+    },
+
+    /** @param {PluginInfo} config the version whose requirement the card shows */
+    _showMinVersion: function(config) {
+        const minVersion = config.minVersion;
+        if (minVersion) {
+            PluginCardUI.spanMinVersion.textContent = String(minVersion);
+            PluginCardUI.divMinVersion.classList.remove("hidden");
+        } else {
+            PluginCardUI.spanMinVersion.textContent = "";
+            PluginCardUI.divMinVersion.classList.add("hidden");
+        }
+    },
+
+    /** @returns {boolean} whether the catalog version requires a newer editor than this one */
+    _catalogVersionNeedsNewerEditor: function() {
+        return !!(this.plugin && this.plugin.minVersion
+            && Utils.convertPluginVersionToNumber(this.plugin.minVersion) > this.editorVersion);
     },
 
     /** @param {number} n */
