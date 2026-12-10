@@ -30,6 +30,7 @@
  * @property {boolean} bHasUpdate
  * @property {boolean} bActionDisabled
  * @property {boolean} [bOffline] - no connection: there is nothing to install from
+ * @property {PluginInfo} [configIfNewVersionIncompatibleWithEditor]
  * @property {boolean} removed
  * @property {boolean} canRemoved
  * @property {boolean} independentMode

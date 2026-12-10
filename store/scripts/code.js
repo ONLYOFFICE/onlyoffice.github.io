@@ -766,6 +766,28 @@ function updateListOfPlugins(bDirectLoad) {
 };
 
 /**
+ * @param {PluginInfo} config
+ * @returns {boolean}
+ */
+function isSupportedByEditor(config) {
+	return !config.minVersion || Utils.convertPluginVersionToNumber(config.minVersion) <= editorVersion;
+}
+
+/**
+ * The config that Install puts into the editor. The catalog version comes first, but a plugin removed in the
+ * browser comes back as it was when this editor cannot run the catalog version: the editor keeps the removed
+ * config for that. Its own minVersion is not checked, it is the copy the editor already had.
+ * @param {PluginInfo | undefined} plugin - the catalog version
+ * @param {AvailablePluginInfo | undefined} available
+ * @returns {PluginInfo}
+ */
+function getConfigToInstall(plugin, available) {
+	if (available && available.removed && (!plugin || !isSupportedByEditor(plugin)))
+		return available.obj;
+	return /** @type {PluginInfo} */(plugin || (available && available.obj));
+}
+
+/**
  * Resolves plugin and installed state for a plate.
  * @param {PluginInfo} pluginOrInstalledPlugin
  * @returns {PluginPlateState}
@@ -787,10 +809,9 @@ function _getPluginPlateState(pluginOrInstalledPlugin) {
 	}
 
 	let bNotAvailable = false;
-	const minV = config.minVersion ? Utils.convertPluginVersionToNumber(config.minVersion) : -1;
-	if (minV > editorVersion) {
+	if (!isSupportedByEditor(config)) {
 		bCheckUpdate = false;
-		bNotAvailable = true;
+		bNotAvailable = !(available && available.removed);
 	}
 
 	let bHasUpdate = false;
@@ -863,13 +884,8 @@ function onClickInstall(guid, event) {
 		UI.toggleLoader(false);
 		return;
 	}
-	let url = '';
-	if (plugin) {
-		url = plugin.url;
-	} else if (available) {
-		url = available.obj.baseUrl;
-	}
-	const config = plugin ? plugin : available && available.obj;
+	const config = getConfigToInstall(plugin, available);
+	const url = plugin && config === plugin ? plugin.url : config.baseUrl;
 	return Utils.waitForRepaint()
 		.then(function() { return MarketplacePluginService.doInstall(url, guid, config) })
 		.then(function(result) {
@@ -972,6 +988,9 @@ function onClickPluginPlate(guid) {
 		independentMode: independentMode,
 		releaseUrl: releaseUrl
 	};
+	const configToInstall = getConfigToInstall(plugin, available);
+	if (configToInstall !== config)
+		message.configIfNewVersionIncompatibleWithEditor = configToInstall;
 	if (pluginVersion > 1000005) {
 		return MarketplacePluginService.openPluginCard(message);
 	}

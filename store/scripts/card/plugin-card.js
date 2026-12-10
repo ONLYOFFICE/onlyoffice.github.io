@@ -50,6 +50,8 @@ const PluginCard = {
 	/** @type {PluginInfo} */
     // @ts-ignore
     config: null,
+	/** @type {PluginInfo | undefined} */
+    configIfNewVersionIncompatibleWithEditor: undefined,
     releaseUrl: '',
     /** @type {any} */
     PsChangelog: null,
@@ -92,6 +94,7 @@ const PluginCard = {
         this.releaseUrl = data.releaseUrl;
         // @ts-ignore
         this.config = data.plugin || (data.available && data.available.obj);
+        this.configIfNewVersionIncompatibleWithEditor = data.configIfNewVersionIncompatibleWithEditor;
         this.editorVersion = data.editorVersion;
         this.backup = data.isLocal && !data.plugin;
         this.PsChangelog = null;
@@ -535,10 +538,10 @@ const PluginCard = {
             this.onClickClose();
         }
 
-        const url = this.config.url;
-        const guid = this.config.guid;
+        const config = this.configIfNewVersionIncompatibleWithEditor || this.config;
+        const url = this.configIfNewVersionIncompatibleWithEditor ? this.configIfNewVersionIncompatibleWithEditor.baseUrl : this.config.url;
 
-        return MarketplacePluginService.doInstall(url, guid, this.config).then(function (message) {
+        return MarketplacePluginService.doInstall(url, config.guid, config).then(function (message) {
             PluginCardUI.toggleLoader(false);
             if (!message || !message.guid) {
                 return;
