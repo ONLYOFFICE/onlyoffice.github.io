@@ -1,0 +1,14 @@
+{
+	"This version of \"Plugin Manager\" is not official.": "Phiên bản \"Trình quản lý plugin\" này không chính thức.",
+	"No Internet Connection.": "Không có kết nối Internet.",
+	"Warning": "Cảnh báo",
+	"Yes": "Có",
+	"No": "Không",
+	"Do you want to completely remove this plugin?": "Bạn có muốn gỡ bỏ hoàn toàn plugin này không?",
+	"If you choose \"No\", you will be able to restore this plugin later in the marketplace.": "Nếu chọn \"Không\", bạn có thể khôi phục plugin này sau trong Trình quản lý plugin.",
+	"Enter the URL for your marketplace page here": "Nhập URL trang cửa hàng của bạn tại đây",
+	"Return to default settings": "Khôi phục cài đặt mặc định",
+	"Enter URL": "Nhập URL",
+	"Cancel": "Hủy",
+	"Be careful! Avoid using the untrusted URLs.": "Hãy cẩn thận! Tránh sử dụng các URL không đáng tin cậy."
+}

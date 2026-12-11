@@ -76,8 +76,6 @@
  * @property {string} url
  * @property {string} baseUrl
  * @property {Object<string, string>} [nameLocale]
- * @property {boolean} [bHasUpdate]
- * @property {boolean} [bUpdateNeedsNewerEditor] - the catalog has a newer version, but this editor cannot run it
  * @property {boolean} [isConnector]
  * @property {Rating} [rating]
  * @property {string} [offered]

@@ -1,0 +1,14 @@
+{
+	"This version of \"Plugin Manager\" is not official.": "\"Плагиндер менеджерінің\" бұл нұсқасы ресми емес.",
+	"No Internet Connection.": "Интернет байланысы жоқ.",
+	"Warning": "Ескерту",
+	"Yes": "Иә",
+	"No": "Жоқ",
+	"Do you want to completely remove this plugin?": "Бұл плагинді толығымен жойғыңыз келе ме?",
+	"If you choose \"No\", you will be able to restore this plugin later in the marketplace.": "\"Жоқ\" таңдасаңыз, бұл плагинді кейін Плагиндер менеджерінде қалпына келтіре аласыз.",
+	"Enter the URL for your marketplace page here": "Плагиндер дүкені бетінің URL мекенжайын осында енгізіңіз",
+	"Return to default settings": "Әдепкі параметрлерге оралу",
+	"Enter URL": "URL енгізіңіз",
+	"Cancel": "Бас тарту",
+	"Be careful! Avoid using the untrusted URLs.": "Абай болыңыз! Сенімсіз URL мекенжайларын пайдаланбаңыз."
+}
