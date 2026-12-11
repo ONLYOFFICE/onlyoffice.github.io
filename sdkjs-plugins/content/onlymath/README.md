@@ -19,6 +19,10 @@ Runs locally. OnlyMath is free. There is no service to sign up for, no account, 
 - Differentiate — define a function and then write `f'(x)` Alt+C and OnlyMath will respond `f'(x)=4x`
 - Integrate — define a function and then write `F(x)` Alt+C and OnlyMath will respond `F(x)=(2/3)x³+3x+c`. You can also integrate directly: `∫2x dx` gives `∫2x dx=x²+c`.
 - Roots of any index — `√`, `∛`, `∜` and a root with a typed index, for example `∛27=3`.
+- Limits — `lim` with `x→a`, `x→∞` or one-sided `x→2⁺`, for example `lim_(x→∞) (3x−2)/(2x+1)` Alt+C gives `=1,5`. If the limit does not exist, OnlyMath says why (for example different limits from the left and the right).
+- Vectors in 2D and 3D — define a vector with `a⃗:=(2;3)` (type `a\vec`, space, `:=`, space, `(2;3)`) and press Alt+C; it is shown as a tall column vector. Then calculate `a⃗+b⃗`, `2·a⃗`, the dot product `a⃗·b⃗`, the length `|a⃗|`, the cross product `a⃗×b⃗` (3D), `det(a⃗,b⃗)`, the perpendicular vector `a⃗̂` and the projection `b⃗_a⃗`. Points work the same way: with `P:=(1;2)` and `Q:=(4;6)`, `PQ⃗` gives the vector from P to Q.
+- Equations with vectors (Alt+L) — find an unknown that makes two vectors orthogonal (`a⃗·b⃗=0`) or parallel (`det(a⃗,b⃗)=0`, `a⃗×b⃗=o⃗`), where two lines meet (`(1;2)+t·(3;4)=(0;1)+s·(1;1)`), whether a point is on a line, and the angle between two vectors (`cos(v)=a⃗·b⃗/(|a⃗|·|b⃗|)` gives v between 0° and 180°). Alt+C on a plane equation such as `n⃗·((x;y;z)−P⃗)=0` multiplies it out to `ax+by+cz+d=0`.
+- Regression from a table — put the cursor in a table with x-values and y-values (in two rows or two columns; a first row or column of text labels is fine) and choose Regression… from the OnlyMath menu or the right-click menu. Linear, exponential, power, polynomial (degree 2–6), logarithmic, sine and logistic regression; OnlyMath writes the function `f(x)=…` and R² below the table, and `f` can then be used in calculations. The number of significant digits can be set in the panel.
 
 ## Written for Danish high school students (A-levels, upper-secondary maths)
 
@@ -61,9 +65,9 @@ As an alternative to the shortcuts, open the Plugins tab of ONLYOFFICE, click On
 
 ### Settings
 
-OnlyMath Settings — from the toolbar menu or the right-click menu — opens a side panel where you set the output precision and choose which parameter to solve for, or whether to solve in the real domain or in the complex domain. The panel also lists the functions you have defined in the document.
+OnlyMath Settings — from the toolbar menu or the right-click menu — opens the OnlyMath Panel (tabs Settings and Regression) where you set the output precision and choose which parameter to solve for, or whether to solve in the real domain or in the complex domain. The panel also lists the functions and vectors you have defined in the document.
 
-Defined functions can be cleared in the OnlyMath settings by pushing the "Undefine all" button.
+Defined functions and vectors can be cleared in the OnlyMath settings by pushing the "Undefine all" button.
 
 ## How it works
 
@@ -73,11 +77,11 @@ Expressions are evaluated by Giac/Xcas, a mature open-source computer algebra sy
 
 OnlyMath cannot draw a graph (use GeoGebra for that — you can copy your math field directly into GeoGebra).
 
-OnlyMath doesn't do any statistics, probability calculations, triangle-solve or regression (please use GeoGebra for that).
+OnlyMath doesn't do statistics beyond regression, probability calculations or triangle-solve (please use GeoGebra for that).
 
 ## Requirements
 
-ONLYOFFICE Docs 7.2 or newer. Text documents only.
+ONLYOFFICE Docs 10.0 or newer. Text documents only. The panel and messages follow the editor's language: Danish or English (English for all other languages).
 
 ## Licence
 
