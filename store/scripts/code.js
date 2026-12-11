@@ -561,8 +561,7 @@ window.addEventListener('message', function(event) {
 /** @param {any} message */
 function _onMessageInstalled(message) {
 	if (!message.guid) {
-		// somethimes we can receive such message
-		console.error('No guid in message');
+		createError(new Error('Problem with plugin installation.'));
 		UI.toggleLoader(false);
 		return;
 	}
@@ -605,7 +604,7 @@ function _onMessageInstalled(message) {
 function _onMessageUpdated(message) {
 	updateCount--;
 	if (!message.guid) {
-		// somethimes we can receive such message
+		createError(new Error('Problem with plugin update.'));
 		if (updateCount <= 0) {
 			UI.toggleLoader(false);
 		}

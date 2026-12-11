@@ -551,6 +551,7 @@ const PluginCard = {
         return MarketplacePluginService.doInstall(url, config.guid, config).then(function (message) {
             PluginCardUI.toggleLoader(false);
             if (!message || !message.guid) {
+                createError(new Error('Problem with plugin installation.'));
                 return;
             }
             PluginCardUI.btnRemove.classList.remove('hidden');
@@ -575,6 +576,7 @@ const PluginCard = {
         return MarketplacePluginService.doUpdate(guid, this.config).then(function (message) {
             PluginCardUI.toggleLoader(false);
             if (!message || !message.guid) {
+                createError(new Error('Problem with plugin update.'));
                 return;
             }
             PluginCardUI.btnUpdate.classList.add('hidden');
