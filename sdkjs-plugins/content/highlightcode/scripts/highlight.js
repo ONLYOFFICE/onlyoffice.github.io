@@ -278,6 +278,7 @@
 			text = text.replace(/<br>/g,"\n");
 			text = text.replace(/&lt;/g,"<");
 			text = text.replace(/&gt;/g,">");
+			text = text.replace(/&amp;/g,"&");
 			ChangeCode();
 		}
 
@@ -505,7 +506,7 @@
 					if (count[count.length-1] == "")
 						count.pop();
 
-				text = text.replace(/&nbsp;/g, " ");
+				text = text.replace(/ /g, " ");
 				text = text.split("%%%bpmn%%%");
 				let new_text = text[0] + count.join('\n') + text[1];
 				if (navigator.userAgent.search(/Firefox/) > 0)
