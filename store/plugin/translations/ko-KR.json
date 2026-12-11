@@ -1,0 +1,14 @@
+{
+	"This version of \"Plugin Manager\" is not official.": "이 \"플러그인 관리자\" 버전은 공식 버전이 아닙니다.",
+	"No Internet Connection.": "인터넷에 연결되어 있지 않습니다.",
+	"Warning": "경고",
+	"Yes": "예",
+	"No": "아니요",
+	"Do you want to completely remove this plugin?": "이 플러그인을 완전히 제거하시겠습니까?",
+	"If you choose \"No\", you will be able to restore this plugin later in the marketplace.": "\"아니요\"를 선택하면 나중에 플러그인 관리자에서 이 플러그인을 복원할 수 있습니다.",
+	"Enter the URL for your marketplace page here": "마켓플레이스 페이지의 URL을 입력하세요",
+	"Return to default settings": "기본 설정으로 되돌리기",
+	"Enter URL": "URL 입력",
+	"Cancel": "취소",
+	"Be careful! Avoid using the untrusted URLs.": "주의하세요! 신뢰할 수 없는 URL은 사용하지 마세요."
+}

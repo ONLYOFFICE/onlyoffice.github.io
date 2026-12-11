@@ -35,3 +35,8 @@
 ## 1.0.7
 
 * Close the plugin card on a click outside it.
+
+## 1.0.8
+
+* Add Indonesian, Kazakh, Arabic, Turkish, Polish, Korean, Vietnamese and Dutch translations.
+* Translate the plugin window title; fix the translated name not showing for Portuguese (Brazil), Albanian and Serbian; add Ukrainian.

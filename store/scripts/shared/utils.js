@@ -67,6 +67,30 @@ const Utils = {
     translate: {'Loading': 'Loading'}, // translations for current language (thouse will necessary if we don't get translation file)
     init: function() {
         switch (this.shortLang) {
+            case 'id':
+                this.translate["Loading"] = "Memuat"
+                break;
+            case 'kk':
+                this.translate["Loading"] = "Жүктелуде"
+                break;
+            case 'ar':
+                this.translate["Loading"] = "جارٍ التحميل"
+                break;
+            case 'tr':
+                this.translate["Loading"] = "Yükleniyor"
+                break;
+            case 'pl':
+                this.translate["Loading"] = "Ładowanie"
+                break;
+            case 'ko':
+                this.translate["Loading"] = "로드 중"
+                break;
+            case 'vi':
+                this.translate["Loading"] = "Đang tải"
+                break;
+            case 'nl':
+                this.translate["Loading"] = "Laden"
+                break;
             case 'ru':
                 this.translate["Loading"] = "Загрузка"
                 break;
