@@ -56,16 +56,6 @@ aside > .filter-by {
 	letter-spacing: 0.8px;
 	padding: 0px 10px 6px;
 }
-.filter-by-editor {
-	margin-bottom: 8px;
-	display: flex;
-	align-items: center;
-	padding: 0px 10px;
-	cursor: pointer;
-}
-.filter-by-editor .checkbox-container {
-	width: stretch;
-}
 .filter-by-installed {
 	display: flex;
 	flex-direction: column;
@@ -85,20 +75,6 @@ aside > .filter-by {
 		flex-shrink: 1;
 		flex-basis: 0%;
 	}
-.filter-by .checkbox-label {
-	margin-left: 12px;
-	font-size: 13px;
-	position: relative;
-	flex-grow: 1;
-}
-.filter-by .checkbox-label::before {
-	content: '';
-	position: absolute;
-	left: -36px;
-	top: -10px;
-	width: calc(100% + 46px);
-	height: calc(100% + 20px);
-}
 .filter-by>label {
 	display: flex;
 	align-items: center;
@@ -213,6 +189,113 @@ main {
 		max-width: 293px;
 		flex: 1;
 		margin-left: 16px;
+	}
+	.toolbar .editor-filter {
+		position: relative;
+		display: flex;
+		margin-left: 16px;
+	}
+	.toolbar .editor-icon {
+		width: 16px;
+		height: 16px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		flex: none;
+	}
+	.editor-switch {
+		height: 34px;
+		display: flex;
+		align-items: center;
+		white-space: nowrap;
+		cursor: pointer;
+	}
+	/* margins, not gap: IE11 has no gap in flex */
+	.editor-switch > * + *,
+	.editor-menu button > * + * {
+		margin-left: 8px;
+	}
+	.editor-menu-trigger > * + * {
+		margin-left: 6px;
+	}
+	.editor-switch input {
+		position: absolute;
+		opacity: 0;
+		width: 0px;
+		height: 0px;
+	}
+	.editor-switch .switch-track {
+		position: relative;
+		width: 28px;
+		height: 16px;
+		margin-left: 0px; /* the hidden input before it takes no room */
+		border-radius: 8px;
+		flex: none;
+		transition: background-color 0.15s;
+	}
+	.editor-switch .switch-track::after {
+		content: "";
+		position: absolute;
+		left: 2px;
+		top: 2px;
+		width: 12px;
+		height: 12px;
+		border-radius: 50%;
+		background-color: #fff;
+		transition: left 0.15s;
+	}
+	.editor-switch input:checked + .switch-track::after {
+		left: 14px;
+	}
+	.editor-switch input:focus-visible + .switch-track {
+		outline: 2px solid currentColor;
+		outline-offset: 2px;
+	}
+	.editor-switch .editor-icon {
+		display: none;
+	}
+	.editor-menu-trigger.btn-text-default {
+		min-width: 0px;
+		height: 34px;
+		display: flex;
+		align-items: center;
+		padding: 0px 8px 0px 10px;
+		white-space: nowrap;
+	}
+	.editor-menu-arrow {
+		width: 6px;
+		height: 6px;
+		margin: 0px 2px 3px 8px;
+		border-right: 1.5px solid currentColor;
+		border-bottom: 1.5px solid currentColor;
+		transform: rotate(45deg);
+		opacity: 0.6;
+	}
+	.editor-menu {
+		position: absolute;
+		top: 38px;
+		left: 0px;
+		z-index: 10;
+		min-width: 100%;
+		padding: 4px;
+		border-width: 1px;
+		border-style: solid;
+		border-radius: 4px;
+		box-shadow: 0px 2px 8px rgba(0, 0, 0, 0.15);
+	}
+	.editor-menu button {
+		width: 100%;
+		display: flex;
+		align-items: center;
+		padding: 6px 10px;
+		border: none;
+		border-radius: 3px;
+		background: transparent;
+		font: inherit;
+		font-size: 13px;
+		text-align: left;
+		white-space: nowrap;
+		cursor: pointer;
 	}
 
 	.toolbar h1 {
@@ -609,5 +692,12 @@ label.header {
 	}
 	.toolbar .search-container {
 		max-width: none;
+	}
+	.editor-switch .editor-icon {
+		display: flex;
+	}
+	.editor-switch .switch-label,
+	.editor-menu-trigger .editor-menu-name {
+		display: none;
 	}
 }

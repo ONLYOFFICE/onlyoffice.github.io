@@ -37,7 +37,8 @@ const MarketplaceStorage = {
     editorType: '',
     /** @type {number} */
     editorVersion: 0,
-    filterByCurrentEditor: localStorage.getItem('filter-by-current-editor') === 'true',
+    /** @type {'' | EditorType} the editor whose plugins the catalog shows, empty for all. Not saved: a forgotten filter would hide plugins */
+    editorFilter: '',
     /** @type {CategoryFilter} */
     categoryFilter: "onlyoffice",
     /** @type {string} */
@@ -96,14 +97,22 @@ const MarketplaceStorage = {
         }
         return this.removePluginEverywhere(AI_TOOLS_GUID);
     },
+    /**
+     * Whether the selected category is narrowed by the editor filter:
+     * what is installed or has updates is shown whatever editor it is for.
+     * @returns {boolean}
+     */
+    isEditorFilterApplied: function() {
+        return this.categoryFilter !== 'installed' && this.categoryFilter !== 'updates';
+    },
     /** 
      * @param {Array<PluginInfo>} plugins 
      * @returns {Array<PluginInfo>}
      */
     _filterPluginsByEditor: function(plugins) {
-        const editorType = this.editorType;
+        const editorType = this.editorFilter;
 
-        if (editorType && this.filterByCurrentEditor) {
+        if (editorType) {
             return plugins.filter(function(plugin) {
                 /** @type {VariationConfig[]} */
                 let variations = /** @type {VariationConfig[]} */(plugin.variations);
@@ -195,7 +204,9 @@ const MarketplaceStorage = {
             });
         }
 
-        filteredPlugins = this._filterPluginsByEditor(filteredPlugins);
+        if (this.isEditorFilterApplied()) {
+            filteredPlugins = this._filterPluginsByEditor(filteredPlugins);
+        }
 
         if (searchQuery.trim() === "") {
             return filteredPlugins;
@@ -223,11 +234,11 @@ const MarketplaceStorage = {
     },
     /** @returns {Array<PluginInfo>} */
     getInstalledPlugins: function() {
-        return this._filterPluginsByEditor(this._installedPlugins);
+        return this._installedPlugins;
     },
     /** @returns {number} */
     getNumOfInstalledPlugins: function() {
-        return this._filterPluginsByEditor(this._installedPlugins).length;
+        return this._installedPlugins.length;
     },
     /**
      * @param {PluginInfo} config
@@ -268,9 +279,9 @@ const MarketplaceStorage = {
     /** @returns {Array<PluginInfo>} */
     getPluginsToUpdate: function() {
         const self = this;
-        return this._filterPluginsByEditor(this._allPlugins.filter(function(el) {
+        return this._allPlugins.filter(function(el) {
             return self.hasUpdate(el.guid);
-        }));
+        });
     },
     /** @returns {number} the updates to install now and those that wait for a newer editor */
     getNumOfPluginsWithNewVersion: function() {
@@ -279,9 +290,9 @@ const MarketplaceStorage = {
     /** @returns {Array<PluginInfo>} the updates to install now and those that wait for a newer editor */
     getPluginsWithNewVersion: function() {
         const self = this;
-        return this._filterPluginsByEditor(this._allPlugins.filter(function(el) {
+        return this._allPlugins.filter(function(el) {
             return self._hasNewVersion(el.guid);
-        }));
+        });
     },
 
     hasAllPlugins: function() {
@@ -496,11 +507,6 @@ const MarketplaceStorage = {
         this._categories = new Map();
         this._categories.set('all', 0);
         this._categories.set('onlyoffice', 0);
-    },
-    /** @param {boolean} filterByCurrentEditor */
-    saveFilterCurrentEditorState: function(filterByCurrentEditor) {
-        this.filterByCurrentEditor = filterByCurrentEditor;
-        localStorage.setItem('filter-by-current-editor', filterByCurrentEditor.toString());
     },
     /** @param {boolean} isVisible */
     saveSidebarVisibleState: function(isVisible) {

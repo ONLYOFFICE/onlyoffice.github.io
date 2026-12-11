@@ -35,10 +35,8 @@
 	<meta charset="UTF-8">
 	<link rel="stylesheet" href="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins.css">
 	<link rel="stylesheet" href="./resources/css/styles.css">
-	<link rel="stylesheet" href="./resources/css/checkbox.css">
 	<script src="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins-ui.js"></script>
 	<script src="scripts/shared/polyfill.js" defer></script>
-	<script src="scripts/shared/checkbox.js" defer></script>
 	<script src="scripts/marketplace/storage.js" defer></script>
 	<script src="scripts/marketplace/ui.js" defer></script>
 	<script src="scripts/shared/utils.js" defer></script>
@@ -52,9 +50,6 @@
 	<body class="noselect">
 		<div id="plugins" class="plugin-store transparent">
 			<aside>
-				<div class="filter-by filter-by-editor hidden">
-					<input type="checkbox" id="filter-current-editor">
-				</div>
 				<div class="filter-by filter-by-installed">
 					<input type="radio" id="category-filter-installed" name="category-filter" value="installed">
 					<label class="installed" for="category-filter-installed">
@@ -135,6 +130,7 @@
 					<div class="selected-category">
 						<h1 class="i18n">By ONLYOFFICE</h1>
 					</div>
+					<div id="editor_filter" class="editor-filter hidden" role="group"></div>
 					<div class="search-container">
 						<div class="search">
 							<span>

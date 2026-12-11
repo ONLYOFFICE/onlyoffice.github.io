@@ -392,7 +392,6 @@ const versionsPromise = Marketplace.getEditorAndPluginVersions().then(function(v
 	}
 	if (versions.editorType) {
 		MarketplaceStorage.editorType = versions.editorType;
-		UI.showFilterByEditorType(MarketplaceStorage.filterByCurrentEditor);
 	}
 	return versions;
 });
@@ -452,6 +451,7 @@ window.onload = function() {
 		return DataFetcher.isOnline ? allPluginsPromise : null;
 	})
 	.then(function(result) {
+			showEditorFilter();
 			if (DataFetcher.isOnline) {
 				updateListOfPlugins(true);
 			} else {
@@ -476,6 +476,7 @@ window.onload = function() {
 		MarketplaceStorage.categoryFilter = category;
 		_resetSearchState();
 		updateListOfPlugins();
+		UI.setEditorFilterVisible(MarketplaceStorage.isEditorFilterApplied());
 
 		let numOfPluginsToUpdate = MarketplaceStorage.getNumOfPluginsToUpdate();
 		UI.updateToolbar(numOfPluginsToUpdate, category);
@@ -485,13 +486,30 @@ window.onload = function() {
 		MarketplaceStorage.searchQuery = query;
 		updateListOfPlugins();
 	}
-	/** @param {boolean} filterByCurrentEditor */
-	UI.onChangeCurrentEditor = function(filterByCurrentEditor) {
-        MarketplaceStorage.saveFilterCurrentEditorState(filterByCurrentEditor);
+	/** @param {'' | EditorType} editorFilter */
+	UI.onChangeEditorFilter = function(editorFilter) {
+		MarketplaceStorage.editorFilter = editorFilter;
 		updateListOfPlugins();
 		updateCategories();
 	};
 };
+
+/**
+ * The editor filter: this editor's plugins inside an editor, any editor's in a browser tab.
+ * An old host does not say which editor it is, so there is none there.
+ */
+function showEditorFilter() {
+	const editorType = MarketplaceStorage.editorType;
+	if (!editorType && !independentMode) {
+		return;
+	}
+	if (editorType) {
+		UI.showEditorSwitch(editorType, false);
+	} else {
+		UI.showEditorMenu('');
+	}
+	UI.setEditorFilterVisible(MarketplaceStorage.isEditorFilterApplied());
+}
 
 /**
  * @returns {Promise<AvailablePluginInfo[]>}
