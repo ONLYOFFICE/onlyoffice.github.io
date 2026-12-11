@@ -701,3 +701,112 @@ label.header {
 		display: none;
 	}
 }
+
+/* Right-to-left languages: mirror what is pinned to the left or right.
+   Explicit overrides, not logical properties: IE11 has none. */
+/* PerfectScrollbar places its rail from the container width in RTL and goes stale when the width
+   changes (e.g. the sidebar hides); pin the rail to the left edge instead */
+[dir="rtl"] .ps__rail-y {
+	left: 0px !important;
+	right: auto !important;
+}
+[dir="rtl"] .asc-loader-title {
+	padding-left: 0px !important;
+	padding-right: 10px !important;
+}
+[dir="rtl"] aside {
+	border-right-width: 0px;
+	border-left-width: 1px;
+	border-left-style: solid;
+}
+[dir="rtl"] #toggle-sidebar-full {
+	margin-right: 0px;
+	margin-left: 16px;
+}
+[dir="rtl"] .filter-by>label {
+	text-align: right;
+}
+[dir="rtl"] .filter-by>label > *:not(:last-child) {
+	margin-right: 0px;
+	margin-left: 10px;
+}
+[dir="rtl"] .toolbar .search-container,
+[dir="rtl"] .toolbar .editor-filter,
+[dir="rtl"] .toolbar_tools button {
+	margin-left: 0px;
+	margin-right: 16px;
+}
+[dir="rtl"] .editor-switch > * + *,
+[dir="rtl"] .editor-menu button > * + * {
+	margin-left: 0px;
+	margin-right: 8px;
+}
+[dir="rtl"] .editor-menu-trigger > * + * {
+	margin-left: 0px;
+	margin-right: 6px;
+}
+[dir="rtl"] .editor-switch .switch-track {
+	margin-right: 0px;
+}
+[dir="rtl"] .editor-switch .switch-track::after {
+	left: 14px;
+}
+[dir="rtl"] .editor-switch input:checked + .switch-track::after {
+	left: 2px;
+}
+[dir="rtl"] .editor-menu-trigger.btn-text-default {
+	padding: 0px 10px 0px 8px;
+}
+[dir="rtl"] .editor-menu-arrow {
+	margin: 0px 8px 3px 2px;
+}
+[dir="rtl"] .editor-menu {
+	left: auto;
+	right: 0px;
+}
+[dir="rtl"] .editor-menu button {
+	text-align: right;
+}
+[dir="rtl"] .toolbar .search span {
+	left: auto;
+	right: 12px;
+}
+[dir="rtl"] .toolbar .search input {
+	padding: 0px 34px 0px 12px;
+}
+[dir="rtl"] .plugin-plate .default-plugin-icon,
+[dir="rtl"] .plugin-plate .platform-icon {
+	margin-right: 0px;
+	margin-left: 8px;
+}
+[dir="rtl"] .plugin-plate .introduction > *:not(:last-child) {
+	margin-right: 0px;
+	margin-left: 12px;
+}
+[dir="rtl"] .plugin-plate .by-onlyoffice {
+	margin-right: 0px;
+	margin-left: 4px;
+}
+[dir="rtl"] .plugin-plate .management > button {
+	margin-left: 0px;
+	margin-right: auto;
+}
+[dir="rtl"] .plugin-plate .rating > *:not(:last-child) {
+	margin-right: 0px;
+	margin-left: 6px;
+}
+[dir="rtl"] .plugin-plate .stars > *:not(:last-child) {
+	margin-right: 0px;
+	margin-left: 1px;
+}
+/* icons that point to a side */
+[dir="rtl"] #toggle-sidebar-full svg,
+[dir="rtl"] .link-arrow {
+	display: inline-block;
+	transform: scaleX(-1);
+}
+@media (max-width: 800px) {
+	[dir="rtl"] main:not(.full-width) #toggle-sidebar-full {
+		margin-left: 0px;
+	}
+}

@@ -66,6 +66,7 @@ const Utils = {
     /** @type {Object<string, string>} */
     translate: {'Loading': 'Loading'}, // translations for current language (thouse will necessary if we don't get translation file)
     init: function() {
+        this._setTextDirection();
         switch (this.shortLang) {
             case 'id':
                 this.translate["Loading"] = "Memuat"
@@ -125,6 +126,11 @@ const Utils = {
                 this.translate["Loading"] = "装载量"
                 break;
         }
+    },
+    /** Mirrors the page for languages written right to left. */
+    _setTextDirection: function() {
+        const rtlLangs = ['ar', 'he', 'fa', 'ur'];
+        document.documentElement.dir = rtlLangs.indexOf(this.shortLang) !== -1 ? 'rtl' : 'ltr';
     },
     /**
      * Resolves after the browser has had a chance to paint a frame.

@@ -484,14 +484,14 @@ const UI = {
                     '" srcset="' + Utils.escapeHtml(imgSrc.srcset) + '">' +
             '</div>' +
             '<div class="name">' +
-                '<div class="plugin-name">' + Utils.escapeHtml(name) + '</div>' +
+                '<div class="plugin-name"><span dir="auto">' + Utils.escapeHtml(name) + '</span></div>' +
                 '<div class="manufacturer' + (isOfficial ? ' official' : '') + '">' +
                     (isOfficial ? '<span class="by-onlyoffice">✓</span>' : '') +
                     Utils.escapeHtml(offered) +
                 '</div>' +
             '</div>' +
             '</div>' +
-            '<div class="description">' + Utils.escapeHtml(description) + '</div>' +
+            '<div class="description"><span dir="auto">' + Utils.escapeHtml(description) + '</span></div>' +
             '<div class="management">';
 
         if (state.config.local || (state.installed && state.installed.local)) {

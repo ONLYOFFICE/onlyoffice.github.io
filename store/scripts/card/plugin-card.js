@@ -716,9 +716,10 @@ const PluginCard = {
             dots[this.slideIndex-1].className += " active";
         }
 
+        const shift = (document.documentElement.dir === 'rtl' ? 1 : -1) * (this.slideIndex - 1) * 100;
         for (i = 0; i < slides.length; i++) {
             if (slides[i]) {
-                slides[i].style.transform = "translateX(-" + (this.slideIndex - 1) * 100 + "%)";
+                slides[i].style.transform = "translateX(" + shift + "%)";
             }
         }
     },

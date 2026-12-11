@@ -367,3 +367,75 @@ a.link {
 		z-index: 1002;
 	}
 }
+
+/* Right-to-left languages: mirror what is pinned to the left or right.
+   Explicit overrides, not logical properties: IE11 has none. */
+/* PerfectScrollbar places its rail from the container width in RTL and goes stale when the width
+   changes (e.g. the sidebar hides); pin the rail to the left edge instead */
+[dir="rtl"] .ps__rail-y {
+	left: 0px !important;
+	right: auto !important;
+}
+[dir="rtl"] .asc-loader-title {
+	padding-left: 0px !important;
+	padding-right: 10px !important;
+}
+/* screenshots run right to left: "previous" sits on the right, "next" on the left;
+   the arrow glyphs turn by themselves, they are mirrored characters */
+[dir="rtl"] .pc .prev {
+	left: auto;
+	right: 5px;
+}
+[dir="rtl"] .pc .next {
+	right: auto;
+	left: 5px;
+}
+[dir="rtl"] .pc-icon {
+	margin-right: 0px;
+	margin-left: 16px;
+}
+[dir="rtl"] .pc-name {
+	margin-right: 0px;
+	margin-left: 10px;
+}
+[dir="rtl"] .pc-badge i,
+[dir="rtl"] .pc-editor-badges .platform-badge svg,
+[dir="rtl"] .pc .stars {
+	margin-right: 0px;
+	margin-left: 4px;
+}
+[dir="rtl"] .pc-editor-badges-label {
+	margin-right: 0px;
+	margin-left: 8px;
+}
+[dir="rtl"] .pc-editor-badges .editor-badge:not(:last-child) {
+	margin-right: 0px;
+	margin-left: 6px;
+}
+[dir="rtl"] .pc-editor-badges .platform-badge {
+	margin-left: 0px;
+	margin-right: 4px;
+	padding: 0 5px 0 7px;
+}
+[dir="rtl"] .pc-rating {
+	margin-right: 0px;
+	margin-left: 10px;
+}
+[dir="rtl"] .pc-rating > span:last-child {
+	margin-left: 0px;
+	margin-right: 4px;
+}
+[dir="rtl"] .pc-actions button {
+	margin-left: 0px;
+	margin-right: 8px;
+}
+@media (min-width: 721px) and (min-height: 601px) {
+	[dir="rtl"] .independent-mode .pc-header {
+		padding-right: 24px;
+		padding-left: 48px;
+	}
+	[dir="rtl"] .independent-mode .pc-close.btn-text-default {
+		right: auto;
+		left: 16px;
+	}
+}
