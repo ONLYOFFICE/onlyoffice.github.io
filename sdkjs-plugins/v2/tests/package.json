@@ -1,0 +1,14 @@
+{
+  "name": "oo-ui-v2-tests",
+  "private": true,
+  "description": "Tests of the plugin UI v2: CheckTree in Node, keyboard and aria of the components in Playwright",
+  "scripts": {
+    "test": "node --test check-tree.test.mjs && playwright test",
+    "test:unit": "node --test check-tree.test.mjs",
+    "test:browser": "playwright test",
+    "desktop-themes": "node desktop-themes.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.60.0"
+  }
+}

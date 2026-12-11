@@ -1,0 +1,2159 @@
+/*
+ * (c) Copyright Ascensio System SIA 2010-2026
+ *
+ * ONLYOFFICE plugin UI, v2: theme tokens and CSS components.
+ *
+ * Supported: Chromium 109+ (Desktop Editors 8.0+). No CSS nesting,
+ * no color-mix(), no popover or anchor positioning.
+ *
+ * Layers: author styles without a layer always win over these, so a
+ * plugin can restyle any component without !important.
+ */
+
+@layer oo.tokens, oo.base, oo.components;
+
+/* ------------------------------------------------------------------ */
+/* Tokens                                                              */
+/* ------------------------------------------------------------------ */
+
+/*
+ * Colors are named exactly as the editor's theme colors (web-apps
+ * colors-table*.less). oo-theme.js copies Asc.plugin.theme onto <html>
+ * as inline custom properties, which override everything below.
+ * The values here are fallbacks for the time before the theme arrives
+ * and for a page opened outside the editor.
+ */
+@layer oo.tokens {
+    /* Light (web-apps theme-light) */
+    :root {
+        color-scheme: light;
+
+        --background-normal: #fff;
+        --background-toolbar: #f7f7f7;
+        --background-toolbar-additional: #efefef;
+        --background-primary-dialog-button: #444;
+        --background-accent-button: #446995;
+        --background-pane: #f7f7f7;
+        --background-scrim: rgba(0, 0, 0, 0.2);
+
+        --highlight-button-hover: #e0e0e0;
+        --highlight-button-pressed: #cbcbcb;
+        --highlight-button-pressed-hover: #bababa;
+        --highlight-primary-dialog-button-hover: #1c1c1c;
+        --highlight-primary-dialog-button-pressed: #1c1c1c;
+        --highlight-text-select: #3494fb;
+
+        --border-toolbar: #cbcbcb;
+        --border-divider: #dfdfdf;
+        --border-regular-control: #949494;
+        --border-control-focus: #444444;
+        --border-button-pressed-focus: #848484;
+
+        --text-normal: #313131;
+        --text-normal-pressed: #313131;
+        --text-secondary: #636363;
+        --text-tertiary: #717171;
+        --text-link: #445799;
+        --text-link-hover: #445799;
+        --text-link-active: #445799;
+        --text-link-visited: #445799;
+        --text-inverse: #fff;
+        --text-contrast-background: #fff;
+
+        --icon-normal: #444;
+        --icon-normal-pressed: #444;
+    }
+
+    /* Dark (web-apps theme-dark): before the theme arrives, follow the OS */
+    @media (prefers-color-scheme: dark) {
+        :root:not([data-oo-theme-type]) {
+            color-scheme: dark;
+
+            --background-normal: #333;
+            --background-toolbar: #404040;
+            --background-toolbar-additional: #505050;
+            --background-primary-dialog-button: #ddd;
+            --background-accent-button: #486f9e;
+            --background-pane: #404040;
+            --background-scrim: rgba(0, 0, 0, 0.6);
+
+            --highlight-button-hover: #555;
+            --highlight-button-pressed: #707070;
+            --highlight-button-pressed-hover: #808080;
+            --highlight-primary-dialog-button-hover: #fcfcfc;
+            --highlight-primary-dialog-button-pressed: #fcfcfc;
+            --highlight-text-select: #96c8fd;
+
+            --border-toolbar: #616161;
+            --border-divider: #505050;
+            --border-regular-control: #666;
+            --border-control-focus: #ccc;
+            --border-button-pressed-focus: #ccc;
+
+            --text-normal: rgba(255, 255, 255, 0.8);
+            --text-normal-pressed: rgba(255, 255, 255, 0.8);
+            --text-secondary: rgba(255, 255, 255, 0.67);
+            --text-tertiary: rgba(255, 255, 255, 0.56);
+            --text-link: #b5e4ff;
+            --text-link-hover: #b5e4ff;
+            --text-link-active: #b5e4ff;
+            --text-link-visited: #b5e4ff;
+            --text-inverse: #333;
+            --text-contrast-background: #fff;
+
+            --icon-normal: rgba(255, 255, 255, 0.8);
+            --icon-normal-pressed: rgba(255, 255, 255, 0.8);
+        }
+    }
+
+    /* Same dark fallback when the type is known but colors are not */
+    :root[data-oo-theme-type="dark"] {
+        color-scheme: dark;
+
+        --background-normal: #333;
+        --background-toolbar: #404040;
+        --background-toolbar-additional: #505050;
+        --background-primary-dialog-button: #ddd;
+        --background-accent-button: #486f9e;
+        --background-pane: #404040;
+        --background-scrim: rgba(0, 0, 0, 0.6);
+
+        --highlight-button-hover: #555;
+        --highlight-button-pressed: #707070;
+        --highlight-button-pressed-hover: #808080;
+        --highlight-primary-dialog-button-hover: #fcfcfc;
+        --highlight-primary-dialog-button-pressed: #fcfcfc;
+        --highlight-text-select: #96c8fd;
+
+        --border-toolbar: #616161;
+        --border-divider: #505050;
+        --border-regular-control: #666;
+        --border-control-focus: #ccc;
+        --border-button-pressed-focus: #ccc;
+
+        --text-normal: rgba(255, 255, 255, 0.8);
+        --text-normal-pressed: rgba(255, 255, 255, 0.8);
+        --text-secondary: rgba(255, 255, 255, 0.67);
+        --text-tertiary: rgba(255, 255, 255, 0.56);
+        --text-link: #b5e4ff;
+        --text-link-hover: #b5e4ff;
+        --text-link-active: #b5e4ff;
+        --text-link-visited: #b5e4ff;
+        --text-inverse: #333;
+        --text-contrast-background: #fff;
+
+        --icon-normal: rgba(255, 255, 255, 0.8);
+        --icon-normal-pressed: rgba(255, 255, 255, 0.8);
+    }
+
+    /*
+     * Geometry. The editor does not send sizes to plugins, so they live
+     * here under the oo- prefix. Classic themes (Light, Classic Light,
+     * Dark, Contrast Dark, Gray) use colors-table.less; the Modern
+     * themes override them below (colors-table-white/night.less).
+     */
+    :root {
+        --oo-font-family: Arial, Helvetica, "Helvetica Neue", sans-serif;
+        --oo-font-size: 11px;
+        --oo-line-height: 1.428571429;
+
+        --oo-control-height: 22px;        /* --form-control-size, --input-height-base */
+        --oo-control-height-small: 20px;  /* --x-small-btn-size */
+        --oo-control-height-large: 30px;  /* --x-category-btn-size */
+        --oo-control-padding-x: 3px;      /* @padding-base-horizontal */
+        --oo-button-padding-x: 10px;      /* .btn-text-default.auto */
+        --oo-button-min-width: 75px;      /* .btn-text-default */
+        --oo-dialog-button-min-width: 86px; /* .dlg-btn */
+
+        --oo-radius-control: 2px;         /* --border-radius-form-control */
+        --oo-radius-button: 2px;          /* --border-radius-button-normal */
+        --oo-radius-checkbox: 2px;        /* --border-radius-checkbox */
+
+        --oo-check-size: 14px;            /* --chb-size, --rb-size */
+        --oo-radio-dot-radius: 3px;       /* --rb-check-mark-size */
+        --oo-check-gap: 8px;              /* .radiobox svg margin-right-8 */
+
+        --oo-border-width: 1px;
+        --oo-disabled-opacity: 0.4;       /* --component-disabled-opacity */
+
+        /* Not a theme color: web-apps uses @brand-danger for invalid input */
+        --oo-color-error: #d9534f;
+
+        /* --shadow-control-focus: second pixel of the focus border */
+        --oo-shadow-focus: inset 0 0 0 1px var(--border-control-focus);
+        /* --shadow-fill-input: ring of a focused text field */
+        --oo-shadow-input-focus: none;
+        /* --shadow-control-primary-pressed-focus */
+        --oo-shadow-primary-focus: inset 0 0 0 1px var(--background-normal);
+
+        /* Checkbox and radio (--chb-*, --rb-*). Classic has no hover in
+           web-apps; the darker border on hover follows the Modern themes */
+        --oo-check-border: var(--border-regular-control);
+        --oo-check-border-hover: var(--text-tertiary);
+        --oo-check-background-hover: var(--background-normal);
+
+        /* Drop-down list (combobox.less, dropdown-menu.less) */
+        --oo-dd-button-size: 12px;        /* --dd-button-size: room for the caret */
+        --oo-dd-button-padding-x: 4px;    /* --dd-button-x-padding */
+        --oo-radius-menu: 4px;            /* --border-radius-dropdown-menu */
+        --oo-menu-padding-y: 5px;         /* .dropdown-menu */
+        --oo-menu-item-padding: 5px 20px; /* .dropdown-menu li > a */
+        --oo-menu-item-line-height: 16px;
+        --oo-menu-shadow: 0 6px 12px rgba(0, 0, 0, 0.175);
+        --oo-menu-max-height: 400px;      /* .dropdown-menu.scrollable-menu */
+
+        --oo-font-size-large: 13px;       /* @font-size-large: loader text */
+        --oo-radius-large: 6px;           /* @border-radius-large: loader box */
+        --oo-radius-small: 2px;           /* @border-radius-small: list and tree box */
+        --oo-tree-indent: 16px;           /* one level of a tree */
+        --oo-tab-line-height: 2px;        /* --toolbar-tab-line-height */
+        --oo-tab-radius: 0;               /* --toolbar-tab-radius */
+
+        /* Slider (--slider-*). Classic draws the line up to the value in
+           the line's own color */
+        --oo-range-track: var(--border-regular-control);
+        --oo-range-fill: var(--border-regular-control);
+        --oo-range-track-height: 4px;
+        --oo-range-thumb-size: 12px;
+        --oo-range-thumb-border-width: 1px;
+        --oo-range-thumb-border: var(--icon-normal);
+        --oo-range-thumb: var(--background-normal);
+        --oo-range-thumb-hover: var(--background-normal);
+        --oo-range-thumb-active: var(--background-normal);
+        --oo-range-thumb-shadow: 0 0 transparent;
+    }
+
+    :root[data-oo-theme="theme-white"],
+    :root[data-oo-theme="theme-night"] {
+        --oo-font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+        --oo-font-size: 12px;
+        --oo-line-height: 1.5;
+
+        --oo-control-height: 24px;
+        --oo-control-height-small: 20px;
+        --oo-control-height-large: 32px;
+        --oo-control-padding-x: 6px;
+
+        --oo-radius-control: 4px;
+        --oo-radius-button: 4px;
+        --oo-radius-checkbox: 4px;
+
+        --oo-shadow-focus: inset 0 0 0 1px var(--border-control-focus), 0 0 0 1px var(--border-control-focus);
+        --oo-shadow-input-focus: 0 0 0 1px var(--border-control-focus);
+        --oo-shadow-primary-focus: inset 0 0 0 1px var(--background-normal), 0 0 0 1px var(--border-button-pressed-focus);
+
+        --oo-dd-button-size: 16px;
+        --oo-dd-button-padding-x: 6px;
+        --oo-radius-menu: 8px;
+        --oo-radius-small: 4px;
+        --oo-tab-line-height: 3px;
+        --oo-tab-radius: 5px;
+
+        --oo-range-thumb-size: 18px;
+        --oo-range-thumb-border-width: 3px;
+        --oo-range-thumb-border: #fff;         /* @neutral-white */
+        --oo-range-thumb-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.06), 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+    }
+
+    /* The Modern palettes are not among the colors sent to plugins */
+    :root[data-oo-theme="theme-white"] {
+        --oo-check-border: #767676;            /* @neutral-500 */
+        --oo-check-border-hover: #686868;      /* @neutral-550 */
+        --oo-check-background-hover: #f3f3f3;  /* @neutral-50 */
+
+        --oo-range-fill: #1b55c1;              /* @blue-600 */
+        --oo-range-thumb: #1b55c1;
+        --oo-range-thumb-hover: #003ba6;       /* @blue-700 */
+        --oo-range-thumb-active: #002b80;      /* @blue-800 */
+    }
+
+    :root[data-oo-theme="theme-night"] {
+        --oo-check-border: #949494;            /* @neutral-400 */
+        --oo-check-border-hover: #b2b2b2;      /* @neutral-300 */
+        --oo-check-background-hover: #585858;  /* @neutral-600 */
+
+        --oo-range-fill: #306ad9;              /* @blue-500 */
+        --oo-range-thumb: #4e8afb;             /* @blue-400 */
+        --oo-range-thumb-hover: #306ad9;
+        --oo-range-thumb-active: #1b55c1;      /* @blue-600 */
+    }
+
+    /*
+     * Forced colors (Windows high contrast): the colors become the system
+     * ones, for the parts that oo.components draws itself (see "forced
+     * colors" there); the browser paints the rest. On <body>, as the theme
+     * puts its colors on <html>.
+     */
+    @media (forced-colors: active) {
+        body {
+            --background-normal: Canvas;
+            --background-toolbar: Canvas;
+            --background-toolbar-additional: Canvas;
+            --text-normal: CanvasText;
+            --text-secondary: CanvasText;
+            --text-tertiary: GrayText;
+            --icon-normal: CanvasText;
+            --border-regular-control: CanvasText;
+            --border-divider: CanvasText;
+            --border-control-focus: Highlight;
+            /* a hovered row has no background; the cursor is outlined instead */
+            --highlight-button-hover: Canvas;
+            /* a chosen row, a pressed button, a toggle that is on, the main action */
+            --highlight-button-pressed: Highlight;
+            --highlight-button-pressed-hover: Highlight;
+            --text-normal-pressed: HighlightText;
+            --background-primary-dialog-button: Highlight;
+            --highlight-primary-dialog-button-hover: Highlight;
+            --highlight-primary-dialog-button-pressed: Highlight;
+            --text-inverse: HighlightText;
+            --border-button-pressed-focus: HighlightText;
+            --oo-check-border: CanvasText;
+            --oo-check-border-hover: Highlight;
+            --oo-check-background-hover: Canvas;
+            /* the bar of a progress, the slider's line up to the value */
+            --background-accent-button: Highlight;
+            --oo-range-track: CanvasText;
+            --oo-range-fill: Highlight;
+            --oo-range-thumb: Canvas;
+            --oo-range-thumb-hover: Canvas;
+            --oo-range-thumb-active: Highlight;
+            --oo-range-thumb-border: CanvasText;
+            --oo-range-thumb-shadow: 0 0 transparent;
+        }
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* Base                                                                */
+/* ------------------------------------------------------------------ */
+
+@layer oo.base {
+    /* Opt-in: put class="oo-ui" on <body> to get the panel look */
+    .oo-ui {
+        margin: 0;
+        background-color: var(--background-toolbar);
+        color: var(--text-normal);
+        font-family: var(--oo-font-family);
+        font-size: var(--oo-font-size);
+        line-height: var(--oo-line-height);
+    }
+
+    .oo-ui ::selection {
+        background-color: var(--highlight-text-select);
+        color: var(--text-inverse);
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* Components                                                          */
+/* ------------------------------------------------------------------ */
+
+@layer oo.components {
+
+    /* ---------------- button ---------------- */
+
+    .oo-btn {
+        box-sizing: border-box;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        height: var(--oo-control-height);
+        min-width: var(--oo-button-min-width);
+        margin: 0;
+        padding: 0 var(--oo-button-padding-x);
+        border: var(--oo-border-width) solid var(--border-regular-control);
+        border-radius: var(--oo-radius-button);
+        background-color: var(--background-normal);
+        color: var(--text-normal);
+        font-family: var(--oo-font-family);
+        font-size: var(--oo-font-size);
+        font-weight: normal;
+        line-height: 1;
+        white-space: nowrap;
+        text-decoration: none;
+        cursor: pointer;
+        outline: none;
+        user-select: none;
+        -webkit-user-select: none;
+    }
+
+    .oo-btn:hover {
+        background-color: var(--highlight-button-hover);
+    }
+
+    .oo-btn:active,
+    .oo-btn[aria-pressed="true"] {
+        background-color: var(--highlight-button-pressed);
+        border-color: var(--highlight-button-pressed);
+        color: var(--text-normal-pressed);
+    }
+
+    .oo-btn[aria-pressed="true"]:hover {
+        background-color: var(--highlight-button-pressed-hover);
+        border-color: var(--highlight-button-pressed-hover);
+    }
+
+    .oo-btn:focus-visible {
+        border-color: var(--border-control-focus);
+        box-shadow: var(--oo-shadow-focus);
+    }
+
+    .oo-btn:active:focus-visible,
+    .oo-btn[aria-pressed="true"]:focus-visible {
+        border-color: var(--border-button-pressed-focus);
+    }
+
+    /* primary: the dialog's main action (.dlg-btn.primary) */
+    .oo-btn--primary {
+        border-color: var(--background-primary-dialog-button);
+        background-color: var(--background-primary-dialog-button);
+        color: var(--text-inverse);
+        font-weight: bold;
+    }
+
+    .oo-btn--primary:hover {
+        border-color: var(--highlight-primary-dialog-button-hover);
+        background-color: var(--highlight-primary-dialog-button-hover);
+    }
+
+    .oo-btn--primary:active {
+        border-color: var(--highlight-primary-dialog-button-pressed);
+        background-color: var(--highlight-primary-dialog-button-pressed);
+        color: var(--text-inverse);
+    }
+
+    .oo-btn--primary:focus-visible,
+    .oo-btn--primary:active:focus-visible {
+        border-color: var(--border-button-pressed-focus);
+        box-shadow: var(--oo-shadow-primary-focus);
+    }
+
+    /* sizes */
+    .oo-btn--small {
+        height: var(--oo-control-height-small);
+        min-width: 0;
+        padding: 0 6px;
+    }
+
+    .oo-btn--large {
+        height: var(--oo-control-height-large);
+        padding: 0 16px;
+    }
+
+    /* dialog footer button: OK, Cancel, Apply (.dlg-btn) */
+    .oo-btn--dialog {
+        min-width: var(--oo-dialog-button-min-width);
+        font-weight: bold;
+    }
+
+    /* width follows the text instead of the 75px minimum */
+    .oo-btn--auto {
+        min-width: 0;
+    }
+
+    .oo-btn:disabled,
+    .oo-btn[aria-disabled="true"] {
+        opacity: var(--oo-disabled-opacity);
+        cursor: default;
+        pointer-events: none;
+    }
+
+    /* ---------------- input, textarea ---------------- */
+
+    .oo-input,
+    .oo-textarea {
+        box-sizing: border-box;
+        display: block;
+        width: 100%;
+        margin: 0;
+        padding: 1px var(--oo-control-padding-x);
+        border: var(--oo-border-width) solid var(--border-regular-control);
+        border-radius: var(--oo-radius-control);
+        background-color: var(--background-normal);
+        color: var(--text-normal);
+        font-family: var(--oo-font-family);
+        font-size: var(--oo-font-size);
+        line-height: var(--oo-line-height);
+        outline: none;
+        box-shadow: none;
+    }
+
+    .oo-input {
+        height: var(--oo-control-height);
+    }
+
+    .oo-textarea {
+        min-height: calc(var(--oo-control-height) * 3);
+        padding-top: 3px;
+        padding-bottom: 3px;
+        resize: vertical;
+    }
+
+    .oo-input::placeholder,
+    .oo-textarea::placeholder {
+        color: var(--text-tertiary);
+        opacity: 1;
+    }
+
+    .oo-input:hover,
+    .oo-textarea:hover {
+        border-color: var(--text-tertiary);
+    }
+
+    .oo-input:focus,
+    .oo-textarea:focus {
+        border-color: var(--border-control-focus);
+        box-shadow: var(--oo-shadow-input-focus);
+    }
+
+    .oo-input[aria-invalid="true"],
+    .oo-textarea[aria-invalid="true"],
+    .oo-input--error,
+    .oo-textarea.oo-input--error {
+        border-color: var(--oo-color-error);
+    }
+
+    .oo-input[aria-invalid="true"]:focus,
+    .oo-textarea[aria-invalid="true"]:focus,
+    .oo-input--error:focus {
+        border-color: var(--oo-color-error);
+        box-shadow: 0 0 0 1px var(--oo-color-error);
+    }
+
+    .oo-input:disabled,
+    .oo-textarea:disabled {
+        border-color: var(--border-regular-control);
+        opacity: var(--oo-disabled-opacity);
+        cursor: default;
+        user-select: none;
+    }
+
+    .oo-input[readonly],
+    .oo-textarea[readonly] {
+        background-color: var(--background-toolbar-additional);
+    }
+
+    .oo-input[readonly]:hover,
+    .oo-textarea[readonly]:hover {
+        border-color: var(--border-regular-control);
+    }
+
+    /* ---------------- number field (oo-number.js) ---------------- */
+
+    /* <oo-number><input class="oo-input" type="number"></oo-number>: the
+       editor's spinner (.spinner), two buttons of 16px in the field's end */
+    oo-number {
+        position: relative;
+        display: block;
+    }
+
+    oo-number[data-oo-ready] > input {
+        padding-inline: 3px 18px;
+    }
+
+    oo-number[data-oo-ready] > input::-webkit-inner-spin-button,
+    oo-number[data-oo-ready] > input::-webkit-outer-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+    }
+
+    .oo-number__buttons {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        inset-inline-end: var(--oo-border-width);
+        display: flex;
+        flex-direction: column;
+        border-block: var(--oo-border-width) solid transparent;
+    }
+
+    .oo-number__button {
+        position: relative;
+        flex: 1 1 0;
+        width: 16px;
+        margin: 0;
+        padding: 0;
+        border: none;
+        border-radius: 0;
+        background: none;
+        color: var(--icon-normal);
+        outline: none;
+        cursor: default;
+    }
+
+    .oo-number__button:hover {
+        background-color: var(--highlight-button-hover);
+    }
+
+    /* the arrow: a corner like the caret of a select. Where the editor puts
+       it: the one up 1px under the middle of its button, the one down
+       0.5px over it (measured in the editor in 22px and 24px fields). */
+    .oo-number__button::before {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        box-sizing: border-box;
+        width: 4px;
+        height: 4px;
+        margin: -2px 0 0 -2px;
+        border: solid 1px currentColor;
+        border-bottom: none;
+        border-right: none;
+    }
+
+    .oo-number__button--up::before {
+        transform: translateY(1px) rotate(45deg);
+    }
+
+    .oo-number__button--down::before {
+        transform: translateY(-0.5px) rotate(-135deg);
+    }
+
+    oo-number:has(> input:disabled) > .oo-number__buttons,
+    oo-number:has(> input[readonly]) > .oo-number__buttons {
+        opacity: var(--oo-disabled-opacity);
+        pointer-events: none;
+    }
+
+    /* field: label + control + hint or error message */
+    .oo-field {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        min-width: 0;
+    }
+
+    .oo-field__label {
+        color: var(--text-normal);
+    }
+
+    .oo-field__hint {
+        color: var(--text-secondary);
+    }
+
+    .oo-field__error {
+        color: var(--oo-color-error);
+    }
+
+    /* ---------------- checkbox, radio ---------------- */
+
+    /* the clickable row: <label class="oo-check"><input …><span class="oo-check__text">…</span></label> */
+    .oo-check {
+        display: inline-flex;
+        align-items: flex-start;
+        gap: var(--oo-check-gap);
+        color: var(--text-normal);
+        line-height: var(--oo-check-size);
+        cursor: pointer;
+        user-select: none;
+        -webkit-user-select: none;
+    }
+
+    .oo-check__text {
+        outline: 1px dotted transparent;
+        outline-offset: 1px;
+    }
+
+    .oo-checkbox,
+    .oo-radio {
+        -webkit-appearance: none;
+        appearance: none;
+        box-sizing: border-box;
+        position: relative;
+        flex: none;
+        width: var(--oo-check-size);
+        height: var(--oo-check-size);
+        margin: 0;
+        border: none;
+        background-color: var(--background-normal);
+        box-shadow: inset 0 0 0 var(--oo-border-width) var(--oo-check-border);
+        color: var(--text-normal);
+        cursor: pointer;
+        outline: none;
+        vertical-align: middle;
+    }
+
+    .oo-checkbox {
+        border-radius: var(--oo-radius-checkbox);
+    }
+
+    .oo-radio {
+        border-radius: 50%;
+    }
+
+    /* check mark: painted in currentColor so it follows --text-normal */
+    .oo-checkbox::before,
+    .oo-listbox__check::before,
+    .oo-tree__check::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background-color: currentColor;
+        -webkit-mask: no-repeat center / 10px 8px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 8'%3E%3Cpath d='M1 4l3 3 5-6' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3C/svg%3E");
+        mask: no-repeat center / 10px 8px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 8'%3E%3Cpath d='M1 4l3 3 5-6' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3C/svg%3E");
+        visibility: hidden;
+    }
+
+    .oo-checkbox:checked::before,
+    .oo-listbox__option[aria-selected="true"] > .oo-listbox__check::before,
+    .oo-tree__item[aria-checked="true"] > .oo-tree__check::before {
+        visibility: visible;
+    }
+
+    .oo-checkbox:indeterminate::before,
+    .oo-tree__item[aria-checked="mixed"] > .oo-tree__check::before {
+        visibility: visible;
+        -webkit-mask: none;
+        mask: none;
+        inset: 6px 3px;
+    }
+
+    .oo-radio:checked {
+        background-image: radial-gradient(circle, currentColor 0, currentColor var(--oo-radio-dot-radius), transparent calc(var(--oo-radio-dot-radius) + 0.5px));
+    }
+
+    .oo-checkbox:hover,
+    .oo-radio:hover,
+    .oo-check:hover > .oo-checkbox,
+    .oo-check:hover > .oo-radio {
+        background-color: var(--oo-check-background-hover);
+        box-shadow: inset 0 0 0 var(--oo-border-width) var(--oo-check-border-hover);
+    }
+
+    .oo-checkbox:active,
+    .oo-radio:active,
+    .oo-check:active > .oo-checkbox,
+    .oo-check:active > .oo-radio {
+        background-color: var(--highlight-button-pressed);
+    }
+
+    .oo-checkbox:focus-visible,
+    .oo-radio:focus-visible {
+        box-shadow: inset 0 0 0 var(--oo-border-width) var(--border-control-focus), var(--oo-shadow-focus);
+    }
+
+    .oo-checkbox:focus-visible + .oo-check__text,
+    .oo-radio:focus-visible + .oo-check__text {
+        outline-color: var(--border-control-focus);
+    }
+
+    .oo-checkbox:disabled,
+    .oo-radio:disabled {
+        opacity: var(--oo-disabled-opacity);
+        cursor: default;
+    }
+
+    .oo-check:has(> :disabled) {
+        cursor: default;
+    }
+
+    .oo-check:has(> :disabled) > .oo-check__text {
+        opacity: var(--oo-disabled-opacity);
+    }
+
+    .oo-check:has(> :disabled):hover > .oo-checkbox,
+    .oo-check:has(> :disabled):hover > .oo-radio,
+    .oo-check:has(> :disabled):active > .oo-checkbox,
+    .oo-check:has(> :disabled):active > .oo-radio {
+        background-color: var(--background-normal);
+        box-shadow: inset 0 0 0 var(--oo-border-width) var(--oo-check-border);
+    }
+
+    .oo-checkbox[aria-invalid="true"],
+    .oo-radio[aria-invalid="true"] {
+        box-shadow: inset 0 0 0 var(--oo-border-width) var(--oo-color-error);
+    }
+
+    /* group of radios or checkboxes */
+    .oo-check-group {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin: 0;
+        padding: 0;
+        border: none;
+        min-width: 0;
+    }
+
+    .oo-check-group--row {
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 8px 16px;
+    }
+
+    /* ---------------- select (oo-select.js) ---------------- */
+
+    oo-select {
+        position: relative;
+        display: block;
+        min-width: 0;
+        color: var(--text-normal);
+        font-family: var(--oo-font-family);
+        font-size: var(--oo-font-size);
+        line-height: var(--oo-line-height);
+    }
+
+    /* The field: the module's combobox, or the native select before and without the module */
+    .oo-select__combobox,
+    oo-select > select {
+        -webkit-appearance: none;
+        appearance: none;
+        box-sizing: border-box;
+        position: relative;
+        display: flex;
+        align-items: center;
+        width: 100%;
+        height: var(--oo-control-height);
+        margin: 0;
+        /* .combobox .form-control: 3px before the text in every theme */
+        padding-block: 1px;
+        padding-inline: 3px var(--oo-dd-button-size);
+        border: var(--oo-border-width) solid var(--border-regular-control);
+        border-radius: var(--oo-radius-control);
+        background-color: var(--background-normal);
+        color: var(--text-normal);
+        font: inherit;
+        outline: none;
+        cursor: pointer;
+        user-select: none;
+        -webkit-user-select: none;
+    }
+
+    oo-select > select[multiple] {
+        height: auto;
+        padding: 1px 0;
+    }
+
+    .oo-select__combobox:hover,
+    oo-select > select:hover {
+        border-color: var(--text-tertiary);
+    }
+
+    .oo-select__combobox:focus,
+    oo-select > select:focus,
+    .oo-select__combobox[aria-expanded="true"] {
+        border-color: var(--border-control-focus);
+        box-shadow: var(--oo-shadow-input-focus);
+    }
+
+    .oo-select__combobox[aria-invalid="true"],
+    oo-select > select[aria-invalid="true"] {
+        border-color: var(--oo-color-error);
+    }
+
+    .oo-select__combobox[aria-invalid="true"]:focus,
+    .oo-select__combobox[aria-expanded="true"][aria-invalid="true"],
+    oo-select > select[aria-invalid="true"]:focus {
+        border-color: var(--oo-color-error);
+        box-shadow: 0 0 0 1px var(--oo-color-error);
+    }
+
+    .oo-select__combobox[aria-disabled="true"],
+    oo-select > select:disabled {
+        border-color: var(--border-regular-control);
+        opacity: var(--oo-disabled-opacity);
+        cursor: default;
+    }
+
+    .oo-select__value {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
+    .oo-select__combobox--placeholder > .oo-select__value {
+        color: var(--text-tertiary);
+    }
+
+    /* the caret: a corner turned down (.btn .caret), up while open. 4px with
+       its border, as in the editor; turned down it is in the middle of the
+       field (measured in the editor: within a pixel), turned up 1.4px lower. */
+    .oo-select__caret,
+    oo-select:not([data-oo-ready]):has(> select:not([multiple]))::after {
+        content: "";
+        position: absolute;
+        top: 50%;
+        inset-inline-end: var(--oo-dd-button-padding-x);
+        box-sizing: border-box;
+        width: 4px;
+        height: 4px;
+        margin-top: -0.5px;
+        border: solid 1px var(--icon-normal);
+        border-bottom: none;
+        border-right: none;
+        transform: rotate(-135deg) translate(1px, 1px);
+        transition: transform 0.2s ease;
+        pointer-events: none;
+    }
+
+    .oo-select__combobox[aria-expanded="true"] > .oo-select__caret {
+        transform: rotate(45deg);
+    }
+
+    /* Once the module runs, the native select stays only for the value and the form */
+    oo-select[data-oo-ready] > select {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        padding: 0;
+        border: 0;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    /* ---------------- drop-down panel (oo-popup.js) ---------------- */
+
+    .oo-popup {
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: 1000;
+    }
+
+    .oo-popup[hidden] {
+        display: none;
+    }
+
+    .oo-select__panel {
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        max-width: calc(100vw - 8px);
+        padding: var(--oo-menu-padding-y) 0;
+        border: var(--oo-border-width) solid var(--border-regular-control);
+        border-radius: var(--oo-radius-menu);
+        background-color: var(--background-normal);
+        box-shadow: var(--oo-menu-shadow);
+        overflow: hidden;
+    }
+
+    .oo-select__panel[hidden] {
+        display: none;
+    }
+
+    .oo-select__search {
+        flex: none;
+        padding: 0 5px 5px;
+    }
+
+    .oo-select__list {
+        flex: 1 1 auto;
+        min-height: 0;
+        max-height: var(--oo-menu-max-height);
+        overflow-y: auto;
+    }
+
+    .oo-select__empty {
+        padding: var(--oo-menu-item-padding);
+        line-height: var(--oo-menu-item-line-height);
+        color: var(--text-secondary);
+    }
+
+    .oo-select__empty[hidden] {
+        display: none;
+    }
+
+    /* ---------------- list of options (oo-listbox.js) ---------------- */
+
+    .oo-listbox {
+        outline: none;
+    }
+
+    .oo-listbox__option {
+        display: flex;
+        align-items: center;
+        gap: var(--oo-check-gap);
+        padding: var(--oo-menu-item-padding);
+        line-height: var(--oo-menu-item-line-height);
+        color: var(--text-normal);
+        white-space: pre;
+        cursor: pointer;
+    }
+
+    .oo-listbox__group-label[hidden] {
+        display: none;
+    }
+
+    /* a long list has only the rows in view in the page;
+       .oo-listbox__space-above and __space-below stand for the others */
+    .oo-listbox--virtual {
+        position: relative;
+        overflow-anchor: none;
+    }
+
+    /* the highlighted option, kept in the page while it is scrolled away */
+    .oo-listbox__option--out-of-view {
+        position: absolute;
+        left: 0;
+        right: 0;
+    }
+
+    /* as wide as the widest row; no wider than the list */
+    .oo-listbox__space-below {
+        max-width: 100%;
+    }
+
+    /* the row at the end while there may be more options (loadMore);
+       its spinner is seen while they load */
+    .oo-listbox__more {
+        display: flex;
+        justify-content: center;
+        padding: 4px 0;
+        color: var(--text-normal);
+    }
+
+    .oo-listbox:not([aria-busy="true"]) > .oo-listbox__more > .oo-loader__spinner {
+        visibility: hidden;
+    }
+
+    .oo-listbox__text {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* an option with a second, quieter line: <option title="…"> */
+    .oo-listbox__option--described {
+        align-items: flex-start;
+    }
+
+    .oo-listbox__lines {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    .oo-listbox__description {
+        color: var(--text-secondary);
+        font-size: 11px;
+        line-height: 16px;
+        white-space: normal;
+        overflow-wrap: break-word;
+        /* wraps in the width the texts give: a long line does not widen the list */
+        contain: inline-size;
+    }
+
+    .oo-listbox__option--active {
+        background-color: var(--highlight-button-hover);
+    }
+
+    /* the chosen option of a single choice list (.combobox li.selected) */
+    .oo-listbox:not([aria-multiselectable="true"]) .oo-listbox__option[aria-selected="true"] {
+        background-color: var(--highlight-button-pressed);
+        color: var(--text-normal-pressed);
+    }
+
+    /* --text-secondary is too faint on that background (3.7:1 in theme-light) */
+    .oo-listbox:not([aria-multiselectable="true"]) .oo-listbox__option[aria-selected="true"] .oo-listbox__description {
+        color: inherit;
+    }
+
+    .oo-listbox[aria-multiselectable="true"] .oo-listbox__option {
+        padding-inline-start: 8px;
+    }
+
+    .oo-listbox__option[aria-disabled="true"] {
+        opacity: var(--oo-disabled-opacity);
+        cursor: default;
+    }
+
+    .oo-listbox__group-label {
+        padding: var(--oo-menu-item-padding);
+        padding-inline-start: 8px;
+        line-height: var(--oo-menu-item-line-height);
+        color: var(--text-secondary);
+        white-space: pre;
+        cursor: default;
+    }
+
+    /* the box of a multiple choice option, drawn like .oo-checkbox */
+    .oo-listbox__check {
+        box-sizing: border-box;
+        position: relative;
+        flex: none;
+        width: var(--oo-check-size);
+        height: var(--oo-check-size);
+        border-radius: var(--oo-radius-checkbox);
+        background-color: var(--background-normal);
+        box-shadow: inset 0 0 0 var(--oo-border-width) var(--oo-check-border);
+        color: var(--text-normal);
+    }
+
+    .oo-listbox__option--active > .oo-listbox__check {
+        box-shadow: inset 0 0 0 var(--oo-border-width) var(--oo-check-border-hover);
+    }
+
+    /* ---------------- toggle (switcher.less) ---------------- */
+
+    /* <label class="oo-check"><input type="checkbox" role="switch" class="oo-toggle"><span class="oo-check__text">…</span></label> */
+    .oo-toggle {
+        -webkit-appearance: none;
+        appearance: none;
+        box-sizing: content-box;
+        position: relative;
+        flex: none;
+        width: 30px;
+        height: 16px;
+        margin: 0;
+        border: 1px solid var(--oo-check-border);
+        border-radius: 11px;
+        background-color: var(--background-normal);
+        cursor: pointer;
+        outline: none;
+        vertical-align: middle;
+        transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .oo-toggle::before {
+        content: "";
+        position: absolute;
+        top: 2px;
+        inset-inline-start: 2px;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background-color: var(--oo-check-border);
+        transition: inset-inline-start 0.2s ease, background-color 0.2s ease;
+    }
+
+    .oo-toggle:checked {
+        border-color: var(--background-primary-dialog-button);
+        background-color: var(--background-primary-dialog-button);
+    }
+
+    .oo-toggle:checked::before {
+        inset-inline-start: 16px;
+        background-color: var(--background-normal);
+    }
+
+    .oo-toggle:not(:checked):hover,
+    .oo-check:hover > .oo-toggle:not(:checked) {
+        border-color: var(--oo-check-border-hover);
+    }
+
+    .oo-toggle:not(:checked):hover::before,
+    .oo-check:hover > .oo-toggle:not(:checked)::before {
+        background-color: var(--oo-check-border-hover);
+    }
+
+    .oo-toggle:focus-visible {
+        box-shadow: 0 0 0 1px var(--background-normal), 0 0 0 2px var(--border-control-focus);
+    }
+
+    .oo-toggle:focus-visible + .oo-check__text {
+        outline-color: var(--border-control-focus);
+    }
+
+    .oo-toggle:disabled {
+        opacity: var(--oo-disabled-opacity);
+        cursor: default;
+    }
+
+    .oo-check:has(> .oo-toggle) {
+        align-items: center;
+        line-height: inherit;
+    }
+
+    /* ---------------- slider (slider.less) ---------------- */
+
+    /*
+     * <input type="range" class="oo-range" aria-label="…">
+     * The thumb draws the line on both its sides with its border image, in
+     * the fill's color before it and the line's color after it: the value
+     * needs no script. The input cuts the line at its ends. Chromium 109
+     * draws a border image without a border only with "fill", so the middle
+     * of the image, over the thumb, is clear; each side is a wide part of the
+     * image, as a 1px part leaves a gap when stretched there.
+     */
+    .oo-range {
+        -webkit-appearance: none;
+        appearance: none;
+        box-sizing: border-box;
+        display: block;
+        width: 100%;
+        height: var(--oo-control-height);
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        border: none;
+        border-radius: var(--oo-radius-control);
+        background-color: transparent;
+        cursor: default;
+        outline: none;
+    }
+
+    .oo-range::-webkit-slider-runnable-track {
+        height: 100%;
+        border: none;
+        background: none;
+    }
+
+    .oo-range::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        box-sizing: border-box;
+        width: var(--oo-range-thumb-size);
+        height: var(--oo-range-thumb-size);
+        margin-top: calc((var(--oo-control-height) - var(--oo-range-thumb-size)) / 2);
+        border: none;
+        border-radius: 50%;
+        background-color: var(--oo-range-thumb);
+        box-shadow: inset 0 0 0 var(--oo-range-thumb-border-width) var(--oo-range-thumb-border), var(--oo-range-thumb-shadow);
+        border-image: linear-gradient(90deg, var(--oo-range-fill) 49%, transparent 49% 51%, var(--oo-range-track) 51%) 0 49% fill / calc(50% - var(--oo-range-track-height) / 2) 100vw / 0 100vw;
+    }
+
+    [dir="rtl"] .oo-range::-webkit-slider-thumb {
+        border-image-source: linear-gradient(270deg, var(--oo-range-fill) 49%, transparent 49% 51%, var(--oo-range-track) 51%);
+    }
+
+    .oo-range::-webkit-slider-thumb:hover {
+        background-color: var(--oo-range-thumb-hover);
+    }
+
+    .oo-range:active::-webkit-slider-thumb {
+        background-color: var(--oo-range-thumb-active);
+    }
+
+    .oo-range:focus-visible {
+        box-shadow: 0 0 0 1px var(--border-control-focus);
+    }
+
+    .oo-range:disabled {
+        opacity: var(--oo-disabled-opacity);
+    }
+
+    .oo-range:disabled::-webkit-slider-thumb {
+        background-color: var(--oo-range-thumb);
+    }
+
+    /* ---------------- search field ---------------- */
+
+    /* <div class="oo-search"><input type="search" class="oo-input" aria-label="Search"></div> */
+    .oo-search {
+        position: relative;
+        display: block;
+        min-width: 0;
+    }
+
+    .oo-search::before {
+        content: "";
+        position: absolute;
+        top: 50%;
+        inset-inline-start: var(--oo-control-padding-x);
+        width: 12px;
+        height: 12px;
+        margin-top: -6px;
+        background-color: var(--icon-normal);
+        -webkit-mask: no-repeat center / 12px 12px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='5' cy='5' r='4' fill='none' stroke='%23000' stroke-width='1.2'/%3E%3Cpath d='M8 8l3.5 3.5' stroke='%23000' stroke-width='1.2'/%3E%3C/svg%3E");
+        mask: no-repeat center / 12px 12px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='5' cy='5' r='4' fill='none' stroke='%23000' stroke-width='1.2'/%3E%3Cpath d='M8 8l3.5 3.5' stroke='%23000' stroke-width='1.2'/%3E%3C/svg%3E");
+        pointer-events: none;
+    }
+
+    .oo-search > .oo-input {
+        padding-inline-start: calc(var(--oo-control-padding-x) + 18px);
+    }
+
+    .oo-search:has(> .oo-input:disabled)::before {
+        opacity: var(--oo-disabled-opacity);
+    }
+
+    /* The browser's own clear button of type="search": shown while there is text, Escape does the same */
+    .oo-input[type="search"]::-webkit-search-cancel-button {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 16px;
+        height: 16px;
+        margin: 0;
+        margin-inline-end: -2px;
+        border-radius: var(--oo-radius-checkbox);
+        background-color: var(--icon-normal);
+        -webkit-mask: no-repeat center / 8px 8px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M.5.5l7 7M7.5.5l-7 7' stroke='%23000' stroke-width='1.2'/%3E%3C/svg%3E");
+        mask: no-repeat center / 8px 8px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M.5.5l7 7M7.5.5l-7 7' stroke='%23000' stroke-width='1.2'/%3E%3C/svg%3E");
+        cursor: pointer;
+        opacity: 0.8;
+    }
+
+    .oo-input[type="search"]::-webkit-search-cancel-button:hover {
+        opacity: 1;
+    }
+
+    .oo-input[type="search"]::-webkit-search-decoration {
+        -webkit-appearance: none;
+    }
+
+    /* ---------------- loader (loadmask.less) ---------------- */
+
+    /* <div class="oo-loader" role="status"><span class="oo-loader__spinner"></span><span class="oo-loader__text">Loading…</span></div> */
+    .oo-loader {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--text-normal);
+        line-height: 20px;
+    }
+
+    .oo-loader[hidden] {
+        display: none;
+    }
+
+    .oo-loader__spinner {
+        flex: none;
+        width: 20px;
+        height: 20px;
+        background-color: currentColor;
+        -webkit-mask: no-repeat center / 20px 20px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='7.25' fill='none' stroke='%23000' stroke-width='1.5' stroke-dasharray='160%25, 40%25'/%3E%3C/svg%3E");
+        mask: no-repeat center / 20px 20px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='7.25' fill='none' stroke='%23000' stroke-width='1.5' stroke-dasharray='160%25, 40%25'/%3E%3C/svg%3E");
+        animation: oo-rotation 0.8s linear infinite;
+    }
+
+    .oo-loader__text {
+        white-space: pre-wrap;
+    }
+
+    .oo-loader--large {
+        gap: 12px;
+        font-size: var(--oo-font-size-large);
+        line-height: 28px;
+    }
+
+    .oo-loader--large > .oo-loader__spinner {
+        width: 28px;
+        height: 28px;
+        -webkit-mask: no-repeat center / 28px 28px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Ccircle cx='14' cy='14' r='10.25' fill='none' stroke='%23000' stroke-width='1.5' stroke-dasharray='160%25, 40%25'/%3E%3C/svg%3E");
+        mask: no-repeat center / 28px 28px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Ccircle cx='14' cy='14' r='10.25' fill='none' stroke='%23000' stroke-width='1.5' stroke-dasharray='160%25, 40%25'/%3E%3C/svg%3E");
+    }
+
+    /* Over a whole area (.asc-loadmask): put it in a positioned container, or on <body> for the whole panel */
+    .oo-loadmask {
+        position: absolute;
+        inset: 0;
+        z-index: 900;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background-color: transparent;
+    }
+
+    body > .oo-loadmask {
+        position: fixed;
+    }
+
+    .oo-loadmask[hidden] {
+        display: none;
+    }
+
+    .oo-loadmask > .oo-loader {
+        padding: 24px;
+        border-radius: var(--oo-radius-large);
+        background-color: var(--background-loader, rgba(24, 24, 24, 0.9));
+        color: var(--text-contrast-background);
+    }
+
+    @keyframes oo-rotation {
+        from { transform: rotate(0); }
+        to { transform: rotate(360deg); }
+    }
+
+    /* ---------------- progress (upload-to-portal.less) ---------------- */
+
+    /* <progress class="oo-progress" value="30" max="100" aria-label="…"></progress>;
+       without a value a piece of the bar runs along it */
+    .oo-progress {
+        -webkit-appearance: none;
+        appearance: none;
+        box-sizing: border-box;
+        display: block;
+        width: 100%;
+        height: 4px;
+        margin: 0;
+        border: none;
+        border-radius: 2px;
+        overflow: hidden;
+        background-color: var(--border-divider);
+        background-repeat: no-repeat;
+    }
+
+    .oo-progress::-webkit-progress-bar {
+        background-color: transparent;
+    }
+
+    .oo-progress::-webkit-progress-value {
+        background-color: var(--background-accent-button);
+        transition: width 150ms linear;
+    }
+
+    .oo-progress:indeterminate {
+        background-image: linear-gradient(var(--background-accent-button), var(--background-accent-button));
+        background-size: 40% 100%;
+        animation: oo-progress-run 1.5s ease-in-out infinite;
+    }
+
+    [dir="rtl"] .oo-progress:indeterminate {
+        animation-direction: reverse;
+    }
+
+    /* the piece starts out of the bar on one side and ends out of it on the other */
+    @keyframes oo-progress-run {
+        from { background-position: -66.67% 0; }
+        to { background-position: 166.67% 0; }
+    }
+
+    /* ---------------- message ---------------- */
+
+    /*
+     * <div class="oo-message oo-message--error" role="alert">
+     *   <div class="oo-message__body"><div class="oo-message__title">…</div><div class="oo-message__text">…</div></div>
+     *   <button type="button" class="oo-message__close" aria-label="Close"></button>
+     * </div>
+     */
+    .oo-message {
+        box-sizing: border-box;
+        position: relative;
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        padding: 8px 10px;
+        border: var(--oo-border-width) solid var(--border-regular-control);
+        border-radius: var(--oo-radius-control);
+        background-color: var(--background-normal);
+        color: var(--text-normal);
+        box-shadow: var(--oo-menu-shadow);
+    }
+
+    .oo-message[hidden] {
+        display: none;
+    }
+
+    .oo-message--inline {
+        box-shadow: none;
+    }
+
+    /* the icon of the kind: drawn in its own colors in every theme */
+    .oo-message::before {
+        content: "";
+        flex: none;
+        width: 16px;
+        height: 16px;
+        margin-top: calc((1em * var(--oo-line-height) - 16px) / 2);
+        background: no-repeat center / 16px 16px;
+    }
+
+    .oo-message--info::before {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='8' fill='%233E7DE0'/%3E%3Cpath d='M7.1 7h1.8v5H7.1z' fill='%23fff'/%3E%3Ccircle cx='8' cy='4.6' r='1' fill='%23fff'/%3E%3C/svg%3E");
+    }
+
+    .oo-message--success::before {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='8' fill='%23389E4A'/%3E%3Cpath d='M4.5 8.2l2.4 2.4 4.6-5' fill='none' stroke='%23fff' stroke-width='1.6'/%3E%3C/svg%3E");
+    }
+
+    .oo-message--warning::before {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 .8l7.6 14H.4z' fill='%23F2A100'/%3E%3Cpath d='M7.2 5.5h1.6v4.8H7.2z' fill='%23fff'/%3E%3Ccircle cx='8' cy='12.3' r='.9' fill='%23fff'/%3E%3C/svg%3E");
+    }
+
+    .oo-message--error::before {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='8' fill='%23F62211'/%3E%3Cpath d='M7.1 3.2h1.8v6.2H7.1z' fill='%23fff'/%3E%3Ccircle cx='8' cy='11.9' r='1' fill='%23fff'/%3E%3C/svg%3E");
+    }
+
+    .oo-message:not([class*="oo-message--"])::before {
+        display: none;
+    }
+
+    .oo-message__body {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .oo-message__title {
+        font-weight: bold;
+    }
+
+    .oo-message__title + .oo-message__text {
+        margin-top: 2px;
+    }
+
+    .oo-message__close {
+        -webkit-appearance: none;
+        appearance: none;
+        flex: none;
+        width: 20px;
+        height: 20px;
+        margin: -2px -6px -2px 0;
+        margin-inline: 0 -6px;
+        padding: 0;
+        border: none;
+        border-radius: var(--oo-radius-button);
+        background-color: transparent;
+        color: var(--icon-normal);
+        cursor: pointer;
+        outline: none;
+    }
+
+    .oo-message__close::before {
+        content: "";
+        display: block;
+        width: 100%;
+        height: 100%;
+        background-color: currentColor;
+        -webkit-mask: no-repeat center / 8px 8px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M.5.5l7 7M7.5.5l-7 7' stroke='%23000' stroke-width='1.2'/%3E%3C/svg%3E");
+        mask: no-repeat center / 8px 8px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M.5.5l7 7M7.5.5l-7 7' stroke='%23000' stroke-width='1.2'/%3E%3C/svg%3E");
+    }
+
+    .oo-message__close:hover {
+        background-color: var(--highlight-button-hover);
+    }
+
+    .oo-message__close:active {
+        background-color: var(--highlight-button-pressed);
+    }
+
+    .oo-message__close:focus-visible {
+        box-shadow: var(--oo-shadow-focus);
+    }
+
+    /* Closing needs oo-message.js: without it the button is not shown */
+    :root:not([data-oo-message-ready]) .oo-message__close {
+        display: none;
+    }
+
+    /* ---------------- tooltip (tooltip.less), help button ---------------- */
+
+    oo-tooltip {
+        display: contents;
+    }
+
+    .oo-tooltip {
+        box-sizing: border-box;
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: 1010;
+        max-width: min(300px, calc(100vw - 8px));
+        padding: 5px 12px;
+        border: var(--oo-border-width) solid var(--border-regular-control);
+        border-radius: var(--oo-radius-control);
+        background-color: var(--background-normal);
+        background-clip: padding-box;
+        box-shadow: var(--oo-menu-shadow);
+        color: var(--text-normal);
+        font-family: var(--oo-font-family);
+        font-size: var(--oo-font-size);
+        line-height: var(--oo-line-height);
+        white-space: pre-wrap;
+        overflow-wrap: break-word;
+        text-align: start;
+        pointer-events: none;
+    }
+
+    .oo-tooltip[hidden] {
+        display: none;
+    }
+
+    /* <oo-tooltip><button type="button" class="oo-help" aria-label="Help" title="…"></button></oo-tooltip> */
+    .oo-help {
+        -webkit-appearance: none;
+        appearance: none;
+        box-sizing: border-box;
+        display: inline-flex;
+        flex: none;
+        width: 20px;
+        height: 20px;
+        margin: 0;
+        padding: 0;
+        border: none;
+        border-radius: var(--oo-radius-button);
+        background-color: transparent;
+        color: var(--icon-normal);
+        vertical-align: middle;
+        cursor: pointer;
+        outline: none;
+    }
+
+    .oo-help::before {
+        content: "";
+        width: 100%;
+        height: 100%;
+        background-color: currentColor;
+        -webkit-mask: no-repeat center / 14px 14px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Ccircle cx='7' cy='7' r='6.4' fill='none' stroke='%23000' stroke-width='1.1'/%3E%3Cpath d='M5.2 5.4a1.8 1.8 0 1 1 2.6 1.6c-.5.3-.8.6-.8 1.2v.5' fill='none' stroke='%23000' stroke-width='1.2'/%3E%3Ccircle cx='7' cy='10.4' r='.8'/%3E%3C/svg%3E");
+        mask: no-repeat center / 14px 14px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Ccircle cx='7' cy='7' r='6.4' fill='none' stroke='%23000' stroke-width='1.1'/%3E%3Cpath d='M5.2 5.4a1.8 1.8 0 1 1 2.6 1.6c-.5.3-.8.6-.8 1.2v.5' fill='none' stroke='%23000' stroke-width='1.2'/%3E%3Ccircle cx='7' cy='10.4' r='.8'/%3E%3C/svg%3E");
+    }
+
+    .oo-help:hover {
+        background-color: var(--highlight-button-hover);
+    }
+
+    .oo-help:active,
+    .oo-help.oo-help--active {
+        background-color: var(--highlight-button-pressed);
+    }
+
+    .oo-help:focus-visible {
+        box-shadow: var(--oo-shadow-focus);
+    }
+
+    .oo-help:disabled {
+        opacity: var(--oo-disabled-opacity);
+        cursor: default;
+    }
+
+    /* ---------------- tree (oo-tree.js, treeview.less) ---------------- */
+
+    /* Before the module: the nested list the tree is read from */
+    oo-tree {
+        display: block;
+        min-width: 0;
+        color: var(--text-normal);
+    }
+
+    oo-tree:not([data-oo-ready]) ul {
+        margin: 0;
+        padding-inline-start: var(--oo-tree-indent);
+        list-style: none;
+    }
+
+    oo-tree:not([data-oo-ready]) > ul {
+        padding-inline-start: 0;
+    }
+
+    /* a tree of its own on the page has the box of a list (.treeview) */
+    oo-tree.oo-tree--box,
+    oo-list {
+        box-sizing: border-box;
+        position: relative;
+        display: block;
+        overflow: auto;
+        border: var(--oo-border-width) solid var(--border-regular-control);
+        border-radius: var(--oo-radius-small);
+        background-color: var(--background-normal);
+        outline: none;
+    }
+
+    oo-tree.oo-tree--box:focus-within,
+    oo-list:focus-within {
+        border-color: var(--border-control-focus);
+        box-shadow: var(--oo-shadow-input-focus);
+    }
+
+    .oo-tree {
+        outline: none;
+    }
+
+    .oo-tree__item {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding-block: 5px;
+        padding-inline: calc(4px + (var(--oo-tree-level, 1) - 1) * var(--oo-tree-indent)) 12px;
+        line-height: var(--oo-menu-item-line-height);
+        color: var(--text-normal);
+        white-space: pre;
+        cursor: pointer;
+        user-select: none;
+        -webkit-user-select: none;
+    }
+
+    .oo-tree__item:hover,
+    .oo-tree__item--active {
+        background-color: var(--highlight-button-hover);
+    }
+
+    /* the cursor of a tree on the page is shown only while the tree has the focus */
+    .oo-tree--box:not(:focus-within) .oo-tree__item--active:not(:hover) {
+        background-color: transparent;
+    }
+
+    /* in a drop-down panel the mouse moves the cursor itself, as in a list */
+    oo-select .oo-tree__item:hover:not(.oo-tree__item--active) {
+        background-color: transparent;
+    }
+
+    .oo-tree__item[aria-selected="true"],
+    .oo-tree--box:not(:focus-within) .oo-tree__item--active[aria-selected="true"] {
+        background-color: var(--highlight-button-pressed);
+        color: var(--text-normal-pressed);
+    }
+
+    .oo-tree__item[aria-disabled="true"] {
+        opacity: var(--oo-disabled-opacity);
+        cursor: default;
+    }
+
+    /* the caret of a branch: points to the text when closed, down when open */
+    .oo-tree__caret {
+        position: relative;
+        flex: none;
+        width: 16px;
+        height: 16px;
+    }
+
+    .oo-tree__item[aria-expanded]:not([aria-busy="true"]) > .oo-tree__caret::before {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        box-sizing: content-box;
+        width: 4px;
+        height: 4px;
+        margin: -3px 0 0 -3px;
+        border: solid 1px var(--icon-normal);
+        border-bottom: none;
+        border-left: none;
+        transform: rotate(45deg);
+        transition: transform 0.15s ease;
+    }
+
+    /* the same turn of a quarter as in LTR, the other way */
+    [dir="rtl"] .oo-tree__item[aria-expanded="false"]:not([aria-busy="true"]) > .oo-tree__caret::before {
+        transform: rotate(225deg);
+    }
+
+    .oo-tree__item[aria-expanded="true"]:not([aria-busy="true"]) > .oo-tree__caret::before {
+        margin-top: -4px;
+        transform: rotate(135deg);
+    }
+
+    /* a branch whose children are loading */
+    .oo-tree__item[aria-busy="true"] > .oo-tree__caret {
+        background-color: var(--icon-normal);
+        -webkit-mask: no-repeat center / 14px 14px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='7.25' fill='none' stroke='%23000' stroke-width='2' stroke-dasharray='160%25, 40%25'/%3E%3C/svg%3E");
+        mask: no-repeat center / 14px 14px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='7.25' fill='none' stroke='%23000' stroke-width='2' stroke-dasharray='160%25, 40%25'/%3E%3C/svg%3E");
+        animation: oo-rotation 0.8s linear infinite;
+    }
+
+    /* the box of a tree with checkboxes, drawn like .oo-checkbox */
+    .oo-tree__check {
+        box-sizing: border-box;
+        position: relative;
+        flex: none;
+        width: var(--oo-check-size);
+        height: var(--oo-check-size);
+        margin-inline-end: 4px;
+        border-radius: var(--oo-radius-checkbox);
+        background-color: var(--background-normal);
+        box-shadow: inset 0 0 0 var(--oo-border-width) var(--oo-check-border);
+        color: var(--text-normal);
+    }
+
+    .oo-tree__item:hover > .oo-tree__check,
+    .oo-tree__item--active > .oo-tree__check {
+        box-shadow: inset 0 0 0 var(--oo-border-width) var(--oo-check-border-hover);
+    }
+
+    .oo-tree__text {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .oo-tree__empty {
+        padding: var(--oo-menu-item-padding);
+        line-height: var(--oo-menu-item-line-height);
+        color: var(--text-tertiary);
+    }
+
+    .oo-tree__empty[hidden] {
+        display: none;
+    }
+
+    /* ---------------- list (oo-list.js, listview.less) ---------------- */
+
+    /* <oo-list><select size="6" aria-label="…">…</select></oo-list>: the box is drawn with the tree's above */
+    oo-list {
+        flex-direction: column;
+        max-height: calc(var(--oo-list-rows, 6) * 20px + 2px);
+        overflow: hidden;
+        line-height: 16px;
+    }
+
+    oo-list[data-oo-ready] {
+        display: flex;
+    }
+
+    oo-list > .oo-listbox {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        outline: none;
+    }
+
+    oo-list > select {
+        box-sizing: border-box;
+        display: block;
+        width: 100%;
+        margin: 0;
+        padding: 0;
+        border: none;
+        background-color: transparent;
+        color: var(--text-normal);
+        font: inherit;
+        outline: none;
+    }
+
+    oo-list[data-oo-ready] > select {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    oo-list .oo-listbox__option {
+        padding: 2px 6px;
+        line-height: 16px;
+        white-space: pre-wrap;
+    }
+
+    oo-list .oo-listbox[aria-multiselectable="true"] .oo-listbox__option {
+        padding-inline-start: 6px;
+    }
+
+    oo-list .oo-listbox__group-label {
+        padding: 2px 6px;
+        line-height: 16px;
+    }
+
+    oo-list .oo-listbox__option:hover:not([aria-disabled="true"]) {
+        background-color: var(--highlight-button-hover);
+    }
+
+    /* the keyboard cursor: shown while the list has the focus */
+    oo-list .oo-listbox__option--active {
+        background-color: transparent;
+    }
+
+    oo-list:focus-within .oo-listbox__option--active {
+        box-shadow: inset 0 0 0 1px var(--border-control-focus);
+    }
+
+    oo-list .oo-listbox:not([aria-multiselectable="true"]) .oo-listbox__option[aria-selected="true"] {
+        background-color: var(--highlight-button-pressed);
+        color: var(--text-normal-pressed);
+    }
+
+    oo-list[disabled] {
+        opacity: var(--oo-disabled-opacity);
+        pointer-events: none;
+    }
+
+    /* ---------------- tabs (oo-tabs.js) ---------------- */
+
+    /*
+     * <oo-tabs>
+     *   <h3 class="oo-tabs__tab">General</h3>  <div class="oo-tabs__panel">…</div>
+     *   <h3 class="oo-tabs__tab">Advanced</h3> <div class="oo-tabs__panel">…</div>
+     * </oo-tabs>
+     * Before the module every panel is shown under its heading.
+     */
+    oo-tabs {
+        display: block;
+        min-width: 0;
+    }
+
+    oo-tabs:not([data-oo-ready]) > .oo-tabs__tab {
+        margin: 12px 0 6px;
+        font-size: inherit;
+        font-weight: bold;
+    }
+
+    oo-tabs[data-oo-ready] > .oo-tabs__tab {
+        display: none;
+    }
+
+    .oo-tabs__list {
+        display: flex;
+        align-items: stretch;
+        gap: 2px;
+        margin-bottom: 8px;
+        border-bottom: var(--oo-border-width) solid var(--border-divider);
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .oo-tabs__button {
+        -webkit-appearance: none;
+        appearance: none;
+        position: relative;
+        flex: none;
+        height: var(--oo-control-height-large);
+        margin: 0;
+        padding: 0 7px;
+        border: none;
+        border-radius: var(--oo-tab-radius) var(--oo-tab-radius) 0 0;
+        background-color: transparent;
+        color: var(--text-secondary);
+        font: inherit;
+        white-space: nowrap;
+        cursor: pointer;
+        outline: none;
+    }
+
+    /* the bold width is kept in advance, so a chosen tab does not grow */
+    .oo-tabs__button::before {
+        content: attr(data-text);
+        display: block;
+        height: 0;
+        overflow: hidden;
+        visibility: hidden;
+        font-weight: bold;
+    }
+
+    .oo-tabs__button::after {
+        content: "";
+        position: absolute;
+        bottom: 0;
+        inset-inline: 7px;
+        height: var(--oo-tab-line-height);
+        border-radius: 2px;
+        background-color: var(--text-normal);
+        opacity: 0;
+        transition: opacity 0.1s ease-in-out;
+    }
+
+    .oo-tabs__button:hover {
+        background-color: var(--highlight-button-hover);
+        color: var(--text-normal);
+    }
+
+    .oo-tabs__button[aria-selected="true"] {
+        color: var(--text-normal);
+        font-weight: bold;
+    }
+
+    .oo-tabs__button[aria-selected="true"]::after {
+        opacity: 1;
+    }
+
+    .oo-tabs__button:focus-visible {
+        box-shadow: var(--oo-shadow-focus);
+    }
+
+    .oo-tabs__button:disabled {
+        opacity: var(--oo-disabled-opacity);
+        cursor: default;
+        background-color: transparent;
+    }
+
+    .oo-tabs__panel[hidden] {
+        display: none;
+    }
+
+    .oo-tabs__panel:focus-visible {
+        outline: 1px dotted var(--border-control-focus);
+        outline-offset: 2px;
+    }
+
+    /* ---------------- section that opens (searchdialog.less) ---------------- */
+
+    /* <details class="oo-details"><summary>Search options</summary>…</details>:
+       the caret of the tree before the title */
+    .oo-details > summary {
+        display: flex;
+        align-items: center;
+        width: fit-content;
+        max-width: 100%;
+        min-height: var(--oo-control-height);
+        box-sizing: border-box;
+        padding-inline-end: 6px;
+        border-radius: var(--oo-radius-control);
+        list-style: none;
+        cursor: pointer;
+        outline: none;
+    }
+
+    .oo-details > summary::-webkit-details-marker {
+        display: none;
+    }
+
+    .oo-details > summary::before {
+        content: "";
+        flex: none;
+        box-sizing: content-box;
+        width: 4px;
+        height: 4px;
+        margin-inline: 5px 6px;
+        border: solid 1px var(--icon-normal);
+        border-bottom: none;
+        border-left: none;
+        transform: translateY(0) rotate(45deg);
+        transition: transform 0.15s ease;
+    }
+
+    /* the same turn of a quarter as in LTR, the other way */
+    [dir="rtl"] .oo-details > summary::before {
+        transform: translateY(0) rotate(225deg);
+    }
+
+    .oo-details[open] > summary::before {
+        transform: translateY(-1px) rotate(135deg);
+    }
+
+    .oo-details > summary:focus-visible {
+        box-shadow: var(--oo-shadow-focus);
+    }
+
+    /* ---------------- table (listview.less) ---------------- */
+
+    /* <table class="oo-table"><thead><tr><th>…</th></tr></thead><tbody>…</tbody></table>:
+       the box of a list and the header of the editor's tables in lists */
+    .oo-table {
+        width: 100%;
+        border: var(--oo-border-width) solid var(--border-regular-control);
+        border-collapse: separate;
+        border-spacing: 0;
+        border-radius: var(--oo-radius-small);
+        background-color: var(--background-normal);
+        color: var(--text-normal);
+        line-height: 16px;
+    }
+
+    .oo-table > caption {
+        padding-bottom: 4px;
+        color: var(--text-secondary);
+        text-align: start;
+    }
+
+    .oo-table th,
+    .oo-table td {
+        padding: 2px 6px;
+        font-weight: normal;
+        text-align: start;
+        vertical-align: top;
+    }
+
+    .oo-table > thead th {
+        padding-block: 3px;
+        border-bottom: var(--oo-border-width) solid var(--border-regular-control);
+        color: var(--text-tertiary);
+        vertical-align: bottom;
+    }
+
+    /* the name of a row, as in a table of properties */
+    .oo-table > tbody th {
+        color: var(--text-secondary);
+    }
+
+    /* ---------------- less motion ---------------- */
+
+    /* When the system asks for less motion nothing turns or slides, and the
+       spinners turn slower: they still have to say that work is going on. */
+    @media (prefers-reduced-motion: reduce) {
+        .oo-select__caret,
+        oo-select:not([data-oo-ready]):has(> select:not([multiple]))::after,
+        .oo-toggle,
+        .oo-toggle::before,
+        .oo-tree__item[aria-expanded]:not([aria-busy="true"]) > .oo-tree__caret::before,
+        .oo-details > summary::before,
+        .oo-progress::-webkit-progress-value {
+            transition: none;
+        }
+
+        .oo-loader__spinner,
+        .oo-tree__item[aria-busy="true"] > .oo-tree__caret {
+            animation-duration: 2.4s;
+        }
+
+        .oo-progress:indeterminate {
+            animation-duration: 4.5s;
+        }
+    }
+
+    /* ---------------- forced colors ---------------- */
+
+    /*
+     * In forced colors (Windows high contrast) the browser paints every
+     * background with the window's color and drops box-shadow and
+     * gradients: the boxes and marks of checkboxes, the toggle's knob,
+     * chosen rows, the icons and the focus rings would be gone, and the
+     * text on a Highlight background would get a plate of the window's
+     * color. The parts drawn that way keep their own colors here, which
+     * oo.tokens turns into the system ones; the controls whose focus is a
+     * shadow get an outline.
+     */
+    @media (forced-colors: active) {
+        .oo-btn:active,
+        .oo-btn[aria-pressed="true"],
+        .oo-btn--primary,
+        .oo-checkbox,
+        .oo-radio,
+        .oo-toggle,
+        .oo-listbox__option,
+        .oo-tree__item,
+        .oo-search::before,
+        .oo-input[type="search"]::-webkit-search-cancel-button,
+        .oo-loader__spinner,
+        .oo-message__close::before,
+        .oo-help::before,
+        .oo-tabs__button::after,
+        .oo-range,
+        .oo-progress {
+            forced-color-adjust: none;
+        }
+
+        /* a hovered button has no background either */
+        .oo-btn:hover {
+            border-color: Highlight;
+        }
+
+        /* the cursor in a list or a tree, where it is seen without forced colors */
+        .oo-listbox__option--active,
+        .oo-tree__item--active {
+            outline: 1px solid CanvasText;
+            outline-offset: -1px;
+        }
+
+        .oo-tree--box:not(:focus-within) .oo-tree__item--active:not(:hover),
+        oo-list .oo-listbox__option--active {
+            outline: none;
+        }
+
+        /* A transparent outline is drawn in forced colors: the label's one
+           waits for the focus. */
+        .oo-check__text {
+            outline-style: none;
+        }
+
+        .oo-checkbox:focus-visible + .oo-check__text,
+        .oo-radio:focus-visible + .oo-check__text,
+        .oo-toggle:focus-visible + .oo-check__text {
+            outline-style: dotted;
+        }
+
+        .oo-btn:focus-visible,
+        .oo-input:focus,
+        .oo-textarea:focus,
+        .oo-select__combobox:focus,
+        oo-select > select:focus,
+        .oo-select__combobox[aria-expanded="true"],
+        oo-tree.oo-tree--box:focus-within,
+        oo-list:focus-within,
+        .oo-message__close:focus-visible,
+        .oo-help:focus-visible,
+        .oo-tabs__button:focus-visible,
+        .oo-range:focus-visible,
+        .oo-details > summary:focus-visible {
+            outline: 2px solid Highlight;
+            outline-offset: 1px;
+        }
+
+        /* an error is not told by the border's color alone */
+        .oo-input[aria-invalid="true"],
+        .oo-textarea[aria-invalid="true"],
+        .oo-input--error,
+        .oo-select__combobox[aria-invalid="true"],
+        oo-select > select[aria-invalid="true"] {
+            border-style: dashed;
+        }
+    }
+}
