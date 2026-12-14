@@ -16,4 +16,4 @@
  *
  */
 
-export { openSalesforceAuth } from './openSalesforceAuth';
+export { openSalesforceAuth, REDIRECT_ORIGIN } from './openSalesforceAuth';

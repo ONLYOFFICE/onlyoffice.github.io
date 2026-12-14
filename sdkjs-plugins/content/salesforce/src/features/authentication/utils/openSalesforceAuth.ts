@@ -16,19 +16,33 @@
  *
  */
 
+import { isDesktopScheme } from '@utils';
+
+/**
+ * Desktop Editors return to the published oauth.html, registered as the
+ * connected app's callback: the plugin's own copy is on onlyoffice://plugin,
+ * an address the connected app would need for every user's folder.
+ */
+const PUBLISHED_REDIRECT_URI = 'https://onlyoffice.github.io/sdkjs-plugins/content/salesforce/oauth.html';
+
+const REDIRECT_URI: string = import.meta.env.VITE_REDIRECT_URI
+  ?? (isDesktopScheme ? PUBLISHED_REDIRECT_URI : new URL('../oauth.html', import.meta.url).href);
+
+/** The origin oauth.html answers from. */
+export const REDIRECT_ORIGIN = new URL(REDIRECT_URI).origin;
+
 const SALESFORCE_URLS = {
   production: 'https://login.salesforce.com',
   sandbox: 'https://test.salesforce.com',
 };
 
 export function openSalesforceAuth(clientId: string, state: string, environment: 'production' | 'sandbox' = 'production'): Window | null {
-  const redirectUri = import.meta.env.VITE_REDIRECT_URI ?? new URL('../oauth.html', import.meta.url).href;
   const baseUrl = SALESFORCE_URLS[environment];
 
   const params = new URLSearchParams({
     response_type: 'token',
     client_id: clientId,
-    redirect_uri: redirectUri,
+    redirect_uri: REDIRECT_URI,
     state,
   });
 

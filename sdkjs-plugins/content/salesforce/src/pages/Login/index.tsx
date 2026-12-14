@@ -22,7 +22,7 @@ import { useLocation } from 'preact-iso';
 import {
   Button, Label, Select, Paragraph,
 } from '@components';
-import { useAuthentication, openSalesforceAuth } from '@features/authentication';
+import { useAuthentication, openSalesforceAuth, REDIRECT_ORIGIN } from '@features/authentication';
 import type { Authentication } from '@features/authentication';
 
 import { useTranslation } from '@hooks';
@@ -46,7 +46,7 @@ export function Login() {
 
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
-      if (!pendingAuth || event.source !== pendingAuth.popup || event.origin !== window.location.origin) return;
+      if (!pendingAuth || event.source !== pendingAuth.popup || event.origin !== REDIRECT_ORIGIN) return;
 
       const params: Record<string, string> | undefined = event.data?.type === 'salesforce_auth'
         ? event.data.params

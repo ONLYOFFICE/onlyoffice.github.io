@@ -18,3 +18,10 @@
 
 export const isDesktop = window.navigator?.userAgent.toLowerCase().includes('ascdesktopeditor')
   && window.location.protocol === 'file:';
+
+/**
+ * Desktop Editors load the plugin from onlyoffice://plugin/ (config.json
+ * "onlyofficeScheme"; those without the scheme stay on file: and show
+ * the placeholder, `isDesktop`).
+ */
+export const isDesktopScheme = window.location.protocol === 'onlyoffice:';

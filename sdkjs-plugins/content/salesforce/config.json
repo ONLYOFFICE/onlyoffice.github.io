@@ -14,8 +14,9 @@
   },
 	"offered": "Ascensio System SIA",
   "guid": "asc.{64993D68-3B46-47DE-A944-8A6C1FB1C955}",
-  "version": "1.0.1",
+  "version": "1.1.0",
 	"minVersion": "7.5.0",
+  "onlyofficeScheme": true,
   "variations": [
     {
       "description": "Import data from Salesforce objects and reports into your spreadsheet, and export records back to Salesforce.",
