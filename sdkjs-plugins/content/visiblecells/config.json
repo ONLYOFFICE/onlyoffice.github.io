@@ -1,0 +1,35 @@
+{
+  "name": "Visible cells",
+  "guid": "asc.{48D11ACA-A8DF-4203-A1E3-DB3BE34C7AFB}",
+  "version": "1.0.0",
+  "minVersion": "10.0.0",
+  "offered": "Visible cells contributors",
+  "variations": [
+    {
+      "description": "Select only the visible cells of a filtered range (Alt+;, as in Excel), and paste or fill into the visible rows only, so that hidden rows stay unchanged.",
+      "url": "index.html",
+      "icons": "resources/%theme-type%(light|dark)/icon%scale%(default|*).%extension%(png)",
+      "isViewer": false,
+      "EditorsSupport": ["cell"],
+      "type": "background",
+      "isVisual": false,
+      "isModal": false,
+      "isInsideMode": false,
+      "initDataType": "none",
+      "initOnSelectionChanged": false,
+      "events": ["onContextMenuShow", "onContextMenuClick"],
+      "store": {
+        "background": {
+          "light": "#F5F5F5",
+          "dark": "#444444"
+        },
+        "icons": {
+          "light": "resources/store/icons",
+          "dark": "resources/store/icons"
+        },
+        "screenshots": ["resources/store/screenshots/screen_1.png"],
+        "categories": ["work"]
+      }
+    }
+  ]
+}
