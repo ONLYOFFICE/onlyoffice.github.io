@@ -61,7 +61,5 @@
 
 ## 2.1.0
 
-* Sign in to Mendeley in Desktop Editors without pasting a code: the sign-in opens in the system browser and returns to the plugin by itself.
+* Sign in to Mendeley in Desktop Editors: the sign-in opens in the system browser and returns to the plugin by itself.
 * Add an optional secret to the web sign-in: with it, the plugin renews access by itself instead of asking to sign in again every hour.
-* Make the sign-in state unguessable.
-* Translate the sign-in fields and messages into all plugin languages.
