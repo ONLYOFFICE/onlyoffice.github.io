@@ -33,19 +33,25 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Mendeley</title>
+    <title>WordPress</title>
 </head>
 <body spellcheck="false" class="noselect">
     <script>
         (function () {
             function parseLocation() {
                 try {
-                    var matches = document.location.href.match(new RegExp("code=([^&]*)"));
-
-                    if (matches && matches[1]) {
-                        window.opener.OAuthCallback(matches[1]);
-                    } else {
-                        window.opener.OAuthError("No token or state", document.location);
+                    var params = new URLSearchParams(document.location.search);
+                    var message = {
+                        type: "wordpress_auth",
+                        code: params.get("code"),
+                        error: params.get("error_description") || params.get("error") || "No code",
+                        state: params.get("state")
+                    };
+                    // The plugin window checks the origin, the window and the state.
+                    window.opener.postMessage(message, document.location.origin);
+                    // Desktop Editors load the plugin from onlyoffice://plugin/.
+                    if (/AscDesktopEditor/i.test(navigator.userAgent)) {
+                        window.opener.postMessage(message, "onlyoffice://plugin");
                     }
                 } finally {
                     window.close();

@@ -33,6 +33,12 @@
     var wordpress = null;
     var post = null;
     var urlProxy = 'https://plugins-services.onlyoffice.com/proxy';
+    // Desktop Editors load the plugin from onlyoffice://plugin/ (config.json
+    // "onlyofficeScheme"). WordPress can't return to that address, so the
+    // sign-in there returns to the published oauth.html, which posts the code
+    // to the plugin window (Desktop Editors 10.1 and later give it the opener).
+    var PUBLISHED_REDIRECT_URL = 'https://onlyoffice.github.io/sdkjs-plugins/content/wordpress/oauth.html';
+    var isDesktopScheme = window.location.protocol === 'onlyoffice:';
 
     OAuthError = function(error, ttt) {
         console.log(arguments);
@@ -41,20 +47,25 @@
     var clientID  = '';
     var clientSecret = '';
 
+    // The sign-in window and the state it was opened with: oauth.html must
+    // answer from that window with that state.
+    var pendingAuth = null;
+
     var authFlow = {
         authenticate: function () {
             //showLoader(true);
 
-            loginStateHash = new Date().getTime();
+            var state = crypto.randomUUID();
 
-            var link = "https://public-api.wordpress.com/oauth2/authorize?client_id=" + clientID + "&redirect_uri=" + encodeURIComponent(redirectUrl) + "&response_type=code";
+            var link = "https://public-api.wordpress.com/oauth2/authorize?client_id=" + clientID + "&redirect_uri=" + encodeURIComponent(redirectUrl) + "&response_type=code&state=" + state;
             if (window.Asc.plugin.mendeley && window.Asc.plugin.mendeley.auth) {
                 link = window.Asc.plugin.mendeley.auth();
             }
 
             var wnd = window.open(link, null, "width=500,height=700");
+            pendingAuth = wnd ? { window: wnd, state: state } : null;
             var timer = setInterval(function () {
-                if (wnd.closed) {
+                if (!wnd || wnd.closed) {
                     clearInterval(timer);
                     //showLoader(false);
                 }
@@ -96,6 +107,20 @@
         });
 
     };
+    // oauth.html posts { type: 'wordpress_auth', code | error, state }.
+    window.addEventListener('message', function (event) {
+        var data = event.data;
+        if (!data || data.type !== 'wordpress_auth') return;
+        if (!pendingAuth || event.source !== pendingAuth.window) return;
+        if (event.origin !== new URL(redirectUrl).origin) return;
+        if (data.state !== pendingAuth.state) return;
+        pendingAuth = null;
+        if (data.code) {
+            OAuthCallback(data.code);
+        } else {
+            OAuthError(data.error);
+        }
+    });
     window.Asc.plugin.init = function (html) {
         docElements = {
             configState: document.getElementById("configState"),
@@ -109,7 +134,9 @@
             loginState: document.getElementById("loginState"),
             loginBtn: document.getElementById("loginBtn"),
         };
-        redirectUrl = document.location.protocol + "//" + document.location.host + document.location.pathname.replace("index.html", "oauth.html");
+        redirectUrl = isDesktopScheme
+            ? PUBLISHED_REDIRECT_URL
+            : document.location.protocol + "//" + document.location.host + document.location.pathname.replace("index.html", "oauth.html");
         docElements.redirectConfigUrl.value = redirectUrl;
 
         $(docElements.redirectConfigUrl).focus(function(){
