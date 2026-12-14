@@ -58,28 +58,40 @@ You will need to register the application.
 
 1. Go to https://dev.mendeley.com/myapps.html.
 
-2. Fill in the form using link provided in the plugin interface as a redirect URL.
+2. Fill in the form using the link provided in the plugin interface as a redirect URL.
 
 3. Press `Generate secret` and copy it.
 
-4. Insert the Application ID into the appropriate field in the plugin interface and press `Login`.
+4. Insert the Application ID into the appropriate field in the plugin interface. Insert the secret too if you want to stay signed in (see below), then press `Login`.
 
-<!-- Desktop Editors sign-in is not released yet.
+5. Sign in to Mendeley in the window that opens. The window closes by itself.
+
+### Staying signed in
+
+The secret is optional in the web editors:
+
+* Without the secret, Mendeley gives the plugin access for one hour. After that, press `Login` again.
+* With the secret, the plugin gets a refresh token and renews its access by itself, so you sign in only once.
+
+To stop using the secret, clear the `Secret (optional)` field and press `Login`: the plugin forgets the stored secret and refresh token.
 
 ### Desktop Editors
 
-ONLYOFFICE Desktop Editors open the Mendeley sign-in page in the system browser, so the plugin uses an authorization code that you paste manually.
+ONLYOFFICE Desktop Editors need the secret.
 
 1. Register the application as described above. The redirect URL shown in the plugin is `https://onlyoffice.github.io/sdkjs-plugins/content/mendeley/oauth.html`.
 
 2. Insert both the Application ID and the secret into the plugin and press `Login`.
 
-3. Sign in to Mendeley in the browser that opens. The page shows an authorization code: press `Copy`.
+3. Sign in to Mendeley in the system browser that opens.
 
-4. Paste the code into the `Authorization code` field in the plugin and press `Confirm`.
+4. When the browser asks whether to open ONLYOFFICE Desktop Editors, allow it. The plugin signs in, and the tab it opens in Desktop Editors closes by itself. You can then close the browser page.
 
-You only need to do this once: the plugin keeps your session and renews it automatically. The Application ID and the secret are stored locally in the editor.
--->
+If Desktop Editors do not open, press `Desktop Editors did not open?` on the browser page, copy the authorization code, paste it into the `Authorization code` field in the plugin and press `Confirm`.
+
+### Security
+
+When the secret is used, the plugin stores the Application ID, the secret and the refresh token in the editor's local storage. Other plugins running in the same editor may be able to read them. If you suspect they have leaked, generate a new secret at https://dev.mendeley.com/myapps.html. The refresh token cannot be used without the current secret, and an access token already issued expires within an hour. Then insert the new secret into the plugin and press `Login`.
 
 ## Known issues
 

@@ -89,7 +89,7 @@
             color: var(--text);
             font: 13px/1.4 Consolas, "Courier New", monospace;
         }
-        #copyBtn {
+        #copyBtn, #openDesktopBtn {
             margin-top: 12px;
             width: 100%;
             padding: 8px;
@@ -98,6 +98,16 @@
             background: var(--accent);
             color: var(--accent-text);
             font-size: 14px;
+            cursor: pointer;
+        }
+        #showCodeBtn {
+            margin-top: 16px;
+            padding: 0;
+            border: 0;
+            background: none;
+            color: var(--accent);
+            font-size: 13px;
+            text-decoration: underline;
             cursor: pointer;
         }
         .hidden {
@@ -109,8 +119,12 @@
     <div id="codeState" class="hidden">
         <h1 id="title">Mendeley authorization code</h1>
         <p id="hint">Copy the code and paste it into the Mendeley plugin in ONLYOFFICE Desktop Editors. You can then close this page.</p>
-        <input id="code" type="text" readonly />
-        <button id="copyBtn" type="button">Copy</button>
+        <button id="openDesktopBtn" type="button" class="hidden">Open ONLYOFFICE Desktop Editors</button>
+        <button id="showCodeBtn" type="button" class="hidden">Desktop Editors did not open?</button>
+        <div id="manualCode">
+            <input id="code" type="text" readonly />
+            <button id="copyBtn" type="button">Copy</button>
+        </div>
     </div>
     <script>
         (function () {
@@ -139,11 +153,13 @@
                 }
             }
 
-            // The page was opened without the plugin window (Desktop Editors open it
-            // in the system browser): show the authorization code for manual input.
-            function showCode() {
-                var params = new URLSearchParams(document.location.search);
+            // Shows the authorization code to paste into the plugin by hand,
+            // where it cannot reach the plugin by itself.
+            function showCode(params, hint) {
                 var code = params.get("code");
+                if (hint) {
+                    document.getElementById("hint").textContent = hint;
+                }
                 var codeField = document.getElementById("code");
                 var copyBtn = document.getElementById("copyBtn");
 
@@ -170,12 +186,119 @@
                 document.getElementById("codeState").classList.remove("hidden");
             }
 
+            // In the system browser after the Desktop Editors sign-in: the code
+            // goes on to Desktop Editors, so the page only sees the sign-in off.
+            // Browsers do not let it close itself, the sign-in pages came
+            // before it. The code stays at hand for when the link does not open.
+            function showHandOff(params) {
+                showCode(params, "Copy the code and paste it into the Mendeley plugin. You can then close this page.");
+                document.getElementById("title").textContent = "Continue in ONLYOFFICE Desktop Editors";
+                var hint = document.getElementById("hint");
+                var manualHint = hint.textContent;
+                hint.textContent = "You are signed in to Mendeley. Let the browser open ONLYOFFICE Desktop Editors, " +
+                    "then you can close this page.";
+                var manualCode = document.getElementById("manualCode");
+                var openBtn = document.getElementById("openDesktopBtn");
+                var showCodeBtn = document.getElementById("showCodeBtn");
+                manualCode.classList.add("hidden");
+                openBtn.classList.remove("hidden");
+                showCodeBtn.classList.remove("hidden");
+                openBtn.onclick = openInDesktopEditors;
+                showCodeBtn.onclick = function () {
+                    hint.textContent = manualHint;
+                    openBtn.classList.add("hidden");
+                    showCodeBtn.classList.add("hidden");
+                    manualCode.classList.remove("hidden");
+                };
+            }
+
+            function showSent() {
+                document.getElementById("title").textContent = "Signed in to Mendeley";
+                document.getElementById("hint").textContent =
+                    "The Mendeley plugin has the authorization code. You can close this tab.";
+                document.getElementById("code").classList.add("hidden");
+                document.getElementById("copyBtn").classList.add("hidden");
+                document.getElementById("codeState").classList.remove("hidden");
+            }
+
+            // The Desktop Editors sign-in (the plugin's login page) returns
+            // here in the system browser, with the address of the plugin's own
+            // copy of this page in the state, after "_". Only that page of
+            // this plugin is let through.
+            var PLUGIN_PAGE = /^onlyoffice:\/\/plugin\/file:\/\/\/[^?#]*(%7B|\{)BE5CBF95-C0AD-4842-B157-AC40FEDD9441(%7D|\})\/oauth\.html$/i;
+
+            function getPluginPage(state) {
+                var page = state.slice(state.indexOf("_") + 1);
+                return state.indexOf("_") > 0 && PLUGIN_PAGE.test(page) ? page : "";
+            }
+
+            // Desktop Editors open "oo-office:<address>" in a tab of their own.
+            // Without "//" after the scheme: browsers read "oo-office://https://"
+            // as the host "https" and drop its colon.
+            function openInDesktopEditors() {
+                document.location.href = "oo-office:" + document.location.href;
+            }
+
+            function isInDesktopEditors() {
+                return navigator.userAgent.indexOf("AscDesktopEditor") !== -1;
+            }
+
+            // The plugin's own copy of this page, loaded from onlyoffice://plugin/
+            // (config.json "onlyofficeScheme"), has the plugin's origin: it
+            // hands the plugin the code over a channel only that origin reaches.
+            // Returns whether it could.
+            function sendCode(params) {
+                var code = params.get("code");
+                if (!code || typeof BroadcastChannel === "undefined") return false;
+                var channel = new BroadcastChannel("mendeley-auth");
+                channel.postMessage({
+                    type: "mendeley-auth-code",
+                    code: code,
+                    state: params.get("state") || ""
+                });
+                channel.close();
+                return true;
+            }
+
             window.onload = function () {
+                var params = new URLSearchParams(document.location.search);
                 var opener = getOpener();
-                if (opener) {
+                var pluginPage = getPluginPage(params.get("state") || "");
+
+                // The web sign-in returns the token after "#" to the plugin
+                // window that opened it.
+                if (opener && document.location.hash) {
                     parseLocation(opener);
+                } else if (document.location.protocol === "onlyoffice:") {
+                    // The tab Desktop Editors opened for the link closes once
+                    // the code is sent; where it may not, it says so.
+                    if (sendCode(params)) {
+                        showSent();
+                        window.close();
+                    } else {
+                        showCode(params);
+                    }
+                } else if (params.get("code") && pluginPage && isInDesktopEditors()) {
+                    document.location.replace(pluginPage + document.location.search);
+                } else if (params.get("code") && pluginPage) {
+                    showHandOff(params);
+                    openInDesktopEditors();
+                } else if (params.get("code") && opener) {
+                    // The web sign-in with the secret: the plugin that opened
+                    // this window takes the code, as it takes the token without
+                    // the secret. Not over the channel: Chrome keeps the
+                    // plugin's frame apart from this top-level page.
+                    try {
+                        opener.OAuthCallback(params.get("code"), params.get("state") || "");
+                    } finally {
+                        window.close();
+                    }
+                } else if (params.get("code") && sendCode(params)) {
+                    // Where the opener is gone, the channel may still reach it.
+                    showSent();
+                    window.close();
                 } else {
-                    showCode();
+                    showCode(params);
                 }
             };
         })();

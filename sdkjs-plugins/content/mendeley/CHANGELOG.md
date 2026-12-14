@@ -58,3 +58,10 @@
 * Show the sources the document already cites first in the search results.
 * Fix results of an earlier search appearing in the list after a new search was started.
 * Settings: the preview follows the language chosen before it is saved, the plugin opens without waiting for the list of styles, and more citation languages are offered, such as Armenian, Galician, Hindi and Malay.
+
+## 2.1.0
+
+* Sign in to Mendeley in Desktop Editors without pasting a code: the sign-in opens in the system browser and returns to the plugin by itself.
+* Add an optional secret to the web sign-in: with it, the plugin renews access by itself instead of asking to sign in again every hour.
+* Make the sign-in state unguessable.
+* Translate the sign-in fields and messages into all plugin languages.

@@ -40,8 +40,20 @@ import { InputField, Button, Message } from "@shared/components";
 import { translate } from "../services";
 import { AuthCodeFlow } from "../sdk";
 
+/**
+ * In Desktop Editors the sign-in runs in the system browser: Mendeley's bot
+ * check does not let the editors' own windows through. It returns to the
+ * published oauth.html, the web version's address too, which hands the code
+ * to Desktop Editors with an oo-office: link. They open it in a tab,
+ * and the page goes on to the plugin's own oauth.html, whose address the
+ * sign-in state carries (_getLoginState). Loaded from DESKTOP_PAGE_SCHEME
+ * (config.json "onlyofficeScheme"), that page has the plugin's origin and
+ * sends it the code over AUTH_CHANNEL_NAME.
+ */
 const DESKTOP_REDIRECT_URL =
     "https://onlyoffice.github.io/sdkjs-plugins/content/mendeley/oauth.html";
+const DESKTOP_PAGE_SCHEME = "onlyoffice://plugin/";
+const AUTH_CHANNEL_NAME = "mendeley-auth";
 
 class LoginPage {
     /**
@@ -97,6 +109,10 @@ class LoginPage {
         }
 
         this._loginStateHash = "";
+        this._waitsForCode = false;
+        this._ownOAuthPage = "";
+        /** @type {BroadcastChannel | null} */
+        this._authChannel = null;
         this._mendAppId = "";
         this._mendAppSecret = "";
 
@@ -106,21 +122,30 @@ class LoginPage {
 
     init() {
         const self = this;
-        const redirectUrl = this._isDesktop
-            ? DESKTOP_REDIRECT_URL
-            : // Relative to the page, so it works whether the address ends in
-              // index.html or, as some hosts redirect it, in the folder.
-              new URL("oauth.html", document.location.href).href;
-        this._redirectConfigField.setValue(redirectUrl);
+        // Relative to the page, so it works whether the address ends in
+        // index.html or, as some hosts redirect it, in the folder.
+        const ownOAuthPage = new URL("oauth.html", document.location.href).href;
+        // Prefixed where the editor did not load the plugin from the scheme.
+        this._ownOAuthPage = ownOAuthPage.startsWith(DESKTOP_PAGE_SCHEME)
+            ? ownOAuthPage
+            : DESKTOP_PAGE_SCHEME + ownOAuthPage;
+        this._redirectConfigField.setValue(
+            this._isDesktop ? DESKTOP_REDIRECT_URL : ownOAuthPage,
+        );
 
         this._addEventListeners();
 
         this._mendAppId = localStorage.getItem("mendAppId") || "";
-        if (this._isDesktop) {
-            this._appSecretWrapper.classList.remove("hidden");
-            this._mendAppSecret = localStorage.getItem("mendAppSecret") || "";
-            this._appSecretField.setValue(this._mendAppSecret);
+        // Desktop Editors need the secret. On the web it is up to the user:
+        // without it the sign-in returns a token for an hour, as it always
+        // did; with it, a code the plugin exchanges for tokens it renews.
+        this._appSecretWrapper.classList.remove("hidden");
+        if (!this._isDesktop) {
+            const label = this._appSecretWrapper.querySelector("span");
+            if (label) label.textContent = "Secret (optional)";
         }
+        this._mendAppSecret = localStorage.getItem("mendAppSecret") || "";
+        this._appSecretField.setValue(this._mendAppSecret);
 
         const triggers = {
             /**
@@ -173,6 +198,9 @@ class LoginPage {
     }
 
     /**
+     * What the web sign-in window hands back: an error without the state,
+     * or else what this sign-in waits for, a token (signed in without the
+     * secret) or a code to exchange (with it).
      * @param {string} answer
      * @param {string} [state]
      */
@@ -181,11 +209,16 @@ class LoginPage {
             this._loginMessage.show(translate(answer));
             return false;
         }
-        if (state != this._loginStateHash) {
+        const stamp = this._waitsForCode ? state.split("_")[0] : state;
+        if (stamp != this._loginStateHash) {
             this._loginMessage.show(
                 translate("State validation failed. Possible CSRF attack."),
             );
             return false;
+        }
+        if (this._waitsForCode) {
+            this._signInWithCode(answer, state);
+            return true;
         }
         this._saveToken(answer);
         this._onAuthorized();
@@ -255,6 +288,12 @@ class LoginPage {
             }
             self._confirmAuthCode();
         });
+        if (typeof BroadcastChannel !== "undefined") {
+            this._authChannel = new BroadcastChannel(AUTH_CHANNEL_NAME);
+            this._authChannel.onmessage = function (event) {
+                self._onAuthCodeMessage(event.data);
+            };
+        }
         this._logoutLink.onclick = function (e) {
             document.cookie = "mendToken=; max-age=0";
             localStorage.removeItem("mendToken");
@@ -327,14 +366,18 @@ class LoginPage {
             return;
         }
 
-        if (this._isDesktop) {
+        if (this._isDesktop || this._appSecretField.getValue()) {
             this._authenticateWithCode();
             return;
         }
+        // signing in without the secret again: what it left would renew a
+        // sign-in the user no longer wants
+        this._mendAppSecret = "";
+        localStorage.removeItem("mendAppSecret");
+        localStorage.removeItem("mendRefreshToken");
 
-        this._showLoader();
-
-        this._loginStateHash = new Date().getTime().toString();
+        this._loginStateHash = this._createLoginStamp();
+        this._waitsForCode = false;
 
         const link =
             "https://api.mendeley.com/oauth/authorize?client_id=" +
@@ -344,17 +387,7 @@ class LoginPage {
             "&response_type=token&scope=all&state=" +
             this._loginStateHash;
 
-        const wnd = window.open(link, undefined, "width=500,height=700");
-        if (!wnd) {
-            this._hideLoader();
-            return;
-        }
-        var timer = setInterval(() => {
-            if (!wnd || wnd.closed) {
-                clearInterval(timer);
-                this._hideLoader();
-            }
-        }, 500);
+        this._openSignInWindow(link);
     }
 
     _authenticateWithCode() {
@@ -366,14 +399,98 @@ class LoginPage {
         this._mendAppSecret = secret;
         localStorage.setItem("mendAppSecret", secret);
 
-        this._loginStateHash = new Date().getTime().toString();
+        this._loginStateHash = this._createLoginStamp();
+        this._waitsForCode = true;
+        // On the web the sign-in window hands the code to its opener
+        // (window.OAuthCallback, onAuthCallback): Chrome keeps a frame's
+        // channel apart from the same origin's top-level pages.
+        if (!this._isDesktop) {
+            this._openSignInWindow(
+                this._getAuthCodeFlow().getAuthorizeUrl(this._loginStateHash),
+            );
+            return;
+        }
+        // Without a size Desktop Editors open it in the system browser.
+        // Where the code cannot come back, the page shows it to paste by hand.
         window.open(
-            this._getAuthCodeFlow().getAuthorizeUrl(this._loginStateHash),
+            this._getAuthCodeFlow().getAuthorizeUrl(this._getLoginState()),
+            "_blank",
         );
 
         this._authCodeField.clear();
         this._authCodeWrapper.classList.remove("hidden");
         this._authCodeField.focus();
+    }
+
+    /**
+     * Opens the web sign-in in a window of its own, the login controls off
+     * until it closes.
+     * @param {string} url
+     */
+    _openSignInWindow(url) {
+        this._showLoader();
+        const wnd = window.open(url, undefined, "width=500,height=700");
+        if (!wnd) {
+            this._hideLoader();
+            return;
+        }
+        const timer = setInterval(() => {
+            if (wnd.closed) {
+                clearInterval(timer);
+                this._hideLoader();
+            }
+        }, 500);
+    }
+
+    /**
+     * A stamp for a new sign-in that a page cannot guess: the state the
+     * sign-in returns must carry it.
+     * @returns {string}
+     */
+    _createLoginStamp() {
+        const bytes = new Uint8Array(16);
+        crypto.getRandomValues(bytes);
+        let stamp = "";
+        for (let i = 0; i < bytes.length; i++) {
+            stamp += ("0" + bytes[i].toString(16)).slice(-2);
+        }
+        return stamp;
+    }
+
+    /**
+     * The sign-in's state: its stamp, then, after "_", the address of the
+     * plugin's own oauth.html, where the published page sends the code.
+     * @returns {string}
+     */
+    _getLoginState() {
+        return this._loginStateHash + "_" + this._ownOAuthPage;
+    }
+
+    /**
+     * The code the plugin's oauth.html sends over a channel only pages of
+     * the plugin's origin reach.
+     * @param {any} data
+     */
+    _onAuthCodeMessage(data) {
+        if (!data || data.type !== "mendeley-auth-code") return;
+        this._signInWithCode(data.code, data.state);
+    }
+
+    /**
+     * Signs in with the code the sign-in returned, from oauth.html: over
+     * the channel, or on the web through onAuthCallback. Accepted only for
+     * the sign-in this page started. Only the stamp is compared: the
+     * address after it may come back spelled differently.
+     * @param {any} code
+     * @param {any} state
+     */
+    _signInWithCode(code, state) {
+        if (typeof code !== "string" || typeof state !== "string") return;
+        if (!this._loginStateHash || state.split("_")[0] !== this._loginStateHash) return;
+
+        this._loginStateHash = "";
+        this._authCodeField.setValue(code);
+        this._confirmAuthCode();
     }
 
     _confirmAuthCode() {
@@ -421,7 +538,6 @@ class LoginPage {
     /** @returns {boolean} */
     _hasRefreshToken() {
         return (
-            this._isDesktop &&
             !!this._mendAppSecret &&
             !!localStorage.getItem("mendRefreshToken")
         );

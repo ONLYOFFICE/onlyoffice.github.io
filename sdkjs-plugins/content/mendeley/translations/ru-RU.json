@@ -18,6 +18,7 @@
 	"Application ID is empty": "Поле Application ID пустое",
 	"Application ID": "Application ID",
 	"Secret": "Секрет",
+	"Secret (optional)": "Секрет (необязательно)",
 	"Secret is empty": "Поле секрета пустое",
 	"Sign in to Mendeley in the opened browser, then copy the authorization code and paste it below.": "Войдите в Mendeley в открывшемся браузере, затем скопируйте код авторизации и вставьте его ниже.",
 	"Authorization code": "Код авторизации",

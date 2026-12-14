@@ -61,7 +61,7 @@ import "../styles.css";
  * released yet: until then the plugin tells desktop users it is web-only.
  * The sign-in code stays in LoginPage; turn this on to ship it.
  */
-const DESKTOP_SIGN_IN_ENABLED = false;
+const DESKTOP_SIGN_IN_ENABLED = true;
 
 (function () {
     const displayNoneClass = "hidden";
@@ -73,7 +73,12 @@ const DESKTOP_SIGN_IN_ENABLED = false;
                 .indexOf("ascdesktopeditor") < 0
         )
             return false;
-        if (window.location && window.location.protocol == "file:") return true;
+        if (
+            window.location &&
+            (window.location.protocol == "file:" ||
+                window.location.protocol == "onlyoffice:")
+        )
+            return true;
         const src = window.document.currentScript
             ? window.document.currentScript.getAttribute("src")
             : "";

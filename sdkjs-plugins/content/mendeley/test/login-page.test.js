@@ -86,3 +86,202 @@ describe("LoginPage copy button", () => {
         warn.mockRestore();
     });
 });
+
+/**
+ * Stubs window.open, the token request and BroadcastChannel (happy-dom's
+ * does not deliver); returns what they saw and a way to send over the channel.
+ */
+function stubSignIn() {
+    const seen = {
+        /** @type {string[]} */ opened: [],
+        /** @type {Array<{url: string, body: string}>} */ tokenRequests: [],
+        /** @param {any} data */
+        send(data) { listeners.forEach((listener) => listener({ data })); },
+    };
+    /** @type {Array<(event: {data: any}) => void>} */
+    const listeners = [];
+    window.open = (url, target, features) => {
+        seen.opened.push(String(url) + " | " + target + " | " + features);
+        return /** @type {any} */ ({ closed: false });
+    };
+    globalThis.fetch = /** @type {any} */ (async (url, init) => {
+        seen.tokenRequests.push({ url: String(url), body: String(init.body) });
+        return { ok: true, json: async () => ({ access_token: "A", refresh_token: "R", expires_in: 3600 }) };
+    });
+    globalThis.BroadcastChannel = /** @type {any} */ (class {
+        /** @param {string} name */
+        constructor(name) {
+            this.name = name;
+            /** @type {((event: {data: any}) => void) | null} */
+            this.onmessage = null;
+            const self = this;
+            listeners.push((event) => {
+                if (self.name === "mendeley-auth" && self.onmessage) self.onmessage(event);
+            });
+        }
+        close() {}
+    });
+    return seen;
+}
+
+/**
+ * Fills the login form and presses Login.
+ * @param {string} pluginUrl
+ * @param {boolean} isDesktop
+ * @param {string} secret
+ */
+function pressLogin(pluginUrl, isDesktop, secret) {
+    window.happyDOM.setURL(pluginUrl);
+    const page = new LoginPage(/** @type {any} */ ({ openMain() {}, openLogin() {} }), isDesktop);
+    page.init();
+    /** @type {HTMLInputElement} */ (document.getElementById("appIdField")).value = "123";
+    /** @type {HTMLInputElement} */ (document.getElementById("appSecretField")).value = secret;
+    /** @type {HTMLElement} */ (document.getElementById("loginBtn")).click();
+    return page;
+}
+
+describe("LoginPage web sign-in", () => {
+    const PAGE = "https://onlyoffice.github.io/sdkjs-plugins/content/mendeley/";
+    /** @type {ReturnType<typeof stubSignIn>} */
+    let seen;
+    beforeEach(() => {
+        localStorage.clear();
+        seen = stubSignIn();
+    });
+
+    it("signs in for a token, as before, without a secret", () => {
+        pressLogin(PAGE + "index.html", false, "");
+        const url = new URL(seen.opened[0].split(" | ")[0]);
+        expect(url.searchParams.get("response_type")).toBe("token");
+        expect(url.searchParams.get("state")).toMatch(/^[0-9a-f]{32}$/);
+        expect(seen.opened[0]).toContain(" | width=500,height=700");
+    });
+
+    it("signs in for a code with a secret, and keeps a refresh token", async () => {
+        pressLogin(PAGE + "index.html", false, "secret");
+        const url = new URL(seen.opened[0].split(" | ")[0]);
+        expect(url.searchParams.get("response_type")).toBe("code");
+        expect(url.searchParams.get("redirect_uri")).toBe(PAGE + "oauth.html");
+        const state = url.searchParams.get("state");
+        expect(state).toMatch(/^[0-9a-f]{32}$/);
+
+        seen.send({ type: "mendeley-auth-code", code: "WEBCODE", state });
+
+        await vi.waitFor(() => expect(seen.tokenRequests.length).toBe(1));
+        expect(seen.tokenRequests[0].body).toContain("code=WEBCODE");
+        await vi.waitFor(() => expect(localStorage.getItem("mendRefreshToken")).toBe("R"));
+    });
+
+    it("signs in with the code the sign-in window hands its opener", async () => {
+        const page = pressLogin(PAGE + "index.html", false, "secret");
+        const state = /** @type {string} */ (new URL(seen.opened[0].split(" | ")[0]).searchParams.get("state"));
+
+        expect(page.onAuthCallback("OPENERCODE", "wrong")).toBe(false);
+        expect(page.onAuthCallback("OPENERCODE", state)).toBe(true);
+
+        await vi.waitFor(() => expect(seen.tokenRequests.length).toBe(1));
+        expect(seen.tokenRequests[0].body).toContain("code=OPENERCODE");
+    });
+
+    it("takes a token, not a code, from a sign-in without the secret", () => {
+        const page = pressLogin(PAGE + "index.html", false, "");
+        const state = /** @type {string} */ (new URL(seen.opened[0].split(" | ")[0]).searchParams.get("state"));
+
+        expect(page.onAuthCallback("TOKEN", state)).toBe(true);
+
+        expect(localStorage.getItem("mendToken")).toBe("TOKEN");
+        expect(seen.tokenRequests).toEqual([]);
+    });
+
+    it("drops the secret and refresh token when signing in without the secret again", () => {
+        localStorage.setItem("mendAppSecret", "old");
+        localStorage.setItem("mendRefreshToken", "R");
+        pressLogin(PAGE + "index.html", false, "");
+        expect(localStorage.getItem("mendAppSecret")).toBe(null);
+        expect(localStorage.getItem("mendRefreshToken")).toBe(null);
+    });
+
+    it("marks the secret optional", () => {
+        pressLogin(PAGE + "index.html", false, "");
+        expect(/** @type {HTMLElement} */ (document.querySelector("#appSecretWrapper span")).textContent).toBe("Secret (optional)");
+    });
+});
+
+describe("LoginPage desktop sign-in in the system browser", () => {
+    const PLUGIN_DIR = "file:///C:/Users/u/plugins/%7BGUID%7D/";
+    const OWN_PAGE = "onlyoffice://plugin/" + PLUGIN_DIR + "oauth.html";
+    const PUBLISHED_PAGE = "https://onlyoffice.github.io/sdkjs-plugins/content/mendeley/oauth.html";
+    /** @type {ReturnType<typeof stubSignIn>} */
+    let seen;
+    /** @type {string[]} */
+    let opened;
+    /** @type {Array<{url: string, body: string}>} */
+    let tokenRequests;
+
+    beforeEach(() => {
+        seen = stubSignIn();
+        opened = seen.opened;
+        tokenRequests = seen.tokenRequests;
+    });
+
+    /**
+     * Signs in up to the opened sign-in page and returns its address.
+     * @param {string} [pluginUrl]
+     */
+    function startSignIn(pluginUrl = PLUGIN_DIR + "index.html") {
+        pressLogin(pluginUrl, true, "secret");
+        return new URL(opened[opened.length - 1].split(" | ")[0]);
+    }
+
+    /** @param {any} data */
+    function sendOverChannel(data) {
+        seen.send(data);
+    }
+
+    it("returns to the published oauth.html, the address to register", () => {
+        const url = startSignIn();
+        expect(/** @type {HTMLInputElement} */ (document.getElementById("redirectConfig")).value).toBe(PUBLISHED_PAGE);
+        expect(url.searchParams.get("redirect_uri")).toBe(PUBLISHED_PAGE);
+    });
+
+    it("carries the plugin's own oauth.html in the state, prefixed once", () => {
+        expect(startSignIn().searchParams.get("state")).toMatch(new RegExp("^[0-9a-f]{32}_" + OWN_PAGE.replace(/[.%/]/g, "\\$&") + "$"));
+        expect(startSignIn("onlyoffice://plugin/" + PLUGIN_DIR + "index.html").searchParams.get("state")).toMatch(/^[0-9a-f]{32}_onlyoffice:\/\/plugin\/file:/);
+    });
+
+    it("opens without a size, so Desktop Editors hand it to the system browser", () => {
+        startSignIn();
+        expect(opened[0]).toMatch(/ \| _blank \| undefined$/);
+    });
+
+    it("signs in with the code the plugin's oauth.html sends", async () => {
+        const state = /** @type {string} */ (startSignIn().searchParams.get("state"));
+
+        sendOverChannel({ type: "mendeley-auth-code", code: "CODE1", state });
+
+        await vi.waitFor(() => expect(tokenRequests.length).toBe(1));
+        expect(tokenRequests[0].body).toContain("grant_type=authorization_code");
+        expect(tokenRequests[0].body).toContain("code=CODE1");
+        expect(tokenRequests[0].body).toContain("redirect_uri=" + encodeURIComponent(PUBLISHED_PAGE));
+        await vi.waitFor(() => expect(localStorage.getItem("mendRefreshToken")).toBe("R"));
+    });
+
+    it("accepts the state with the address spelled differently", async () => {
+        const state = /** @type {string} */ (startSignIn().searchParams.get("state"));
+
+        sendOverChannel({ type: "mendeley-auth-code", code: "CODE2", state: state.toLowerCase() });
+
+        await vi.waitFor(() => expect(tokenRequests.length).toBe(1));
+        expect(tokenRequests[0].body).toContain("code=CODE2");
+    });
+
+    it("ignores a code for another sign-in or of another type", async () => {
+        const state = /** @type {string} */ (startSignIn().searchParams.get("state"));
+
+        sendOverChannel({ type: "mendeley-auth-code", code: "OLD", state: "other" });
+        sendOverChannel({ type: "something-else", code: "X", state });
+        await new Promise((r) => setTimeout(r, 50));
+
+        expect(tokenRequests).toEqual([]);
+    });
+});
