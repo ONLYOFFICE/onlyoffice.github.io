@@ -88,38 +88,22 @@ describe("LoginPage copy button", () => {
 });
 
 /**
- * Stubs window.open, the token request and BroadcastChannel (happy-dom's
- * does not deliver); returns what they saw and a way to send over the channel.
+ * Stubs window.open and the token request; returns what they saw.
  */
-function stubSignIn() {
+function stubSignIn(opensWindow = true) {
     const seen = {
         /** @type {string[]} */ opened: [],
+        /** @type {any} the window window.open returned */ window: null,
         /** @type {Array<{url: string, body: string}>} */ tokenRequests: [],
-        /** @param {any} data */
-        send(data) { listeners.forEach((listener) => listener({ data })); },
     };
-    /** @type {Array<(event: {data: any}) => void>} */
-    const listeners = [];
     window.open = (url, target, features) => {
         seen.opened.push(String(url) + " | " + target + " | " + features);
-        return /** @type {any} */ ({ closed: false });
+        seen.window = opensWindow ? { closed: false } : null;
+        return seen.window;
     };
     globalThis.fetch = /** @type {any} */ (async (url, init) => {
         seen.tokenRequests.push({ url: String(url), body: String(init.body) });
         return { ok: true, json: async () => ({ access_token: "A", refresh_token: "R", expires_in: 3600 }) };
-    });
-    globalThis.BroadcastChannel = /** @type {any} */ (class {
-        /** @param {string} name */
-        constructor(name) {
-            this.name = name;
-            /** @type {((event: {data: any}) => void) | null} */
-            this.onmessage = null;
-            const self = this;
-            listeners.push((event) => {
-                if (self.name === "mendeley-auth" && self.onmessage) self.onmessage(event);
-            });
-        }
-        close() {}
     });
     return seen;
 }
@@ -158,14 +142,14 @@ describe("LoginPage web sign-in", () => {
     });
 
     it("signs in for a code with a secret, and keeps a refresh token", async () => {
-        pressLogin(PAGE + "index.html", false, "secret");
+        const page = pressLogin(PAGE + "index.html", false, "secret");
         const url = new URL(seen.opened[0].split(" | ")[0]);
         expect(url.searchParams.get("response_type")).toBe("code");
         expect(url.searchParams.get("redirect_uri")).toBe(PAGE + "oauth.html");
         const state = url.searchParams.get("state");
         expect(state).toMatch(/^[0-9a-f]{32}$/);
 
-        seen.send({ type: "mendeley-auth-code", code: "WEBCODE", state });
+        page.onAuthCallback("WEBCODE", /** @type {string} */ (state));
 
         await vi.waitFor(() => expect(seen.tokenRequests.length).toBe(1));
         expect(seen.tokenRequests[0].body).toContain("code=WEBCODE");
@@ -207,82 +191,62 @@ describe("LoginPage web sign-in", () => {
     });
 });
 
-describe("LoginPage desktop sign-in in the system browser", () => {
-    const PLUGIN_DIR = "file:///C:/Users/u/plugins/%7BGUID%7D/";
-    const OWN_PAGE = "onlyoffice://plugin/" + PLUGIN_DIR + "oauth.html";
-    const PUBLISHED_PAGE = "https://onlyoffice.github.io/sdkjs-plugins/content/mendeley/oauth.html";
+describe("LoginPage desktop sign-in", () => {
+    // Desktop Editors load the plugin from onlyoffice://plugin/ (config.json "onlyofficeScheme").
+    const PLUGIN_DIR = "onlyoffice://plugin/file:///C:/Users/u/plugins/%7BGUID%7D/";
     /** @type {ReturnType<typeof stubSignIn>} */
     let seen;
-    /** @type {string[]} */
-    let opened;
-    /** @type {Array<{url: string, body: string}>} */
-    let tokenRequests;
 
     beforeEach(() => {
+        localStorage.clear();
         seen = stubSignIn();
-        opened = seen.opened;
-        tokenRequests = seen.tokenRequests;
     });
 
-    /**
-     * Signs in up to the opened sign-in page and returns its address.
-     * @param {string} [pluginUrl]
-     */
-    function startSignIn(pluginUrl = PLUGIN_DIR + "index.html") {
-        pressLogin(pluginUrl, true, "secret");
-        return new URL(opened[opened.length - 1].split(" | ")[0]);
+    /** @param {string} secret */
+    function startSignIn(secret) {
+        const page = pressLogin(PLUGIN_DIR + "index.html", true, secret);
+        return { page, url: new URL(seen.opened[0].split(" | ")[0]) };
     }
 
-    /** @param {any} data */
-    function sendOverChannel(data) {
-        seen.send(data);
-    }
-
-    it("returns to the published oauth.html, the address to register", () => {
-        const url = startSignIn();
-        expect(/** @type {HTMLInputElement} */ (document.getElementById("redirectConfig")).value).toBe(PUBLISHED_PAGE);
-        expect(url.searchParams.get("redirect_uri")).toBe(PUBLISHED_PAGE);
+    it("returns to the plugin's own oauth.html, in a window of the editors", () => {
+        const { url } = startSignIn("secret");
+        expect(/** @type {HTMLInputElement} */ (document.getElementById("redirectConfig")).value).toBe(PLUGIN_DIR + "oauth.html");
+        expect(url.searchParams.get("redirect_uri")).toBe(PLUGIN_DIR + "oauth.html");
+        expect(url.searchParams.get("state")).toMatch(/^[0-9a-f]{32}$/);
+        expect(seen.opened[0]).toContain(" | width=500,height=700");
     });
 
-    it("carries the plugin's own oauth.html in the state, prefixed once", () => {
-        expect(startSignIn().searchParams.get("state")).toMatch(new RegExp("^[0-9a-f]{32}_" + OWN_PAGE.replace(/[.%/]/g, "\\$&") + "$"));
-        expect(startSignIn("onlyoffice://plugin/" + PLUGIN_DIR + "index.html").searchParams.get("state")).toMatch(/^[0-9a-f]{32}_onlyoffice:\/\/plugin\/file:/);
-    });
+    it("signs in with the code the window hands back, once", async () => {
+        const { page, url } = startSignIn("secret");
+        const state = /** @type {string} */ (url.searchParams.get("state"));
 
-    it("opens without a size, so Desktop Editors hand it to the system browser", () => {
-        startSignIn();
-        expect(opened[0]).toMatch(/ \| _blank \| undefined$/);
-    });
+        expect(page.onAuthCallback("CODE1", state)).toBe(true);
+        expect(page.onAuthCallback("CODE2", state)).toBe(false);
 
-    it("signs in with the code the plugin's oauth.html sends", async () => {
-        const state = /** @type {string} */ (startSignIn().searchParams.get("state"));
-
-        sendOverChannel({ type: "mendeley-auth-code", code: "CODE1", state });
-
-        await vi.waitFor(() => expect(tokenRequests.length).toBe(1));
-        expect(tokenRequests[0].body).toContain("grant_type=authorization_code");
-        expect(tokenRequests[0].body).toContain("code=CODE1");
-        expect(tokenRequests[0].body).toContain("redirect_uri=" + encodeURIComponent(PUBLISHED_PAGE));
+        await vi.waitFor(() => expect(seen.tokenRequests.length).toBe(1));
+        expect(seen.tokenRequests[0].body).toContain("code=CODE1");
+        expect(seen.tokenRequests[0].body).toContain("redirect_uri=" + encodeURIComponent(PLUGIN_DIR + "oauth.html"));
         await vi.waitFor(() => expect(localStorage.getItem("mendRefreshToken")).toBe("R"));
     });
 
-    it("accepts the state with the address spelled differently", async () => {
-        const state = /** @type {string} */ (startSignIn().searchParams.get("state"));
+    it("signs in for a token without the secret, as on the web", () => {
+        const { page, url } = startSignIn("");
+        expect(url.searchParams.get("response_type")).toBe("token");
 
-        sendOverChannel({ type: "mendeley-auth-code", code: "CODE2", state: state.toLowerCase() });
-
-        await vi.waitFor(() => expect(tokenRequests.length).toBe(1));
-        expect(tokenRequests[0].body).toContain("code=CODE2");
+        expect(page.onAuthCallback("TOKEN", /** @type {string} */ (url.searchParams.get("state")))).toBe(true);
+        expect(localStorage.getItem("mendToken")).toBe("TOKEN");
     });
 
-    it("ignores a code for another sign-in or of another type", async () => {
-        const state = /** @type {string} */ (startSignIn().searchParams.get("state"));
+    it("says the sign-in is not available where no window opens", () => {
+        seen = stubSignIn(false);
+        startSignIn("secret");
+        expect(/** @type {HTMLElement} */ (document.getElementById("loginMessage")).textContent).toContain("cannot open the Mendeley sign-in");
+    });
 
-        sendOverChannel({ type: "mendeley-auth-code", code: "OLD", state: "other" });
-        sendOverChannel({ type: "something-else", code: "X", state });
-        await new Promise((r) => setTimeout(r, 50));
-
-        expect(tokenRequests).toEqual([]);
+    it("says nothing of Desktop Editors on the web", () => {
+        seen = stubSignIn(false);
+        pressLogin("https://example.com/plugins/mendeley/index.html", false, "secret");
+        expect(/** @type {HTMLElement} */ (document.getElementById("loginMessage")).textContent).not.toContain("Desktop Editors");
     });
 });
 

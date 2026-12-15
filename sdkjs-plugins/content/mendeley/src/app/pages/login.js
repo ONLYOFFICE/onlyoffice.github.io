@@ -40,20 +40,6 @@ import { InputField, Button, Message } from "@shared/components";
 import { translate } from "../services";
 import { AuthCodeFlow, ClientCredentialsFlow } from "../sdk";
 
-/**
- * In Desktop Editors the sign-in runs in the system browser: Mendeley's bot
- * check does not let the editors' own windows through. It returns to the
- * published oauth.html, the web version's address too, which hands the code
- * to Desktop Editors with an oo-office: link. They open it in a tab,
- * and the page goes on to the plugin's own oauth.html, whose address the
- * sign-in state carries (_getLoginState). Loaded from DESKTOP_PAGE_SCHEME
- * (config.json "onlyofficeScheme"), that page has the plugin's origin and
- * sends it the code over AUTH_CHANNEL_NAME.
- */
-const DESKTOP_REDIRECT_URL =
-    "https://onlyoffice.github.io/sdkjs-plugins/content/mendeley/oauth.html";
-const DESKTOP_PAGE_SCHEME = "onlyoffice://plugin/";
-const AUTH_CHANNEL_NAME = "mendeley-auth";
 /** Set while the sign-in is to the public catalog only (ClientCredentialsFlow). */
 const CATALOG_ONLY_KEY = "mendCatalogOnly";
 
@@ -89,21 +75,6 @@ class LoginPage {
             variant: "secondary",
         });
 
-        this._authCodeField = new InputField("authCodeField", {
-            autocomplete: "off",
-        });
-        this._authCodeBtn = new Button("authCodeBtn", {
-            variant: "primary",
-        });
-
-        const appSecretWrapper = document.getElementById("appSecretWrapper");
-        const authCodeWrapper = document.getElementById("authCodeWrapper");
-        if (!appSecretWrapper || !authCodeWrapper) {
-            throw new Error("appSecretWrapper or authCodeWrapper not found");
-        }
-        this._appSecretWrapper = appSecretWrapper;
-        this._authCodeWrapper = authCodeWrapper;
-
         this._loginMessage = new Message("loginMessage", {
             type: "error",
         });
@@ -115,9 +86,6 @@ class LoginPage {
 
         this._loginStateHash = "";
         this._waitsForCode = false;
-        this._ownOAuthPage = "";
-        /** @type {BroadcastChannel | null} */
-        this._authChannel = null;
         this._mendAppId = "";
         this._mendAppSecret = "";
 
@@ -127,28 +95,21 @@ class LoginPage {
 
     init() {
         const self = this;
-        // Relative to the page, so it works whether the address ends in
-        // index.html or, as some hosts redirect it, in the folder.
-        const ownOAuthPage = new URL("oauth.html", document.location.href).href;
-        // Prefixed where the editor did not load the plugin from the scheme.
-        this._ownOAuthPage = ownOAuthPage.startsWith(DESKTOP_PAGE_SCHEME)
-            ? ownOAuthPage
-            : DESKTOP_PAGE_SCHEME + ownOAuthPage;
+        // The plugin's own oauth.html, in Desktop Editors too: loaded from
+        // onlyoffice://plugin/ (config.json "onlyofficeScheme"), it shares
+        // the plugin's origin there as well. Relative to the page, so it
+        // works whether the address ends in index.html or, as some hosts
+        // redirect it, in the folder.
         this._redirectConfigField.setValue(
-            this._isDesktop ? DESKTOP_REDIRECT_URL : ownOAuthPage,
+            new URL("oauth.html", document.location.href).href,
         );
 
         this._addEventListeners();
 
         this._mendAppId = localStorage.getItem("mendAppId") || "";
-        // Desktop Editors need the secret. On the web it is up to the user:
-        // without it the sign-in returns a token for an hour, as it always
-        // did; with it, a code the plugin exchanges for tokens it renews.
-        this._appSecretWrapper.classList.remove("hidden");
-        if (!this._isDesktop) {
-            const label = this._appSecretWrapper.querySelector("span");
-            if (label) label.textContent = "Secret (optional)";
-        }
+        // The secret is up to the user: without it the sign-in returns
+        // a token for an hour; with it, a code the plugin exchanges for
+        // tokens it renews.
         this._mendAppSecret = localStorage.getItem("mendAppSecret") || "";
         this._appSecretField.setValue(this._mendAppSecret);
 
@@ -211,7 +172,7 @@ class LoginPage {
     }
 
     /**
-     * What the web sign-in window hands back: an error without the state,
+     * What the sign-in window hands back: an error without the state,
      * or else what this sign-in waits for, a token (signed in without the
      * secret) or a code to exchange (with it).
      * @param {string} answer
@@ -222,15 +183,15 @@ class LoginPage {
             this._loginMessage.show(translate(answer));
             return false;
         }
-        const stamp = this._waitsForCode ? state.split("_")[0] : state;
-        if (stamp != this._loginStateHash) {
+        if (!this._loginStateHash || state !== this._loginStateHash) {
             this._loginMessage.show(
                 translate("State validation failed. Possible CSRF attack."),
             );
             return false;
         }
+        this._loginStateHash = "";
         if (this._waitsForCode) {
-            this._signInWithCode(answer, state);
+            this._exchangeCode(answer);
             return true;
         }
         this._saveToken(answer);
@@ -299,23 +260,6 @@ class LoginPage {
             }
             self._signInToCatalog();
         });
-        this._authCodeField.subscribe(function (event) {
-            if (event.type === "inputfield:submit") {
-                self._confirmAuthCode();
-            }
-        });
-        this._authCodeBtn.subscribe(function (event) {
-            if (event.type !== "button:click") {
-                return;
-            }
-            self._confirmAuthCode();
-        });
-        if (typeof BroadcastChannel !== "undefined") {
-            this._authChannel = new BroadcastChannel(AUTH_CHANNEL_NAME);
-            this._authChannel.onmessage = function (event) {
-                self._onAuthCodeMessage(event.data);
-            };
-        }
         this._logoutLink.onclick = function (e) {
             document.cookie = "mendToken=; max-age=0";
             localStorage.removeItem("mendToken");
@@ -389,7 +333,7 @@ class LoginPage {
             return;
         }
 
-        if (this._isDesktop || this._appSecretField.getValue()) {
+        if (this._appSecretField.getValue()) {
             this._authenticateWithCode();
             return;
         }
@@ -476,30 +420,19 @@ class LoginPage {
 
         this._loginStateHash = this._createLoginStamp();
         this._waitsForCode = true;
-        // On the web the sign-in window hands the code to its opener
-        // (window.OAuthCallback, onAuthCallback): Chrome keeps a frame's
-        // channel apart from the same origin's top-level pages.
-        if (!this._isDesktop) {
-            this._openSignInWindow(
-                this._getAuthCodeFlow().getAuthorizeUrl(this._loginStateHash),
-            );
-            return;
-        }
-        // Without a size Desktop Editors open it in the system browser.
-        // Where the code cannot come back, the page shows it to paste by hand.
-        window.open(
-            this._getAuthCodeFlow().getAuthorizeUrl(this._getLoginState()),
-            "_blank",
+        this._openSignInWindow(
+            this._getAuthCodeFlow().getAuthorizeUrl(this._loginStateHash),
         );
-
-        this._authCodeField.clear();
-        this._authCodeWrapper.classList.remove("hidden");
-        this._authCodeField.focus();
     }
 
     /**
-     * Opens the web sign-in in a window of its own, the login controls off
-     * until it closes.
+     * Opens the sign-in in a window of its own, the login controls off
+     * until it closes. The window's oauth.html hands what the sign-in
+     * returned to window.OAuthCallback (onAuthCallback).
+     *
+     * Desktop Editors without sign-in windows of their own send the link
+     * to the system browser and give no window: from there the answer
+     * cannot come back, so the page says the sign-in is not available.
      * @param {string} url
      */
     _openSignInWindow(url) {
@@ -507,6 +440,13 @@ class LoginPage {
         const wnd = window.open(url, undefined, "width=500,height=700");
         if (!wnd) {
             this._hideLoader();
+            if (this._isDesktop) {
+                this._loginMessage.show(
+                    translate(
+                        "This version of Desktop Editors cannot open the Mendeley sign-in. You can still search the public catalog.",
+                    ),
+                );
+            }
             return;
         }
         const timer = setInterval(() => {
@@ -533,57 +473,16 @@ class LoginPage {
     }
 
     /**
-     * The sign-in's state: its stamp, then, after "_", the address of the
-     * plugin's own oauth.html, where the published page sends the code.
-     * @returns {string}
+     * Signs in with the code the sign-in window returned.
+     * @param {string} code
      */
-    _getLoginState() {
-        return this._loginStateHash + "_" + this._ownOAuthPage;
-    }
-
-    /**
-     * The code the plugin's oauth.html sends over a channel only pages of
-     * the plugin's origin reach.
-     * @param {any} data
-     */
-    _onAuthCodeMessage(data) {
-        if (!data || data.type !== "mendeley-auth-code") return;
-        this._signInWithCode(data.code, data.state);
-    }
-
-    /**
-     * Signs in with the code the sign-in returned, from oauth.html: over
-     * the channel, or on the web through onAuthCallback. Accepted only for
-     * the sign-in this page started. Only the stamp is compared: the
-     * address after it may come back spelled differently.
-     * @param {any} code
-     * @param {any} state
-     */
-    _signInWithCode(code, state) {
-        if (typeof code !== "string" || typeof state !== "string") return;
-        if (!this._loginStateHash || state.split("_")[0] !== this._loginStateHash) return;
-
-        this._loginStateHash = "";
-        this._authCodeField.setValue(code);
-        this._confirmAuthCode();
-    }
-
-    _confirmAuthCode() {
+    _exchangeCode(code) {
         const self = this;
-        const code = this._authCodeField.getValue().trim();
-        if (!code) {
-            this._loginMessage.show(translate("Authorization code is empty"));
-            return;
-        }
-
         this._showLoader();
-        this._authCodeBtn.disable();
         this._getAuthCodeFlow()
             .exchangeCode(code)
             .then(function (tokens) {
                 self._saveTokens(tokens);
-                self._authCodeField.clear();
-                self._authCodeWrapper.classList.add("hidden");
                 self._onAuthorized();
                 self._hide();
             })
@@ -591,13 +490,12 @@ class LoginPage {
                 console.error(error);
                 self._loginMessage.show(
                     translate(
-                        "Failed to sign in. Check the Application ID, the secret and the authorization code, then try again.",
+                        "Failed to sign in. Check the Application ID and the secret, then try again.",
                     ),
                 );
             })
             .finally(function () {
                 self._hideLoader();
-                self._authCodeBtn.enable();
             });
     }
 
