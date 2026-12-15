@@ -49,10 +49,6 @@
                     };
                     // The plugin window checks the origin, the window and the state.
                     window.opener.postMessage(message, document.location.origin);
-                    // Desktop Editors load the plugin from onlyoffice://plugin/.
-                    if (/AscDesktopEditor/i.test(navigator.userAgent)) {
-                        window.opener.postMessage(message, "onlyoffice://plugin");
-                    }
                 } finally {
                     window.close();
                 }

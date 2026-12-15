@@ -33,12 +33,6 @@
     var wordpress = null;
     var post = null;
     var urlProxy = 'https://plugins-services.onlyoffice.com/proxy';
-    // Desktop Editors load the plugin from onlyoffice://plugin/ (config.json
-    // "onlyofficeScheme"). WordPress can't return to that address, so the
-    // sign-in there returns to the published oauth.html, which posts the code
-    // to the plugin window (Desktop Editors 10.1 and later give it the opener).
-    var PUBLISHED_REDIRECT_URL = 'https://onlyoffice.github.io/sdkjs-plugins/content/wordpress/oauth.html';
-    var isDesktopScheme = window.location.protocol === 'onlyoffice:';
 
     OAuthError = function(error, ttt) {
         console.log(arguments);
@@ -80,7 +74,14 @@
         }
     };
     OAuthCallback = async function (sCode) {
-        var data = 'code=' + sCode + '&client_id=' + clientID + '&client_secret=' + clientSecret + '&redirect_uri=' + redirectUrl + '&grant_type=authorization_code';
+        // Encoded: the Desktop address has %7B…%7D in it, which must reach WordPress as is.
+        var data = new URLSearchParams({
+            code: sCode,
+            client_id: clientID,
+            client_secret: clientSecret,
+            redirect_uri: redirectUrl,
+            grant_type: 'authorization_code'
+        }).toString();
         var oBlogInfo = null;
         jQuery.ajax( {
             method: 'POST',
@@ -92,6 +93,10 @@
             }),
             url: urlProxy,
             success: function( response ) {
+                if (!response || !response.access_token) {
+                    OAuthError(response && (response.error_description || response.error));
+                    return;
+                }
                 document.cookie = "mendToken=" + response.access_token + "; max-age=43200";
                 wordpress = new WordpressHelper(response.access_token);
                 localStorage.setItem('wordpress-access-token', response.access_token);
@@ -134,9 +139,9 @@
             loginState: document.getElementById("loginState"),
             loginBtn: document.getElementById("loginBtn"),
         };
-        redirectUrl = isDesktopScheme
-            ? PUBLISHED_REDIRECT_URL
-            : document.location.protocol + "//" + document.location.host + document.location.pathname.replace("index.html", "oauth.html");
+        // Desktop Editors load the plugin from onlyoffice://plugin/ (config.json
+        // "onlyofficeScheme"), and WordPress returns to that address too.
+        redirectUrl = document.location.protocol + "//" + document.location.host + document.location.pathname.replace("index.html", "oauth.html");
         docElements.redirectConfigUrl.value = redirectUrl;
 
         $(docElements.redirectConfigUrl).focus(function(){
