@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8" />
+    <title>Paste into visible rows</title>
+    <script type="text/javascript" src="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins.js"></script>
+    <link rel="stylesheet" href="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins.css">
+    <style>
+        body { margin: 0; padding: 12px; box-sizing: border-box; font-size: 12px; }
+        textarea.form-control, textarea { width: 100%; height: 110px !important; box-sizing: border-box; resize: none; font-family: inherit; }
+        .row { margin-top: 10px; text-align: right; }
+        .row button { margin-left: 8px; min-width: 80px; }
+    </style>
+</head>
+<body>
+    <label for="data">Press Ctrl+V here, then Paste. Each line goes into the next visible row.</label>
+    <textarea id="data" class="form-control"></textarea>
+    <div class="row">
+        <button id="paste" class="btn-text-default">Paste</button>
+        <button id="cancel" class="btn-text-default">Cancel</button>
+    </div>
+    <script type="text/javascript" src="scripts/paste.js"></script>
+</body>
+</html>
