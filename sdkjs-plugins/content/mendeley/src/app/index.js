@@ -236,7 +236,12 @@ const DESKTOP_SIGN_IN_ENABLED = true;
                 Loader.hide();
             })
             .onAuthorized(function () {
-                if (isInit) return;
+                sdk.setCatalogOnly(loginPage.isCatalogOnly());
+                if (isInit) {
+                    // signed in again, maybe to the other kind of access
+                    showStartList();
+                    return;
+                }
                 isInit = true;
                 Loader.show();
 

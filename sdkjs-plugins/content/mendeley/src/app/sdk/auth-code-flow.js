@@ -32,6 +32,8 @@
 
 // @ts-check
 
+import { requestTokens } from "./token-endpoint";
+
 /**
  * @typedef {Object} AuthCodeTokens
  * @property {string} accessToken
@@ -99,43 +101,14 @@ class AuthCodeFlow {
      * @returns {Promise<AuthCodeTokens>}
      */
     _requestTokens(params) {
-        const body = Object.keys(params)
-            .map(function (key) {
-                return (
-                    encodeURIComponent(key) +
-                    "=" +
-                    encodeURIComponent(params[key])
-                );
-            })
-            .join("&");
-
-        return fetch("https://api.mendeley.com/oauth/token", {
-            method: "POST",
-            headers: {
-                "Authorization":
-                    "Basic " + btoa(this._appId + ":" + this._secret),
-                "Content-Type": "application/x-www-form-urlencoded",
-            },
-            body: body,
-        })
-            .then(function (response) {
-                if (!response.ok) {
-                    throw new Error(
-                        "Token request failed with status " + response.status,
-                    );
-                }
-                return response.json();
-            })
-            .then(function (data) {
-                if (!data || !data.access_token) {
-                    throw new Error("Token response has no access token");
-                }
-                return {
-                    accessToken: data.access_token,
-                    refreshToken: data.refresh_token || params.refresh_token,
-                    expiresIn: (Number(data.expires_in) || 3600) * 1000,
-                };
-            });
+        return requestTokens(this._appId, this._secret, params).then(function (tokens) {
+            return {
+                accessToken: tokens.accessToken,
+                // Mendeley may answer a refresh without a new one: the old one stays.
+                refreshToken: tokens.refreshToken || params.refresh_token,
+                expiresIn: tokens.expiresIn,
+            };
+        });
     }
 }
 

@@ -38,7 +38,7 @@
 
 import { InputField, Button, Message } from "@shared/components";
 import { translate } from "../services";
-import { AuthCodeFlow } from "../sdk";
+import { AuthCodeFlow, ClientCredentialsFlow } from "../sdk";
 
 /**
  * In Desktop Editors the sign-in runs in the system browser: Mendeley's bot
@@ -54,6 +54,8 @@ const DESKTOP_REDIRECT_URL =
     "https://onlyoffice.github.io/sdkjs-plugins/content/mendeley/oauth.html";
 const DESKTOP_PAGE_SCHEME = "onlyoffice://plugin/";
 const AUTH_CHANNEL_NAME = "mendeley-auth";
+/** Set while the sign-in is to the public catalog only (ClientCredentialsFlow). */
+const CATALOG_ONLY_KEY = "mendCatalogOnly";
 
 class LoginPage {
     /**
@@ -82,6 +84,9 @@ class LoginPage {
 
         this._loginBtn = new Button("loginBtn", {
             variant: "primary",
+        });
+        this._catalogLoginBtn = new Button("catalogLoginBtn", {
+            variant: "secondary",
         });
 
         this._authCodeField = new InputField("authCodeField", {
@@ -174,8 +179,8 @@ class LoginPage {
                 });
                 return triggers;
             }
-            if (this._hasRefreshToken()) {
-                this._refreshToken()
+            if (this._canRenewToken()) {
+                this._renewToken()
                     .then(function () {
                         self._hide();
                         self._onAuthorized();
@@ -195,6 +200,14 @@ class LoginPage {
         });
 
         return triggers;
+    }
+
+    /**
+     * Whether the sign-in is to the public catalog only, with no library.
+     * @returns {boolean}
+     */
+    isCatalogOnly() {
+        return localStorage.getItem(CATALOG_ONLY_KEY) === "true";
     }
 
     /**
@@ -221,6 +234,7 @@ class LoginPage {
             return true;
         }
         this._saveToken(answer);
+        localStorage.removeItem(CATALOG_ONLY_KEY);
         this._onAuthorized();
         this._hideLoader();
         this._hide();
@@ -238,8 +252,8 @@ class LoginPage {
                 return self._getToken();
             },
             refreshToken: function () {
-                if (self._hasRefreshToken()) {
-                    return self._refreshToken();
+                if (self._canRenewToken()) {
+                    return self._renewToken();
                 }
                 return false;
             },
@@ -255,8 +269,10 @@ class LoginPage {
             if (event.type === "inputfield:input") {
                 if (self._appIdField.getValue()) {
                     self._loginBtn.enable();
+                    self._catalogLoginBtn.enable();
                 } else {
                     self._loginBtn.disable();
+                    self._catalogLoginBtn.disable();
                 }
             }
         });
@@ -276,6 +292,12 @@ class LoginPage {
                 return;
             }
             self._authenticate();
+        });
+        this._catalogLoginBtn.subscribe(function (event) {
+            if (event.type !== "button:click") {
+                return;
+            }
+            self._signInToCatalog();
         });
         this._authCodeField.subscribe(function (event) {
             if (event.type === "inputfield:submit") {
@@ -298,6 +320,7 @@ class LoginPage {
             document.cookie = "mendToken=; max-age=0";
             localStorage.removeItem("mendToken");
             localStorage.removeItem("mendRefreshToken");
+            localStorage.removeItem(CATALOG_ONLY_KEY);
             self._show();
             return true;
         };
@@ -388,6 +411,58 @@ class LoginPage {
             this._loginStateHash;
 
         this._openSignInWindow(link);
+    }
+
+    /**
+     * Signs in to the public catalog only: no sign-in window, the
+     * application asks for a token with its ID and secret.
+     */
+    _signInToCatalog() {
+        const self = this;
+        const appid = this._appIdField.getValue();
+        if (!appid) {
+            this._loginMessage.show(translate("Application ID is empty"));
+            return;
+        }
+        const secret = this._appSecretField.getValue();
+        if (!secret) {
+            this._loginMessage.show(translate("Secret is empty"));
+            return;
+        }
+        this._mendAppId = appid;
+        localStorage.setItem("mendAppId", appid);
+        this._mendAppSecret = secret;
+        localStorage.setItem("mendAppSecret", secret);
+
+        this._showLoader();
+        this._requestCatalogToken()
+            .then(function () {
+                self._onAuthorized();
+                self._hide();
+            })
+            .catch(function (error) {
+                console.error(error);
+                self._loginMessage.show(
+                    translate(
+                        "Failed to open the public catalog. Check the Application ID and the secret, then try again.",
+                    ),
+                );
+            })
+            .finally(function () {
+                self._hideLoader();
+            });
+    }
+
+    /** @returns {Promise<void>} */
+    _requestCatalogToken() {
+        return new ClientCredentialsFlow(this._mendAppId, this._mendAppSecret)
+            .requestToken()
+            .then((tokens) => {
+                this._saveToken(tokens.accessToken, tokens.expiresIn);
+                // a library sign-in left would otherwise renew over the catalog
+                localStorage.removeItem("mendRefreshToken");
+                localStorage.setItem(CATALOG_ONLY_KEY, "true");
+            });
     }
 
     _authenticateWithCode() {
@@ -535,6 +610,25 @@ class LoginPage {
         );
     }
 
+    /**
+     * A catalog token is asked for again; a library one is refreshed.
+     * @returns {boolean}
+     */
+    _canRenewToken() {
+        if (this.isCatalogOnly()) {
+            return !!this._mendAppSecret;
+        }
+        return this._hasRefreshToken();
+    }
+
+    /** @returns {Promise<void>} */
+    _renewToken() {
+        if (this.isCatalogOnly()) {
+            return this._requestCatalogToken();
+        }
+        return this._refreshToken();
+    }
+
     /** @returns {boolean} */
     _hasRefreshToken() {
         return (
@@ -568,11 +662,13 @@ class LoginPage {
 
     _showLoader() {
         this._loginBtn.disable();
+        this._catalogLoginBtn.disable();
         this._appIdField.disable();
         //Loader.show();
     }
     _hideLoader() {
         this._loginBtn.enable();
+        this._catalogLoginBtn.enable();
         this._appIdField.enable();
         //Loader.hide();
     }
@@ -598,6 +694,7 @@ class LoginPage {
     _saveTokens(tokens) {
         this._saveToken(tokens.accessToken, tokens.expiresIn);
         localStorage.setItem("mendRefreshToken", tokens.refreshToken);
+        localStorage.removeItem(CATALOG_ONLY_KEY);
     }
 }
 
