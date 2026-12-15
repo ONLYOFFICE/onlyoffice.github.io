@@ -6,7 +6,7 @@
   "offered": "Visible cells contributors",
   "variations": [
     {
-      "description": "Select only the visible cells of a filtered range (Alt+;, as in Excel), and paste or fill into the visible rows only, so that hidden rows stay unchanged.",
+      "description": "Paste or fill into the visible rows of a filtered range only, so that hidden rows stay unchanged.",
       "url": "index.html",
       "icons": "resources/%theme-type%(light|dark)/icon%scale%(default|*).%extension%(png)",
       "isViewer": false,

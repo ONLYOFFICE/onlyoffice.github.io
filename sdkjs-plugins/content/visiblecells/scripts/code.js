@@ -1,6 +1,6 @@
 /*
- * Visible cells: select only the visible cells of a filtered sheet (Alt+;, as in Excel), and paste or fill
- * into the visible rows only. Pure logic is in core.js (window.VisibleCells).
+ * Visible cells: paste or fill into the visible rows of a filtered sheet only, so that hidden rows stay
+ * unchanged. Pure logic is in core.js (window.VisibleCells).
  */
 (function (window) {
     'use strict';
@@ -10,16 +10,11 @@
 
     // The most hidden rows a single command looks through: a whole-column selection on a large sheet stays fast.
     var MAX_SCAN_ROWS = 200000;
-    // A selection of more separate areas than this is refused rather than slowing the editor down.
-    var MAX_AREAS = 5000;
 
     var TEXT = {
-        select: 'Select visible cells (Alt+;)',
         paste: 'Paste into visible rows',
         fill: 'Fill down into visible rows',
         pasteTitle: 'Paste into visible rows',
-        nothingVisible: 'The selection has no visible cells.',
-        tooMany: 'The selection breaks into too many separate areas. Select fewer rows and try again.',
         notEnoughRows: 'The sheet ends before every pasted row found a visible row.',
         notEnoughColumns: 'The sheet ends before every pasted column found a visible column.',
         nothingToFill: 'Select at least two visible rows: the first is copied into the others.',
@@ -89,43 +84,6 @@
         return { sheet: sheet.GetName(), areas: areas, used: used ? used.GetAddress(false, false, 'xlA1', false) : 'A1' };
     }
 
-    /**
-     * Select a list of areas ("A2:C2,A5:C7"). The Office API reads a selection of several areas (GetSelection,
-     * GetAreas) but has no call that makes one; ApiRange.Select() selects the range's own areas, so the first
-     * range is given the others as its areas. The editor's range objects are found by their type, not by name.
-     */
-    function selectCommand() {
-        var sheet = Api.GetActiveSheet();
-        var list = Asc.scope.address.split(',');
-        var sample = Api.GetSelection();
-        var kind = sample && sample.areas && sample.areas[0] && sample.areas[0].constructor;
-        if (!kind) {
-            return 'unsupported';
-        }
-        var inner = function (range) {
-            var keys = Object.keys(range);
-            for (var k = 0; k < keys.length; k++) {
-                if (keys[k] !== 'areas' && range[keys[k]] instanceof kind) {
-                    return range[keys[k]];
-                }
-            }
-            return null;
-        };
-        var first = sheet.GetRange(list[0]);
-        var areas = [];
-        for (var i = 0; i < list.length; i++) {
-            var part = inner(i === 0 ? first : sheet.GetRange(list[i]));
-            if (!part) {
-                return 'unsupported';
-            }
-            areas.push(part);
-        }
-        first.areas = areas;
-        first.Select();
-        var count = Api.GetSelection().GetAreas().GetCount();
-        return count === list.length ? 'ok' : 'partial:' + count;
-    }
-
     /** Read the values (formulas where a cell has one) of one row of cells. */
     function readRowCommand() {
         var scope = Asc.scope;
@@ -147,7 +105,8 @@
         for (var i = 0; i < cells.length; i++) {
             var cell = sheet.GetRangeByNumber(cells[i].r - 1, cells[i].c - 1);
             if (cells[i].value === '') {
-                cell.Clear();
+                // the value only: formatting, comments, validation and conditional formatting stay
+                cell.ClearContents();
             } else {
                 cell.SetValue(cells[i].value);
             }
@@ -222,25 +181,6 @@
         });
     }
 
-    function selectVisible() {
-        return inspect().then(function (info) {
-            if (!info) {
-                return;
-            }
-            var result = core.visibleBlocks(info.bounds.areas, info.hiddenRows, info.hiddenCols, info.limit);
-            if (!result.blocks.length) {
-                notify(TEXT.nothingVisible);
-                return;
-            }
-            if (result.blocks.length > MAX_AREAS) {
-                notify(TEXT.tooMany);
-                return;
-            }
-            var address = result.blocks.map(core.areaAddress).join(',');
-            return run(selectCommand, { address: address });
-        });
-    }
-
     /** Paste a table of text into the visible rows, from the first selected cell down. */
     function pasteVisible(text) {
         var table = core.parseTable(text || '');
@@ -312,7 +252,7 @@
         });
     }
 
-    // ---- the paste window (works wherever the plugin runs, also without keyboard access) ----
+    // ---- the paste window ----
 
     var pasteWindow = null;
 
@@ -351,101 +291,20 @@
         }
     };
 
-    // ---- keyboard (only where the plugin shares the editor's origin: installed on the document server) ----
-
-    function editorWindow() {
-        try {
-            var parent = window.parent;
-            if (parent && parent !== window && parent.document && parent.Asc && parent.Asc.editor) {
-                return parent;
-            }
-        } catch (e) {
-            // another origin (for example installed from the marketplace): no keyboard shortcut, menus only
-        }
-        return null;
-    }
-
-    /** True while the selection is made of more than one area (as Alt+; leaves it). */
-    function hasSeveralAreas(editor) {
-        try {
-            var api = editor.Asc.editor.getJsApi();
-            return api.GetSelection().GetAreas().GetCount() > 1;
-        } catch (e) {
-            return false;
-        }
-    }
-
-    var editingCell = false;
-
-    function attachKeyboard() {
-        var editor = editorWindow();
-        if (!editor) {
-            return false;
-        }
-        var states = editor.Asc.c_oAscCellEditorState;
-        try {
-            // the editor says when a cell is being typed in: Alt+; and Ctrl+D are then left to it
-            editor.Asc.editor.asc_registerCallback('asc_onEditCell', function (state) {
-                editingCell = !states || state !== states.editEnd;
-            });
-        } catch (e) {
-            editingCell = false;
-        }
-        var onKey = function (event) {
-            if (editingCell) {
-                return;
-            }
-            var semicolon = event.code === 'Semicolon' || event.key === ';';
-            if (event.altKey && !event.ctrlKey && !event.metaKey && semicolon) {
-                event.preventDefault();
-                event.stopImmediatePropagation();
-                selectVisible();
-            } else if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey &&
-                       (event.code === 'KeyD' || event.key === 'd' || event.key === 'D') && hasSeveralAreas(editor)) {
-                event.preventDefault();
-                event.stopImmediatePropagation();
-                fillVisible();
-            }
-        };
-        var onPaste = function (event) {
-            if (editingCell || !hasSeveralAreas(editor) || !event.clipboardData) {
-                return;
-            }
-            var text = event.clipboardData.getData('text/plain');
-            if (!text) {
-                return;
-            }
-            event.preventDefault();
-            event.stopImmediatePropagation();
-            pasteVisible(text);
-        };
-        editor.addEventListener('keydown', onKey, true);
-        editor.addEventListener('paste', onPaste, true);
-        // the plugin can be switched off while the file stays open: take the shortcut away with it
-        window.addEventListener('pagehide', function () {
-            editor.removeEventListener('keydown', onKey, true);
-            editor.removeEventListener('paste', onPaste, true);
-        });
-        return true;
-    }
-
     // ---- menus ----
 
     function contextItems() {
         return [
-            { id: 'visiblecells-select', text: TEXT.select, separator: true },
-            { id: 'visiblecells-paste', text: TEXT.paste },
+            { id: 'visiblecells-paste', text: TEXT.paste, separator: true },
             { id: 'visiblecells-fill', text: TEXT.fill }
         ];
     }
 
     plugin.init = function () {
-        plugin.keyboard = attachKeyboard();
         plugin.attachEvent('onContextMenuShow', function (options) {
             var items = options && (options.type === 'Selection' || options.type === 'Target') ? contextItems() : [];
             plugin.executeMethod('AddContextMenuItem', [{ guid: plugin.info.guid, items: items }]);
         });
-        plugin.attachContextMenuClickEvent('visiblecells-select', selectVisible);
         plugin.attachContextMenuClickEvent('visiblecells-paste', openPasteWindow);
         plugin.attachContextMenuClickEvent('visiblecells-fill', fillVisible);
     };
@@ -456,7 +315,6 @@
 
     // for tests and the browser console
     window.VisibleCellsPlugin = {
-        selectVisible: selectVisible,
         pasteVisible: pasteVisible,
         fillVisible: fillVisible
     };
