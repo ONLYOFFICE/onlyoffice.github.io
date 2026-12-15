@@ -131,5 +131,7 @@
     "Citations left unchanged:": "Ongewijzigde citaten:",
     "Sign in to Mendeley and wait until your library loads to edit citations.": "Meld u aan bij Mendeley en wacht tot uw bibliotheek is geladen om citaten te bewerken.",
     "Public catalog only": "Alleen openbare catalogus",
-    "Failed to open the public catalog. Check the Application ID and the secret, then try again.": "De openbare catalogus kon niet worden geopend. Controleer de applicatie-ID en het geheim en probeer het opnieuw."
+    "Failed to open the public catalog. Check the Application ID and the secret, then try again.": "De openbare catalogus kon niet worden geopend. Controleer de applicatie-ID en het geheim en probeer het opnieuw.",
+    "My library": "Mijn bibliotheek",
+    "Public catalog": "Openbare catalogus"
 }

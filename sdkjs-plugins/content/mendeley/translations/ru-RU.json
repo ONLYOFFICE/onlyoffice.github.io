@@ -131,5 +131,7 @@
     "Citations left unchanged:": "Цитаты, оставленные без изменений:",
     "Sign in to Mendeley and wait until your library loads to edit citations.": "Чтобы редактировать цитаты, войдите в Mendeley и дождитесь загрузки библиотеки.",
     "Public catalog only": "Только публичный каталог",
-    "Failed to open the public catalog. Check the Application ID and the secret, then try again.": "Не удалось открыть публичный каталог. Проверьте Application ID и секрет и попробуйте снова."
+    "Failed to open the public catalog. Check the Application ID and the secret, then try again.": "Не удалось открыть публичный каталог. Проверьте Application ID и секрет и попробуйте снова.",
+    "My library": "Моя библиотека",
+    "Public catalog": "Публичный каталог"
 }

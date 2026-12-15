@@ -131,5 +131,7 @@
     "Citations left unchanged:": "保持不变的引文:",
     "Sign in to Mendeley and wait until your library loads to edit citations.": "要编辑引文，请登录 Mendeley 并等待文献库加载完成。",
     "Public catalog only": "仅公共目录",
-    "Failed to open the public catalog. Check the Application ID and the secret, then try again.": "无法打开公共目录。请检查应用程序 ID 和密钥，然后重试。"
+    "Failed to open the public catalog. Check the Application ID and the secret, then try again.": "无法打开公共目录。请检查应用程序 ID 和密钥，然后重试。",
+    "My library": "我的文献库",
+    "Public catalog": "公共目录"
 }

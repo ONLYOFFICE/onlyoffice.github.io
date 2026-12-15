@@ -77,11 +77,7 @@ class Sdk {
          */
         if (this._catalogOnly) {
             if (search) {
-                promise = this._mendeleySdk.search.catalog({
-                    query: search,
-                    limit: 20,
-                    view: "bib",
-                });
+                return this.searchCatalog(search);
             }
         } else if (search) {
             promise = this._mendeleySdk.documents.search({
@@ -100,6 +96,21 @@ class Sdk {
             });
         }
         return promise.then((response) => this._toCslPage(response));
+    }
+
+    /**
+     * Searches the public Mendeley catalog, whatever the sign-in.
+     * @param {string} search
+     * @returns {Promise<SearchResult>}
+     */
+    searchCatalog(search) {
+        return this._mendeleySdk.search
+            .catalog({
+                query: search,
+                limit: 20,
+                view: "bib",
+            })
+            .then((/** @type {any} */ response) => this._toCslPage(response));
     }
 
     /**

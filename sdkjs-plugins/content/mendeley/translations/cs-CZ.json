@@ -131,5 +131,7 @@
     "Citations left unchanged:": "Citace ponechané beze změny:",
     "Sign in to Mendeley and wait until your library loads to edit citations.": "Chcete-li upravovat citace, přihlaste se do Mendeley a počkejte, až se načte vaše knihovna.",
     "Public catalog only": "Pouze veřejný katalog",
-    "Failed to open the public catalog. Check the Application ID and the secret, then try again.": "Veřejný katalog se nepodařilo otevřít. Zkontrolujte Application ID a tajný klíč a zkuste to znovu."
+    "Failed to open the public catalog. Check the Application ID and the secret, then try again.": "Veřejný katalog se nepodařilo otevřít. Zkontrolujte Application ID a tajný klíč a zkuste to znovu.",
+    "My library": "Moje knihovna",
+    "Public catalog": "Veřejný katalog"
 }

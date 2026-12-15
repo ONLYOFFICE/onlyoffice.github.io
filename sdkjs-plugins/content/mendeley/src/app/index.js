@@ -49,7 +49,7 @@ import { ContentControlCitationDocument } from "./document/content-control-citat
 import { MendeleyDesktopFields } from "./document/mendeley-desktop-fields";
 import { SelectCitationsComponent } from "@shared/ui/select-citation";
 import { CitedItemKeys } from "@shared/item-keys";
-import { SearchFilterComponents } from "./ui";
+import { SearchFilterComponents, MY_LIBRARY, PUBLIC_CATALOG } from "./ui";
 import { Button, Loader } from "@shared/components";
 import { EditCitationMenuItem } from "@shared/ui/edit-citation-menu-item";
 
@@ -237,6 +237,7 @@ const DESKTOP_SIGN_IN_ENABLED = true;
             })
             .onAuthorized(function () {
                 sdk.setCatalogOnly(loginPage.isCatalogOnly());
+                searchFilter.setPlaces(loginPage.isCatalogOnly());
                 if (isInit) {
                     // signed in again, maybe to the other kind of access
                     showStartList();
@@ -245,10 +246,6 @@ const DESKTOP_SIGN_IN_ENABLED = true;
                 isInit = true;
                 Loader.show();
 
-                let loadGroupsPromise = loadGroups().catch((e) => {
-                    console.error(e);
-                    showError(translate("An error occurred while loading library groups. Try restarting the plugin."));
-                });
                 let initSettingsPromise = settings.init().catch((e) => {
                     console.error(e);
                     showError(translate("An error occurred while loading settings. Try restarting the plugin."));
@@ -256,11 +253,10 @@ const DESKTOP_SIGN_IN_ENABLED = true;
                 });
 
                 Promise.all([
-                    loadGroupsPromise,
                     initSettingsPromise,
                     upgradeMendeleyDesktopFields(),
                     showCitationsAtTheStartFromMyLibrary()
-                ]).then(function ([g, s, isUpdateOldVersion, c]) {
+                ]).then(function ([s, isUpdateOldVersion, c]) {
                     if (isUpdateOldVersion) {
                         settings.show();
                     }
@@ -339,16 +335,6 @@ const DESKTOP_SIGN_IN_ENABLED = true;
         return showCitationsAtTheStartFromMyLibrary();
     }
 
-    /** @returns {Promise<UserGroupInfo[]>} */
-    function loadGroups() {
-        return sdk
-            .getUserGroups()
-            .then(function (/** @type {Array<UserGroupInfo>} */ groups) {
-                searchFilter.addGroups(groups);
-                return groups;
-            });
-    }
-
     function addEventListeners() {
         selectCitation.subscribe(checkSelected);
 
@@ -376,9 +362,25 @@ const DESKTOP_SIGN_IN_ENABLED = true;
                     );
                 });*/
 
-                promises.push(
-                    loadLibrary(sdk.getItems(text), false),
-                );
+                /** @type {boolean} */
+                const searchesLibrary = loginPage.isCatalogOnly() ||
+                    selectedGroups.indexOf(MY_LIBRARY) !== -1;
+                const searchesCatalog = !loginPage.isCatalogOnly() &&
+                    selectedGroups.indexOf(PUBLIC_CATALOG) !== -1;
+                /** @type {Promise<number>} */
+                let libraryShown = Promise.resolve(0);
+                if (searchesLibrary) {
+                    libraryShown = loadLibrary(sdk.getItems(text), false);
+                    promises.push(libraryShown);
+                }
+                if (searchesCatalog) {
+                    // shown after the library's, which come first
+                    const catalogFound = sdk.searchCatalog(text);
+                    promises.push(loadLibrary(
+                        libraryShown.catch(() => 0).then(() => catalogFound),
+                        true,
+                    ));
+                }
 
                 /*for (let i = 0; i < groups.length; i++) {
                     promises.push(
@@ -415,8 +417,9 @@ const DESKTOP_SIGN_IN_ENABLED = true;
             const groupsHash = selectedGroups.join(",");
             if (
                 (text == lastSearch.text &&
-                    groupsHash === lastSearch.groupsHash) /*||
-                selectedGroups.length === 0*/
+                    groupsHash === lastSearch.groupsHash) ||
+                // nowhere to search: the filter opens for the user to choose
+                (selectedGroups.length === 0 && !loginPage.isCatalogOnly())
             )
                 return;
 
@@ -458,6 +461,9 @@ const DESKTOP_SIGN_IN_ENABLED = true;
                         if (numOfShown === 0) {
                             updateHeaderText("empty");
                             selectCitation.displayNothingFound();
+                            if (!searchFilter.searchesEverywhere()) {
+                                searchFilter.openFilter();
+                            }
                         } else {
                             updateHeaderText("not-empty");
                         }
@@ -918,24 +924,18 @@ const DESKTOP_SIGN_IN_ENABLED = true;
     function loadMore() {
         /** @type {Array<Promise<number>>} */
         const pages = [];
+        // The library is read to its end first, then the public catalog.
+        const group = lastSearch.groups.find(function (group) {
+            return !!group.next;
+        });
         if (lastSearch.obj && lastSearch.obj.next) {
             const next = lastSearch.obj.next;
             delete lastSearch.obj.next;
             pages.push(loadLibrary(next(), false));
-        }
-
-        for (
-            let i = 0;
-            i < lastSearch.groups.length && lastSearch.groups[i].next;
-            i++
-        ) {
-            pages.push(loadLibrary(
-                sdk.getGroupItems(
-                    lastSearch.groups[i].next(),
-                    lastSearch.groups[i].id,
-                ),
-                true,
-            ));
+        } else if (group && group.next) {
+            const next = group.next;
+            delete group.next;
+            pages.push(loadLibrary(next(), true));
         }
 
         if (pages.length) {
@@ -960,11 +960,11 @@ const DESKTOP_SIGN_IN_ENABLED = true;
             return false;
         }
 
-        let flag = true;
-        lastSearch.groups.forEach(function (el) {
-            if (el.next) flag = false;
-        });
-        if (!lastSearch.obj || !lastSearch.obj.next || !flag) return false;
+        const hasNextPage = (lastSearch.obj && lastSearch.obj.next) ||
+            lastSearch.groups.some(function (group) {
+                return !!group.next;
+            });
+        if (!hasNextPage) return false;
         if (
             !lastSearch.obj &&
             !lastSearch.text.trim() &&
@@ -1026,8 +1026,9 @@ const DESKTOP_SIGN_IN_ENABLED = true;
                 delete lastSearch.obj.next;
             }
         } else {
-            if (isGroup && res && res.next) lastSearch.groups.push(res);
-            else lastSearch.obj = res && res.items.length ? res : null;
+            if (isGroup) {
+                if (res && res.next) lastSearch.groups.push(res);
+            } else lastSearch.obj = res && res.items.length ? res : null;
         }
         /**
          * @param {SearchResultItem} item

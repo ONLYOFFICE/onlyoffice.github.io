@@ -131,5 +131,7 @@
     "Citations left unchanged:": "変更されなかった引用:",
     "Sign in to Mendeley and wait until your library loads to edit citations.": "引用を編集するには、Mendeley にサインインし、ライブラリの読み込みが終わるまでお待ちください。",
     "Public catalog only": "公開カタログのみ",
-    "Failed to open the public catalog. Check the Application ID and the secret, then try again.": "公開カタログを開けませんでした。アプリケーション ID とシークレットを確認して、もう一度お試しください。"
+    "Failed to open the public catalog. Check the Application ID and the secret, then try again.": "公開カタログを開けませんでした。アプリケーション ID とシークレットを確認して、もう一度お試しください。",
+    "My library": "マイライブラリ",
+    "Public catalog": "公開カタログ"
 }

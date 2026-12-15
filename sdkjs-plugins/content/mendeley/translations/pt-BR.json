@@ -131,5 +131,7 @@
     "Citations left unchanged:": "Citações mantidas sem alterações:",
     "Sign in to Mendeley and wait until your library loads to edit citations.": "Para editar citações, entre no Mendeley e aguarde o carregamento da sua biblioteca.",
     "Public catalog only": "Somente o catálogo público",
-    "Failed to open the public catalog. Check the Application ID and the secret, then try again.": "Não foi possível abrir o catálogo público. Verifique o ID do aplicativo e o segredo e tente novamente."
+    "Failed to open the public catalog. Check the Application ID and the secret, then try again.": "Não foi possível abrir o catálogo público. Verifique o ID do aplicativo e o segredo e tente novamente.",
+    "My library": "Minha biblioteca",
+    "Public catalog": "Catálogo público"
 }

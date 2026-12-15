@@ -131,5 +131,7 @@
     "Citations left unchanged:": "Цитати остављени непромењени:",
     "Sign in to Mendeley and wait until your library loads to edit citations.": "Да бисте уређивали цитате, пријавите се на Mendeley и сачекајте да се ваша библиотека учита.",
     "Public catalog only": "Само јавни каталог",
-    "Failed to open the public catalog. Check the Application ID and the secret, then try again.": "Није могуће отворити јавни каталог. Проверите ID апликације и тајни кључ, па покушајте поново."
+    "Failed to open the public catalog. Check the Application ID and the secret, then try again.": "Није могуће отворити јавни каталог. Проверите ID апликације и тајни кључ, па покушајте поново.",
+    "My library": "Моја библиотека",
+    "Public catalog": "Јавни каталог"
 }
