@@ -129,5 +129,7 @@
     "An error occurred while updating the document. Try restarting the plugin.": "Došlo je do greške prilikom ažuriranja dokumenta. Pokušajte da ponovo pokrenete plagin.",
     "Some citations could not be read and were left unchanged. To use them with Mendeley Cite, insert them again.": "Neki citati nisu mogli da se pročitaju i ostavljeni su nepromenjeni. Da biste ih koristili sa Mendeley Cite, umetnite ih ponovo.",
     "Citations left unchanged:": "Citati ostavljeni nepromenjeni:",
-    "Sign in to Mendeley and wait until your library loads to edit citations.": "Da biste uređivali citate, prijavite se na Mendeley i sačekajte da se vaša biblioteka učita."
+    "Sign in to Mendeley and wait until your library loads to edit citations.": "Da biste uređivali citate, prijavite se na Mendeley i sačekajte da se vaša biblioteka učita.",
+    "Public catalog only": "Samo javni katalog",
+    "Failed to open the public catalog. Check the Application ID and the secret, then try again.": "Nije moguće otvoriti javni katalog. Proverite ID aplikacije i tajni ključ, pa pokušajte ponovo."
 }

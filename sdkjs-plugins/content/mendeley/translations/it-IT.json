@@ -129,5 +129,7 @@
     "An error occurred while updating the document. Try restarting the plugin.": "Si è verificato un errore durante l'aggiornamento del documento. Prova a riavviare il plugin.",
     "Some citations could not be read and were left unchanged. To use them with Mendeley Cite, insert them again.": "Alcune citazioni non sono state lette e sono rimaste invariate. Per usarle con Mendeley Cite, inseriscile di nuovo.",
     "Citations left unchanged:": "Citazioni rimaste invariate:",
-    "Sign in to Mendeley and wait until your library loads to edit citations.": "Per modificare le citazioni, accedi a Mendeley e attendi il caricamento della tua libreria."
+    "Sign in to Mendeley and wait until your library loads to edit citations.": "Per modificare le citazioni, accedi a Mendeley e attendi il caricamento della tua libreria.",
+    "Public catalog only": "Solo catalogo pubblico",
+    "Failed to open the public catalog. Check the Application ID and the secret, then try again.": "Impossibile aprire il catalogo pubblico. Controlla l'ID applicazione e il segreto, quindi riprova."
 }

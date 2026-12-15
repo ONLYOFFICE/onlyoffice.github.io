@@ -916,9 +916,12 @@ const DESKTOP_SIGN_IN_ENABLED = true;
     }
 
     function loadMore() {
-        console.warn("Loading more...");
+        /** @type {Array<Promise<number>>} */
+        const pages = [];
         if (lastSearch.obj && lastSearch.obj.next) {
-            loadLibrary(lastSearch.obj.next(), false);
+            const next = lastSearch.obj.next;
+            delete lastSearch.obj.next;
+            pages.push(loadLibrary(next(), false));
         }
 
         for (
@@ -926,13 +929,24 @@ const DESKTOP_SIGN_IN_ENABLED = true;
             i < lastSearch.groups.length && lastSearch.groups[i].next;
             i++
         ) {
-            loadLibrary(
+            pages.push(loadLibrary(
                 sdk.getGroupItems(
                     lastSearch.groups[i].next(),
                     lastSearch.groups[i].id,
                 ),
                 true,
-            );
+            ));
+        }
+
+        if (pages.length) {
+            const generation = searchGeneration;
+            libLoader.show();
+            Promise.allSettled(pages).then(function () {
+                // A newer search shows the loader for its own requests.
+                if (generation === searchGeneration) {
+                    libLoader.hide();
+                }
+            });
         }
     }
 
@@ -942,7 +956,7 @@ const DESKTOP_SIGN_IN_ENABLED = true;
      */
     function shouldLoadMore(holder) {
         if (router.getRoute() != "main") return false;
-        if (holder.scrollTop + holder.clientHeight < holder.scrollHeight) {
+        if (holder.scrollTop + holder.clientHeight < holder.scrollHeight - 1) {
             return false;
         }
 

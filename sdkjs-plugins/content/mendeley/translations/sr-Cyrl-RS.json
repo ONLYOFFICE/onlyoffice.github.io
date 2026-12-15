@@ -129,5 +129,7 @@
     "An error occurred while updating the document. Try restarting the plugin.": "Дошло је до грешке приликом ажурирања документа. Покушајте да поново покренете плагин.",
     "Some citations could not be read and were left unchanged. To use them with Mendeley Cite, insert them again.": "Неки цитати нису могли да се прочитају и остављени су непромењени. Да бисте их користили са Mendeley Cite, уметните их поново.",
     "Citations left unchanged:": "Цитати остављени непромењени:",
-    "Sign in to Mendeley and wait until your library loads to edit citations.": "Да бисте уређивали цитате, пријавите се на Mendeley и сачекајте да се ваша библиотека учита."
+    "Sign in to Mendeley and wait until your library loads to edit citations.": "Да бисте уређивали цитате, пријавите се на Mendeley и сачекајте да се ваша библиотека учита.",
+    "Public catalog only": "Само јавни каталог",
+    "Failed to open the public catalog. Check the Application ID and the secret, then try again.": "Није могуће отворити јавни каталог. Проверите ID апликације и тајни кључ, па покушајте поново."
 }

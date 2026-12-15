@@ -129,5 +129,7 @@
     "An error occurred while updating the document. Try restarting the plugin.": "Ndodhi një gabim gjatë përditësimit të dokumentit. Provoni të rinisni shtojcën.",
     "Some citations could not be read and were left unchanged. To use them with Mendeley Cite, insert them again.": "Disa citime nuk mund të lexoheshin dhe u lanë të pandryshuara. Për t'i përdorur me Mendeley Cite, futini sërish.",
     "Citations left unchanged:": "Citime të lëna të pandryshuara:",
-    "Sign in to Mendeley and wait until your library loads to edit citations.": "Për të redaktuar citimet, hyni në Mendeley dhe prisni derisa të ngarkohet biblioteka juaj."
+    "Sign in to Mendeley and wait until your library loads to edit citations.": "Për të redaktuar citimet, hyni në Mendeley dhe prisni derisa të ngarkohet biblioteka juaj.",
+    "Public catalog only": "Vetëm katalogu publik",
+    "Failed to open the public catalog. Check the Application ID and the secret, then try again.": "Katalogu publik nuk u hap dot. Kontrolloni ID-në e aplikacionit dhe sekretin, pastaj provoni sërish."
 }

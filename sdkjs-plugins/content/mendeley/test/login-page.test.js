@@ -285,3 +285,78 @@ describe("LoginPage desktop sign-in in the system browser", () => {
         expect(tokenRequests).toEqual([]);
     });
 });
+
+describe("LoginPage public catalog sign-in", () => {
+    /** @type {ReturnType<typeof stubSignIn>} */
+    let seen;
+    /** @type {number} */
+    let authorized;
+
+    beforeEach(() => {
+        seen = stubSignIn();
+        authorized = 0;
+    });
+
+    /**
+     * Fills the form and presses "Public catalog only".
+     * @param {string} secret
+     */
+    function pressCatalogLogin(secret) {
+        window.happyDOM.setURL("https://example.com/plugins/mendeley/index.html");
+        const page = new LoginPage(/** @type {any} */ ({ openMain() {}, openLogin() {} }), false);
+        page.init().onAuthorized(() => { authorized++; });
+        /** @type {HTMLInputElement} */ (document.getElementById("appIdField")).value = "123";
+        /** @type {HTMLInputElement} */ (document.getElementById("appSecretField")).value = secret;
+        /** @type {HTMLElement} */ (document.getElementById("catalogLoginBtn")).click();
+        return page;
+    }
+
+    it("asks for an application token, with no sign-in window", async () => {
+        const page = pressCatalogLogin("S");
+
+        await vi.waitFor(() => expect(authorized).toBe(1));
+        expect(seen.opened).toEqual([]);
+        expect(seen.tokenRequests.length).toBe(1);
+        expect(seen.tokenRequests[0].url).toBe("https://api.mendeley.com/oauth/token");
+        expect(seen.tokenRequests[0].body).toBe("grant_type=client_credentials&scope=all");
+        expect(page.isCatalogOnly()).toBe(true);
+        expect(localStorage.getItem("mendToken")).toBe("A");
+        expect(localStorage.getItem("mendRefreshToken")).toBe(null);
+    });
+
+    it("needs the secret", async () => {
+        const page = pressCatalogLogin("");
+        await new Promise((r) => setTimeout(r, 20));
+
+        expect(seen.tokenRequests).toEqual([]);
+        expect(authorized).toBe(0);
+        expect(page.isCatalogOnly()).toBe(false);
+    });
+
+    it("asks for a new token when the old one is out of date", async () => {
+        localStorage.setItem("mendAppId", "123");
+        localStorage.setItem("mendAppSecret", "S");
+        localStorage.setItem("mendCatalogOnly", "true");
+        localStorage.setItem("mendToken", "OLD");
+        localStorage.setItem("mendTokenExpiresAt", String(Date.now() - 1));
+
+        const page = new LoginPage(/** @type {any} */ ({ openMain() {}, openLogin() {} }), false);
+        page.init().onAuthorized(() => { authorized++; });
+
+        await vi.waitFor(() => expect(authorized).toBe(1));
+        expect(seen.tokenRequests[0].body).toBe("grant_type=client_credentials&scope=all");
+        expect(localStorage.getItem("mendToken")).toBe("A");
+    });
+
+    it("is over after a library sign-in and after logout", async () => {
+        const page = pressCatalogLogin("S");
+        await vi.waitFor(() => expect(page.isCatalogOnly()).toBe(true));
+
+        page.onAuthCallback("T", "");
+        // without the state it is only an error message: still the catalog
+        expect(page.isCatalogOnly()).toBe(true);
+
+        /** @type {HTMLElement} */ (document.getElementById("logoutLink")).click();
+        expect(page.isCatalogOnly()).toBe(false);
+    });
+});

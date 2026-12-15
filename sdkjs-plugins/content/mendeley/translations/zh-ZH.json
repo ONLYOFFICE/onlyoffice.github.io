@@ -129,5 +129,7 @@
     "An error occurred while updating the document. Try restarting the plugin.": "更新文档时出错。请尝试重新启动插件。",
     "Some citations could not be read and were left unchanged. To use them with Mendeley Cite, insert them again.": "部分引文无法读取，已保持不变。若要在 Mendeley Cite 中使用它们，请重新插入。",
     "Citations left unchanged:": "保持不变的引文:",
-    "Sign in to Mendeley and wait until your library loads to edit citations.": "要编辑引文，请登录 Mendeley 并等待文献库加载完成。"
+    "Sign in to Mendeley and wait until your library loads to edit citations.": "要编辑引文，请登录 Mendeley 并等待文献库加载完成。",
+    "Public catalog only": "仅公共目录",
+    "Failed to open the public catalog. Check the Application ID and the secret, then try again.": "无法打开公共目录。请检查应用程序 ID 和密钥，然后重试。"
 }
