@@ -24,3 +24,14 @@ fieldset { min-width: 0; margin: 12px 0; }
 #csv-preview { overflow: auto; }
 #refresh { margin: 12px 0; }
 #status { overflow-wrap: anywhere; }
+
+#help {
+    border-top: 1px solid var(--border-regular, #8888);
+    padding-top: 10px;
+    overflow-wrap: anywhere;
+}
+#help summary { cursor: pointer; font-weight: 600; }
+#help ol { padding-left: 1.5em; }
+#help li + li { margin-top: 6px; }
+#help a { display: block; padding: 3px 0; color: var(--text-link, #075da8); }
+.dark-theme #help a { color: var(--text-link, #85c7ff); }

@@ -24,11 +24,13 @@ function parseCsv(csv, separator) {
                 closedQuote = true;
             }
         } else if (character === separator || character === "\n" || character === "\r") {
+            // Only skip physical blank lines. Quoted empty fields and separators are data.
+            const blank = character !== separator && !row.length && !closedQuote && !value.trim();
             row.push(value);
             value = "";
             closedQuote = false;
             if (character !== separator) {
-                rows.push(row);
+                if (!blank) rows.push(row);
                 row = [];
                 if (character === "\r" && input[i + 1] === "\n") i++;
             }
@@ -40,7 +42,7 @@ function parseCsv(csv, separator) {
         }
     }
     if (quoted) throw new Error("The CSV ends inside a quoted field.");
-    if (row.length || value || closedQuote) rows.push([...row, value]);
+    if (row.length || closedQuote || value.trim()) rows.push([...row, value]);
 
     return rows;
 }
@@ -112,20 +114,20 @@ function updateWorkbook() {
     const keyIndex = headers.indexOf(config.key);
     const keyColumn = columnName(keyIndex + 1);
     const lastColumn = columnName(headers.length);
-    let paid = Api.GetSheet(sheetName);
+    let trackingSheet = Api.GetSheet(sheetName);
     const serialized = JSON.stringify(config);
     if (settings ? settings.GetRange("A1").GetValue() !== "Configuration suivi CSV v1"
-        || settings.GetRange("A2").GetValue() !== serialized : Boolean(paid)) {
+        || settings.GetRange("A2").GetValue() !== serialized : Boolean(trackingSheet)) {
         return { error: "The tracking worksheet is already in use or its configuration has changed." };
     }
 
-    const usedRows = paid ? paid.GetUsedRange().GetRowsCount() : 1;
-    const existing = usedRows > 1 ? paid.GetRange(keyColumn + "2:" + keyColumn + usedRows).GetValue() : [];
+    const usedRows = trackingSheet ? trackingSheet.GetUsedRange().GetRowsCount() : 1;
+    const existing = usedRows > 1 ? trackingSheet.GetRange(keyColumn + "2:" + keyColumn + usedRows).GetValue() : [];
     const slots = (Array.isArray(existing) ? existing.flat() : [existing]).map(id => id ?? "");
     while (slots.length && slots[slots.length - 1] === "") slots.pop();
     const pending = new Map(importedRows.map(row => [row[keyIndex], row]));
     const previousData = config?.keepMissing && slots.length
-        ? paid.GetRange("A2:" + lastColumn + (slots.length + 1)).GetValue()
+        ? trackingSheet.GetRange("A2:" + lastColumn + (slots.length + 1)).GetValue()
         : null;
     const seen = new Set();
     const data = [];
@@ -147,10 +149,10 @@ function updateWorkbook() {
     if (lastRow > 1048576) return { error: "The tracking worksheet has reached its row limit." };
 
     // Older editors create the sheet without returning an ApiWorksheet.
-    if (!paid) {
+    if (!trackingSheet) {
         Api.AddSheet(sheetName);
-        paid = Api.GetSheet(sheetName);
-        if (!paid) return { error: "ONLYOFFICE could not write the data. Check your editing permissions." };
+        trackingSheet = Api.GetSheet(sheetName);
+        if (!trackingSheet) return { error: "ONLYOFFICE could not write the data. Check your editing permissions." };
     }
     if (!settings) {
         Api.AddSheet(settingsName);
@@ -159,33 +161,33 @@ function updateWorkbook() {
             return { error: "Could not save the workbook configuration." };
         }
     }
-    const headerRange = paid.GetRange("A1:" + lastColumn + "1");
+    const headerRange = trackingSheet.GetRange("A1:" + lastColumn + "1");
     headerRange.SetNumberFormat("@");
     headerRange.SetValue([headers]);
     if (data.length) {
         for (let index = 0; index < headers.length; index++) {
             const column = columnName(index + 1);
             const format = config.columns[index].type === "number" ? "General" : "@";
-            paid.GetRange(column + "2:" + column + lastRow).SetNumberFormat(format);
+            trackingSheet.GetRange(column + "2:" + column + lastRow).SetNumberFormat(format);
         }
-        if (paid.GetRange("A2:" + lastColumn + lastRow).SetValue(data) === false) {
+        if (trackingSheet.GetRange("A2:" + lastColumn + lastRow).SetValue(data) === false) {
             return { error: "ONLYOFFICE could not write the data. Check your editing permissions." };
         }
     }
     let formulaErrors = 0;
     if (added && slots.length) {
         const previousRow = slots.length + 1;
-        const columnCount = paid.GetUsedRange().GetColumnsCount();
+        const columnCount = trackingSheet.GetUsedRange().GetColumnsCount();
         const columns = Array.from({ length: Math.max(0, columnCount - headers.length) },
             (_, index) => columnName(headers.length + index + 1));
         for (const column of columns) {
-            if (!paid.GetRange(column + "1").GetValue()) continue;
-            const template = paid.GetRange(column + previousRow);
+            if (!trackingSheet.GetRange(column + "1").GetValue()) continue;
+            const template = trackingSheet.GetRange(column + previousRow);
             const formula = template.GetFormula();
             if (typeof formula !== "string" || !formula.startsWith("=") || formula === template.GetValue()) continue;
             try {
                 for (let row = previousRow + 1; row <= lastRow; row++) {
-                    const destination = paid.GetRange(column + row);
+                    const destination = trackingSheet.GetRange(column + row);
                     if (destination.GetValue() === "" && !destination.GetFormula()) template.Copy(destination);
                 }
             } catch {
@@ -212,7 +214,7 @@ function updateWorkbook() {
             const bounds = /^([A-Z]+)(\d+):([A-Z]+)\d+$/i.exec(address);
             if (bounds) {
                 const [, firstColumn, headerRow, lastColumn] = bounds;
-                const labels = paid.GetRange(firstColumn + headerRow + ":" + lastColumn + headerRow).GetValue();
+                const labels = trackingSheet.GetRange(firstColumn + headerRow + ":" + lastColumn + headerRow).GetValue();
                 if ([labels].flat(2).some(label => label == null || String(label).trim() === "")) {
                     pivotsWithoutHeaders++;
                     continue;
@@ -223,7 +225,7 @@ function updateWorkbook() {
                 || (data[1].length === lastColumn.length && data[1] >= lastColumn));
             if (includesImportedColumns && Number(data[2]) !== pivotLastRow) {
                 const newAddress = "A1:" + data[1] + pivotLastRow;
-                pivot.SetSource(paid.GetRange(newAddress));
+                pivot.SetSource(trackingSheet.GetRange(newAddress));
                 if (pivot.GetSource().GetAddress(true, true, "xlA1", false).replace(/\$/g, "") !== newAddress) {
                     pivotErrors++;
                     continue;

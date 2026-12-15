@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1
+
+- Skip blank CSV lines while preserving multiline fields and key validation.
+- Add collapsible help, sample exports and instructions for configuring an HTTPS endpoint.
+- Resize toolbar icons for all five scales and correct French worksheet messages.
+
 ## 1.0.0
 
 First release of CSV Tracking for ONLYOFFICE Spreadsheet Editor.
