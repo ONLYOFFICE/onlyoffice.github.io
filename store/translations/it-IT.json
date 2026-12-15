@@ -56,6 +56,7 @@
 	"Special abilities": "Abilità speciali",
 	"The minimum supported editors version" : "La versione minima supportata degli editor",
 	"This plugin will only work in a newer version of the editor.": "Questo plugin funziona solo con una versione più recente degli editor.",
+	"A new version of this plugin is available, but it requires a newer version of the editor.": "È disponibile una nuova versione di questo plugin, ma richiede una versione più recente degli editor.",
 	"Works only in the web version": "Funziona solo nella versione web",
 	"Works only in the desktop editors": "Funziona solo negli editor desktop",
 	"Web": "Web",

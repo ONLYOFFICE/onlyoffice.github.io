@@ -93,7 +93,34 @@
 		<div id="google_translate_element" style="position: relative; font-family: 'Arial'; word-break: break-word; white-space: pre-wrap; height: fit-content; margin-left: 10px; margin-right: 15px;"></div>
 	</div>
 	<script src="vendor/google/widjet.js"></script>
-	<script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
+	<script>
+		// load Google widget with the editor UI language (hl) instead of the browser one;
+		// if Google doesn't support the editor language, hl is omitted and the browser language is used
+		(function () {
+			var supported = ("af sq am ar hy as ay az bm eu be bn bho bs bg ca ceb ny co hr cs da dv doi nl en eo et ee tl fi fr fy gl " +
+				"ka de el gn gu ht ha haw iw hi hmn hu is ig ilo id ga it ja jw kn kk km rw gom ko kri ku ckb ky lo la lv ln lt lg lb " +
+				"mk mai mg ms ml mt mi mr lus mn my ne no or om ps fa pl pt pa qu ro ru sm sa gd nso sr st sn sd si sk sl so es su sw " +
+				"sv tg ta tt te th ti ts tr tk ak uk ur ug uz vi cy xh yi yo zu").split(" ");
+			var lang = "";
+			try {
+				lang = (new URLSearchParams(window.location.search).get("lang") || "").replace(/_/g, "-");
+			} catch (e) {}
+			var parts = lang.split("-");
+			var hl = parts[0].toLowerCase();
+			if (hl === "zh") {
+				hl = /-(TW|HK|MO|Hant)\b/i.test(lang) ? "zh-TW" : "zh-CN";
+			} else if (supported.indexOf(hl) === -1) {
+				hl = "";
+			} else if (parts[1] && parts[1].length === 4) {
+				// script variant: allow it only if it is the script Google uses for this language (e.g. sr-Latn -> browser)
+				var googleScript = { sr: "cyrl", uz: "latn", az: "latn" };
+				if (googleScript[hl] !== parts[1].toLowerCase())
+					hl = "";
+			}
+			var src = "https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit" + (hl ? "&hl=" + encodeURIComponent(hl) : "");
+			document.write('<script src="' + src + '"><\/script>');
+		})();
+	</script>
 <!-- for russian language -->
 <!-- <script src="http://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script> -->
 </body>

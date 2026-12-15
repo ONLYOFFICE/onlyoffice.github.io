@@ -1,0 +1,15 @@
+{
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "test": "vitest run",
+        "typecheck": "tsc -p jsconfig.json",
+        "update-dictionaries": "node .dev/update-dictionaries.mjs"
+    },
+    "devDependencies": {
+        "@onlyoffice/doceditor-plugin-types": "^10.0.0",
+        "fake-indexeddb": "^6.2.8",
+        "typescript": "^7.0.2",
+        "vitest": "^5.1.2"
+    }
+}

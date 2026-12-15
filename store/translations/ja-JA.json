@@ -56,6 +56,7 @@
 	"Special abilities": "特殊機能",
 	"The minimum supported editors version" : "サポートされているエディタの最低バージョン",
 	"This plugin will only work in a newer version of the editor.": "このプラグインはエディタの新しいバージョンでのみ動作します。",
+	"A new version of this plugin is available, but it requires a newer version of the editor.": "このプラグインの新しいバージョンがありますが、エディタの新しいバージョンが必要です。",
 	"Works only in the web version": "Web版でのみ動作します",
 	"Works only in the desktop editors": "デスクトップエディターでのみ動作します",
 	"Web": "Web",

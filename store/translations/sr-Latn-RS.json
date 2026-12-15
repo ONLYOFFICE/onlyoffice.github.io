@@ -56,6 +56,7 @@
 	"Special abilities": "Specijalne sposobnosti",
 	"The minimum supported editors version" : "Minimalna podržana verzija urednika",
 	"This plugin will only work in a newer version of the editor.": "Ovaj dodatak radi samo sa novijom verzijom uređivača.",
+	"A new version of this plugin is available, but it requires a newer version of the editor.": "Dostupna je nova verzija ovog dodatka, ali zahteva noviju verziju uređivača.",
 	"Works only in the web version": "Radi samo u veb verziji",
 	"Works only in the desktop editors": "Radi samo u desktop uređivačima",
 	"Web": "Veb",

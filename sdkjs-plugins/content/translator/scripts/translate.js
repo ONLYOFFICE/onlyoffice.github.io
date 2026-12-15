@@ -65,7 +65,7 @@
 			ifr.position	   = "fixed";
 			ifr.name           = "google_name";
 			ifr.id             = "google_id";
-			ifr.src            = "./index_widget.html";//?text=" + encodeURIComponent(text);
+			ifr.src            = "./index_widget.html?lang=" + encodeURIComponent(window.Asc.plugin.info.lang || "");
 			ifr.style.top      = "0px";
 			ifr.style.left     = "0px";
 			ifr.style.width    = "100%";

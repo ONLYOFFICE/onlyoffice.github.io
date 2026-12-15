@@ -56,6 +56,7 @@
 	"Special abilities": "විශේෂ පේනු",
 	"The minimum supported editors version" : "සහාය දක්වන අවම සංස්කරක අනුවාදය",
 	"This plugin will only work in a newer version of the editor.": "මෙම පේනුව වැඩ කරන්නේ නව සංස්කරක අනුවාදවල පමණි.",
+	"A new version of this plugin is available, but it requires a newer version of the editor.": "මෙම පේනුවේ නව අනුවාදයක් ඇත, නමුත් එයට සංස්කරකයේ නව අනුවාදයක් අවශ්‍ය වේ.",
 	"Works only in the web version": "වෙබ් අනුවාදයේ පමණක් ක්‍රියා කරයි",
 	"Works only in the desktop editors": "ඩෙස්ක්ටොප් සංස්කාරකවල පමණක් ක්‍රියා කරයි",
 	"Web": "වෙබ්",

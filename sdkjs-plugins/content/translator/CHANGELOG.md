@@ -37,3 +37,7 @@
 ## 1.0.8
 
 * Update jquery version.
+
+## 1.0.9
+
+* Show the list of languages in the editor interface language instead of the browser language.
