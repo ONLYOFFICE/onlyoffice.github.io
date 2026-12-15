@@ -200,7 +200,10 @@ const UI = {
         rule += '.filter-by>input:checked + label{background-color: ' + (theme["highlight-button-pressed"] || '#DCDBDB') + ';}\n';
         rule += '.editor-switch,\n' +
             '.editor-menu button{color: ' + (theme["text-normal"] || 'rgba(0,0,0,0.8)') + ';}\n';
-        rule += '.editor-switch .switch-track{background-color: ' + (theme["border-regular-control"] || '#c0c0c0') + ';}\n';
+        const switchOffColor = theme["chb-border-normal"] || theme["border-regular-control"] || '#c0c0c0';
+        rule += '.editor-switch .switch-track{background-color: ' + (theme["background-normal"] || '#fff') + '; border-color: ' + switchOffColor + ';}\n';
+        rule += '.editor-switch .switch-track::after{background-color: ' + switchOffColor + ';}\n';
+        rule += '.editor-switch input:checked + .switch-track::after{background-color: ' + (theme["background-normal"] || '#fff') + ';}\n';
         rule += '.editor-menu{background-color: ' + (theme["background-normal"] || '#fff') + '; border-color: ' + (theme["border-regular-control"] || '#c0c0c0') + ';}\n';
         rule += '.editor-menu button:hover{background-color: ' + (theme["highlight-button-hover"] || '#e0e0e0') + ';}\n';
         rule += '.editor-menu button[aria-checked="true"]{background-color: ' + (theme["highlight-button-pressed"] || '#DCDBDB') + ';}\n';
@@ -229,7 +232,7 @@ const UI = {
             rule += 'button.btn_update[disabled]:hover,button.btn_update[disabled]:active{background-color: #0e8a7e !important; border-color: #0e8a7e !important; color: ' + (theme["text-contrast-background"] || '#fff') + ' !important;}\n';
             rule += '.plugin-plate .by-onlyoffice,\n';    
             rule += '.filter-by label span.mark{background-color: ' + ('#0e8a7e') + ' !important;}\n';
-            rule += '.editor-switch input:checked + .switch-track{background-color: #0e8a7e;}\n';
+            rule += '.editor-switch input:checked + .switch-track{background-color: #0e8a7e; border-color: #0e8a7e;}\n';
 
             document.body.classList.add('white_bg');
             rule += '.btn_install{background-color: #444 !important; color: #fff !important}\n';
@@ -250,7 +253,7 @@ const UI = {
             rule += 'button.btn_update[disabled]:hover,button.btn_update[disabled]:active{background-color: #39bda0 !important; border-color: #39bda0 !important; color: ' + (theme["text-contrast-background"] || '#fff') + ' !important;}\n';
             rule += '.plugin-plate .by-onlyoffice,\n';     
             rule += '.filter-by label span.mark{background-color: ' + ('#39bda0') + ' !important;}\n';    
-            rule += '.editor-switch input:checked + .switch-track{background-color: #39bda0;}\n';
+            rule += '.editor-switch input:checked + .switch-track{background-color: #39bda0; border-color: #39bda0;}\n';
 
             rule += '.btn_install{background-color: #e0e0e0 !important; color: #333 !important}\n';
             rule += '.btn_install:hover{background-color: #fcfcfc !important;}\n';

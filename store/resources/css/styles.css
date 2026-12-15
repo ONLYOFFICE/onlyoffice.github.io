@@ -226,12 +226,14 @@ main {
 	}
 	.editor-switch .switch-track {
 		position: relative;
-		width: 28px;
-		height: 16px;
+		width: 32px;
+		height: 18px;
 		margin-left: 0px; /* the hidden input before it takes no room */
-		border-radius: 8px;
+		border-width: 1px;
+		border-style: solid;
+		border-radius: 9px;
 		flex: none;
-		transition: background-color 0.15s;
+		transition: background-color 0.2s, border-color 0.2s;
 	}
 	.editor-switch .switch-track::after {
 		content: "";
@@ -241,11 +243,10 @@ main {
 		width: 12px;
 		height: 12px;
 		border-radius: 50%;
-		background-color: #fff;
-		transition: left 0.15s;
+		transition: left 0.2s, background-color 0.2s;
 	}
 	.editor-switch input:checked + .switch-track::after {
-		left: 14px;
+		left: 16px;
 	}
 	.editor-switch input:focus-visible + .switch-track {
 		outline: 2px solid currentColor;
@@ -270,6 +271,11 @@ main {
 		border-bottom: 1.5px solid currentColor;
 		transform: rotate(45deg);
 		opacity: 0.6;
+		transition: transform 0.2s;
+	}
+	/* points up while the list is open; shifted down so it keeps its place */
+	.editor-menu-trigger[aria-expanded="true"] .editor-menu-arrow {
+		transform: translateY(3px) rotate(-135deg);
 	}
 	.editor-menu {
 		position: absolute;
@@ -693,6 +699,9 @@ label.header {
 	.toolbar .search-container {
 		max-width: none;
 	}
+	.toolbar .editor-filter {
+		margin-left: 0px;
+	}
 	.editor-switch .editor-icon {
 		display: flex;
 	}
@@ -749,7 +758,7 @@ label.header {
 	margin-right: 0px;
 }
 [dir="rtl"] .editor-switch .switch-track::after {
-	left: 14px;
+	left: 16px;
 }
 [dir="rtl"] .editor-switch input:checked + .switch-track::after {
 	left: 2px;
