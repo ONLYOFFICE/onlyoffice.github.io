@@ -198,15 +198,21 @@ const UI = {
         rule += '.plugin-plate .stars{color: ' + (theme["canvas-anim-pane-effect-bar-emphasis-outline"] || '#c49a2a') + ';}\n';
         rule += '.filter-by>label:hover{background-color: ' + (theme["highlight-button-hover"] || '#e0e0e0') + ';}\n';
         rule += '.filter-by>input:checked + label{background-color: ' + (theme["highlight-button-pressed"] || '#DCDBDB') + ';}\n';
-        rule += '.editor-switch,\n' +
-            '.editor-menu button{color: ' + (theme["text-normal"] || 'rgba(0,0,0,0.8)') + ';}\n';
-        const switchOffColor = theme["chb-border-normal"] || theme["border-regular-control"] || '#c0c0c0';
-        rule += '.editor-switch .switch-track{background-color: ' + (theme["background-normal"] || '#fff') + '; border-color: ' + switchOffColor + ';}\n';
-        rule += '.editor-switch .switch-track::after{background-color: ' + switchOffColor + ';}\n';
-        rule += '.editor-switch input:checked + .switch-track::after{background-color: ' + (theme["background-normal"] || '#fff') + ';}\n';
+        rule += '.editor-menu button{color: ' + (theme["text-normal"] || 'rgba(0,0,0,0.8)') + ';}\n';
         rule += '.editor-menu{background-color: ' + (theme["background-normal"] || '#fff') + '; border-color: ' + (theme["border-regular-control"] || '#c0c0c0') + ';}\n';
-        rule += '.editor-menu button:hover{background-color: ' + (theme["highlight-button-hover"] || '#e0e0e0') + ';}\n';
-        rule += '.editor-menu button[aria-checked="true"]{background-color: ' + (theme["highlight-button-pressed"] || '#DCDBDB') + ';}\n';
+        // as the editor's lists: focus looks like hover, the chosen item stays pressed under both
+        rule += '.editor-menu button:hover,\n' +
+            '.editor-menu button:focus{background-color: ' + (theme["highlight-button-hover"] || '#e0e0e0') + ';}\n';
+        rule += '.editor-menu button[aria-checked="true"]{background-color: ' + (theme["highlight-button-pressed"] || '#DCDBDB') + '; color: ' + (theme["text-normal-pressed"] || 'rgba(0,0,0,0.8)') + ';}\n';
+        // the trigger is a field like the editor's select box: no hover or press, the border lights up
+        // while it has the focus or its list is open; !important beats the theme's pressed button
+        rule += '.editor-menu-trigger.btn-text-default,\n' +
+            '.editor-menu-trigger.btn-text-default:hover,\n' +
+            '.editor-menu-trigger.btn-text-default:active{background-color: ' + (theme["background-fill-input"] || theme["background-normal"] || '#fff') + ' !important; ' +
+            'border-color: ' + (theme["border-fill-input"] || theme["border-regular-control"] || '#c0c0c0') + '; ' +
+            'color: ' + (theme["text-normal"] || 'rgba(0,0,0,0.8)') + ';}\n';
+        rule += '.editor-menu-trigger.btn-text-default:focus,\n' +
+            '.editor-menu-trigger.btn-text-default[aria-expanded="true"]{border-color: ' + (theme["border-fill-input-focused"] || theme["border-control-focus"] || '#848484') + ';}\n';
         rule += '.filter-by>label > span.mark{color: ' + (theme["text-inverse"] || '#fff') + ';}\n';
         rule += 'aside,\n' +
             '.plugin-plate .management,\n' +
@@ -232,7 +238,6 @@ const UI = {
             rule += 'button.btn_update[disabled]:hover,button.btn_update[disabled]:active{background-color: #0e8a7e !important; border-color: #0e8a7e !important; color: ' + (theme["text-contrast-background"] || '#fff') + ' !important;}\n';
             rule += '.plugin-plate .by-onlyoffice,\n';    
             rule += '.filter-by label span.mark{background-color: ' + ('#0e8a7e') + ' !important;}\n';
-            rule += '.editor-switch input:checked + .switch-track{background-color: #0e8a7e; border-color: #0e8a7e;}\n';
 
             document.body.classList.add('white_bg');
             rule += '.btn_install{background-color: #444 !important; color: #fff !important}\n';
@@ -253,7 +258,6 @@ const UI = {
             rule += 'button.btn_update[disabled]:hover,button.btn_update[disabled]:active{background-color: #39bda0 !important; border-color: #39bda0 !important; color: ' + (theme["text-contrast-background"] || '#fff') + ' !important;}\n';
             rule += '.plugin-plate .by-onlyoffice,\n';     
             rule += '.filter-by label span.mark{background-color: ' + ('#39bda0') + ' !important;}\n';    
-            rule += '.editor-switch input:checked + .switch-track{background-color: #39bda0; border-color: #39bda0;}\n';
 
             rule += '.btn_install{background-color: #e0e0e0 !important; color: #333 !important}\n';
             rule += '.btn_install:hover{background-color: #fcfcfc !important;}\n';
@@ -566,43 +570,7 @@ const UI = {
         return result;
     },
     /**
-     * Inside an editor: a switch that shows this editor's plugins only.
-     * @param {EditorType} editorType
-     * @param {boolean} bOn
-     */
-    showEditorSwitch: function(editorType, bOn) {
-        const self = this;
-        const editor = this._editors[editorType];
-        const label = Utils.getTranslated(editor.switchLabel);
-        const container = this._editorFilter;
-        container.textContent = '';
-
-        const switchLabel = document.createElement('label');
-        switchLabel.className = 'editor-switch';
-        switchLabel.title = label;
-        const input = document.createElement('input');
-        input.type = 'checkbox';
-        input.setAttribute('role', 'switch');
-        input.checked = bOn;
-        const track = document.createElement('span');
-        track.className = 'switch-track';
-        // the label gives way to the icon in a narrow window
-        const icon = this._makeEditorIcon(editorType);
-        const text = document.createElement('span');
-        text.className = 'switch-label';
-        text.textContent = label;
-        switchLabel.appendChild(input);
-        switchLabel.appendChild(track);
-        switchLabel.appendChild(icon);
-        switchLabel.appendChild(text);
-        input.onchange = function() {
-            self.onChangeEditorFilter(input.checked ? editorType : '');
-        };
-        container.appendChild(switchLabel);
-        container.classList.remove('hidden');
-    },
-    /**
-     * In a browser tab, with no editor around: a list to pick the editor whose plugins to show.
+     * A list to pick the editor whose plugins to show.
      * @param {'' | EditorType} editorFilter
      */
     showEditorMenu: function(editorFilter) {
@@ -668,10 +636,50 @@ const UI = {
         };
         /** @param {KeyboardEvent} event */
         const onKey = function(event) {
-            if (event.key === 'Escape') {
-                toggleMenu(false);
-                trigger.focus();
+            // IE11 names the keys Esc, Up and Down
+            switch (event.key) {
+                case 'Escape':
+                case 'Esc':
+                    toggleMenu(false);
+                    trigger.focus();
+                    break;
+                case 'Tab':
+                    toggleMenu(false);
+                    break;
+                case 'ArrowDown':
+                case 'Down':
+                    focusItem(1);
+                    event.preventDefault();
+                    break;
+                case 'ArrowUp':
+                case 'Up':
+                    focusItem(-1);
+                    event.preventDefault();
+                    break;
             }
+        };
+        /**
+         * Moves the focus through the list like the arrow keys in the editor's menus, round the ends.
+         * From the trigger it lands on the chosen item.
+         * @param {1 | -1} step
+         */
+        const focusItem = function(step) {
+            const items = menu.querySelectorAll('button');
+            let index = -1;
+            for (let i = 0; i < items.length; i++) {
+                if (items[i] === document.activeElement) {
+                    index = i;
+                }
+            }
+            if (index === -1) {
+                const checked = menu.querySelector('[aria-checked="true"]');
+                if (checked) {
+                    /** @type {HTMLElement} */ (checked).focus();
+                    return;
+                }
+            }
+            index = (index + step + items.length) % items.length;
+            /** @type {HTMLElement} */ (items[index]).focus();
         };
 
         choices.forEach(function(choice) {
@@ -683,8 +691,14 @@ const UI = {
             const text = document.createElement('span');
             text.textContent = getName(choice);
             item.appendChild(text);
-            item.onclick = function() {
+            /** @param {MouseEvent} event */
+            item.onclick = function(event) {
                 toggleMenu(false);
+                // picked by the keyboard (a click with no mouse press): the focus goes back
+                // to the trigger instead of a list that is gone
+                if (event.detail === 0) {
+                    trigger.focus();
+                }
                 showChoice(choice);
                 self.onChangeEditorFilter(choice);
             };
@@ -714,12 +728,12 @@ const UI = {
             container.classList.add('hidden');
         }
     },
-    /** @type {Object<EditorType, {icon: string, name: string, switchLabel: string}>} */
+    /** @type {Object<EditorType, {icon: string, name: string}>} */
     _editors: {
-        word: { icon: 'docx', name: 'Document Editor', switchLabel: 'Document plugins only' },
-        cell: { icon: 'xlsx', name: 'Spreadsheet Editor', switchLabel: 'Spreadsheet plugins only' },
-        slide: { icon: 'pptx', name: 'Presentation Editor', switchLabel: 'Presentation plugins only' },
-        pdf: { icon: 'pdf', name: 'PDF Editor', switchLabel: 'PDF plugins only' }
+        word: { icon: 'docx', name: 'Document Editor' },
+        cell: { icon: 'xlsx', name: 'Spreadsheet Editor' },
+        slide: { icon: 'pptx', name: 'Presentation Editor' },
+        pdf: { icon: 'pdf', name: 'PDF Editor' }
     },
     /**
      * @param {EditorType} editorType

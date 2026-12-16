@@ -203,57 +203,12 @@ main {
 		justify-content: center;
 		flex: none;
 	}
-	.editor-switch {
-		height: 34px;
-		display: flex;
-		align-items: center;
-		white-space: nowrap;
-		cursor: pointer;
-	}
 	/* margins, not gap: IE11 has no gap in flex */
-	.editor-switch > * + *,
 	.editor-menu button > * + * {
 		margin-left: 8px;
 	}
 	.editor-menu-trigger > * + * {
 		margin-left: 6px;
-	}
-	.editor-switch input {
-		position: absolute;
-		opacity: 0;
-		width: 0px;
-		height: 0px;
-	}
-	.editor-switch .switch-track {
-		position: relative;
-		width: 32px;
-		height: 18px;
-		margin-left: 0px; /* the hidden input before it takes no room */
-		border-width: 1px;
-		border-style: solid;
-		border-radius: 9px;
-		flex: none;
-		transition: background-color 0.2s, border-color 0.2s;
-	}
-	.editor-switch .switch-track::after {
-		content: "";
-		position: absolute;
-		left: 2px;
-		top: 2px;
-		width: 12px;
-		height: 12px;
-		border-radius: 50%;
-		transition: left 0.2s, background-color 0.2s;
-	}
-	.editor-switch input:checked + .switch-track::after {
-		left: 16px;
-	}
-	.editor-switch input:focus-visible + .switch-track {
-		outline: 2px solid currentColor;
-		outline-offset: 2px;
-	}
-	.editor-switch .editor-icon {
-		display: none;
 	}
 	.editor-menu-trigger.btn-text-default {
 		min-width: 0px;
@@ -283,7 +238,7 @@ main {
 		left: 0px;
 		z-index: 10;
 		min-width: 100%;
-		padding: 4px;
+		padding: 4px 0;
 		border-width: 1px;
 		border-style: solid;
 		border-radius: 4px;
@@ -295,13 +250,16 @@ main {
 		align-items: center;
 		padding: 6px 10px;
 		border: none;
-		border-radius: 3px;
 		background: transparent;
 		font: inherit;
 		font-size: 13px;
 		text-align: left;
 		white-space: nowrap;
 		cursor: pointer;
+	}
+	/* the focused item is highlighted like a hovered one instead */
+	.editor-menu button:focus {
+		outline: 0px;
 	}
 
 	.toolbar h1 {
@@ -417,6 +375,12 @@ main {
 			margin: 0;
 			width: auto !important;
 			max-width: none !important;
+		}
+		
+		@media (max-width: 550px) {
+			main:not(.full-width) .plugins-container .plugins-list {
+				grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+			}
 		}
 	}
 .plugin-plate {
@@ -686,31 +650,6 @@ label.header {
 	display: none !important;
 }
 
-@media (max-width: 800px) {
-	.toolbar {
-		justify-content: space-between;
-	}
-	main:not(.full-width) .toolbar .selected-category {
-		display: none;
-	}
-	main:not(.full-width) #toggle-sidebar-full {
-		margin-right: 0;
-	}
-	.toolbar .search-container {
-		max-width: none;
-	}
-	.toolbar .editor-filter {
-		margin-left: 0px;
-	}
-	.editor-switch .editor-icon {
-		display: flex;
-	}
-	.editor-switch .switch-label,
-	.editor-menu-trigger .editor-menu-name {
-		display: none;
-	}
-}
-
 /* Right-to-left languages: mirror what is pinned to the left or right.
    Explicit overrides, not logical properties: IE11 has none. */
 /* PerfectScrollbar places its rail from the container width in RTL and goes stale when the width
@@ -745,7 +684,6 @@ label.header {
 	margin-left: 0px;
 	margin-right: 16px;
 }
-[dir="rtl"] .editor-switch > * + *,
 [dir="rtl"] .editor-menu button > * + * {
 	margin-left: 0px;
 	margin-right: 8px;
@@ -753,15 +691,6 @@ label.header {
 [dir="rtl"] .editor-menu-trigger > * + * {
 	margin-left: 0px;
 	margin-right: 6px;
-}
-[dir="rtl"] .editor-switch .switch-track {
-	margin-right: 0px;
-}
-[dir="rtl"] .editor-switch .switch-track::after {
-	left: 16px;
-}
-[dir="rtl"] .editor-switch input:checked + .switch-track::after {
-	left: 2px;
 }
 [dir="rtl"] .editor-menu-trigger.btn-text-default {
 	padding: 0px 10px 0px 8px;
@@ -817,5 +746,65 @@ label.header {
 @media (max-width: 800px) {
 	[dir="rtl"] main:not(.full-width) #toggle-sidebar-full {
 		margin-left: 0px;
+	}
+
+	.toolbar {
+		justify-content: space-between;
+	}
+	main:not(.full-width) .toolbar .selected-category {
+		display: none;
+	}
+	main:not(.full-width) #toggle-sidebar-full {
+		margin-right: 0;
+	}
+	.toolbar .search-container {
+		max-width: none;
+	}
+	.toolbar .editor-filter {
+		margin-left: 0px;
+	}
+	.toolbar .btn-text-default ~ .editor-filter {
+		margin-left: 16px;
+	}
+	.editor-menu-trigger .editor-menu-name {
+		display: none;
+	}
+}
+@media (max-width: 550px) {
+	.toolbar .editor-filter {
+		display: none;
+	}
+	aside > .filter-by {
+		min-width: 0px;
+	}
+	main:not(.full-width) .plugin-plate .introduction {
+		flex-direction: column;
+		align-items: flex-start;
+	}
+	main:not(.full-width) .plugin-plate .introduction > *:not(:last-child) {
+		margin-right: 0;
+		margin-left: 0; /* the right-to-left gap too */
+		margin-bottom: 8px;
+	}
+	/* stacked, the name block takes its height from its text: IE11 reads the 0% basis of
+	   flex: 1 1 0% as zero height in a column, and the description runs over the name */
+	main:not(.full-width) .plugin-plate .name {
+		flex: none;
+		width: 100%;
+	}
+	main:not(.full-width) .plugin-plate {
+		min-height: 229px;
+	}
+	main:not(.full-width) .plugin-plate .image {
+		width: 100%;
+	}
+	main:not(.full-width) .plugin-plate .management {
+		flex-direction: column;
+	}
+	main:not(.full-width) .plugin-plate .rating {
+		display: none;
+	}
+	main:not(.full-width) .plugin-plate button.btn-text-default {
+		width: 100%;
 	}
 }

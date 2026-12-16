@@ -495,19 +495,14 @@ window.onload = function() {
 };
 
 /**
- * The editor filter: this editor's plugins inside an editor, any editor's in a browser tab.
+ * The editor filter, the same list inside an editor and in a browser tab.
  * An old host does not say which editor it is, so there is none there.
  */
 function showEditorFilter() {
-	const editorType = MarketplaceStorage.editorType;
-	if (!editorType && !independentMode) {
+	if (!MarketplaceStorage.editorType && !independentMode) {
 		return;
 	}
-	if (editorType) {
-		UI.showEditorSwitch(editorType, false);
-	} else {
-		UI.showEditorMenu('');
-	}
+	UI.showEditorMenu('');
 	UI.setEditorFilterVisible(MarketplaceStorage.isEditorFilterApplied());
 }
 
