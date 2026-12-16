@@ -198,6 +198,9 @@
 		if (!window.Asc.plugin._initInternal)
 			return;
 
+		if (window.parent === window || event.source !== window.parent)
+			return;
+
 		if (typeof(event.data) == "string") {
 			var pluginData = {};
 			try {
