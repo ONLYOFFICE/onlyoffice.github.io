@@ -7,6 +7,7 @@
 		"es": "Zotero",
 		"pt-BR": "Zotero",
 		"de": "Zotero",
+		"id": "Zotero",
 		"sq-AL": "Zotero",
 		"sr-Cyrl-RS": "Zotero",
 		"sr-Latn-RS": "Zotero"
@@ -25,6 +26,7 @@
 					"es": "Cree bibliografías en el estilo requerido utilizando el servicio Zotero.",
 					"pt-BR": "Crie bibliografias no estilo desejado usando o serviço Zotero.",
 					"de": "Erstellen Sie Literaturverzeichnisse im gewünschten Stil mittels Zotero.",
+					"id": "Buat daftar pustaka dengan gaya selingkung yang diinginkan menggunakan Zotero.",
 					"sq-AL": "Krijoni bibliografi në stilin e kërkuar duke përdorur shërbimin Zotero.",
 					"sr-Cyrl-RS": "Креирајте библиографије у потребном стилу користећи Zotero услугу.",
 					"sr-Latn-RS": "Kreirajte bibliografije u potrebnom stilu koristeći Zotero uslugu."
@@ -100,6 +102,7 @@
 					"en": ["citation", "cite", "bibliography", "references", "sources", "reference manager"],
 					"ru": ["цитирование", "цитаты", "библиография", "список литературы", "ссылки на источники", "источники"],
 					"de": ["Zitation", "Zitat", "Literaturverzeichnis", "Bibliografie", "Quellen", "Quellenangabe"],
+					"id": ["kutipan", "sitasi", "daftar pustaka", "bibliografi", "referensi", "manajer referensi"],
 					"fr": ["citation", "bibliographie", "références", "sources"],
 					"es": ["cita", "citas", "bibliografía", "referencias", "fuentes"],
 					"pt-BR": ["citação", "bibliografia", "referências", "fontes"]
