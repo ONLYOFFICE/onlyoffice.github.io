@@ -913,7 +913,8 @@ class CitationDocService {
                     if (!oParagraph) {
                         return;
                     }
-                    if (oParagraph.GetText() === "") {
+                    const text = oParagraph.GetText();
+                    if (text === "" || text === "\r\n") {
                         return;
                     }
 
