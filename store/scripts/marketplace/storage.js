@@ -35,7 +35,10 @@
 const MarketplaceStorage = {
     /** @type {'' | EditorType} */
     editorType: '',
-    filterByCurrentEditor: localStorage.getItem('filter-by-current-editor') === 'true',
+    /** @type {number} */
+    editorVersion: 0,
+    /** @type {'' | EditorType} the editor whose plugins the catalog shows, empty for all. Not saved: a forgotten filter would hide plugins */
+    editorFilter: '',
     /** @type {CategoryFilter} */
     categoryFilter: "onlyoffice",
     /** @type {string} */
@@ -94,14 +97,22 @@ const MarketplaceStorage = {
         }
         return this.removePluginEverywhere(AI_TOOLS_GUID);
     },
+    /**
+     * Whether the selected category is narrowed by the editor filter:
+     * what is installed or has updates is shown whatever editor it is for.
+     * @returns {boolean}
+     */
+    isEditorFilterApplied: function() {
+        return this.categoryFilter !== 'installed' && this.categoryFilter !== 'updates';
+    },
     /** 
      * @param {Array<PluginInfo>} plugins 
      * @returns {Array<PluginInfo>}
      */
     _filterPluginsByEditor: function(plugins) {
-        const editorType = this.editorType;
+        const editorType = this.editorFilter;
 
-        if (editorType && this.filterByCurrentEditor) {
+        if (editorType) {
             return plugins.filter(function(plugin) {
                 /** @type {VariationConfig[]} */
                 let variations = /** @type {VariationConfig[]} */(plugin.variations);
@@ -193,7 +204,9 @@ const MarketplaceStorage = {
             });
         }
 
-        filteredPlugins = this._filterPluginsByEditor(filteredPlugins);
+        if (this.isEditorFilterApplied()) {
+            filteredPlugins = this._filterPluginsByEditor(filteredPlugins);
+        }
 
         if (searchQuery.trim() === "") {
             return filteredPlugins;
@@ -221,39 +234,65 @@ const MarketplaceStorage = {
     },
     /** @returns {Array<PluginInfo>} */
     getInstalledPlugins: function() {
-        return this._filterPluginsByEditor(this._installedPlugins);
+        return this._installedPlugins;
     },
     /** @returns {number} */
     getNumOfInstalledPlugins: function() {
-        return this._filterPluginsByEditor(this._installedPlugins).length;
+        return this._installedPlugins.length;
     },
+    /**
+     * @param {PluginInfo} config
+     * @returns {boolean}
+     */
+    isSupportedByEditor: function(config) {
+        return !config.minVersion || Utils.convertPluginVersionToNumber(config.minVersion) <= this.editorVersion;
+    },
+    /**
+     * Whether the catalog has a newer version than the copy the editor has. A removed copy has none.
+     * @param {string} guid
+     * @returns {boolean}
+     */
+    _hasNewVersion: function(guid) {
+        const plugin = this.findMarketplacePlugin(guid);
+        const available = this.findAvailablePlugin(guid);
+        return !!plugin && !!available && !available.removed
+            && Utils.convertPluginVersionToNumber(plugin.version || '') > Utils.convertPluginVersionToNumber(available.obj.version || '');
+    },
+    /**
+     * @param {string} guid
+     * @returns {boolean} the catalog has a newer version and this editor can run it
+     */
+    hasUpdate: function(guid) {
+        return this._hasNewVersion(guid) && this.isSupportedByEditor(/** @type {PluginInfo} */(this.findMarketplacePlugin(guid)));
+    },
+    /**
+     * @param {string} guid
+     * @returns {boolean} the catalog has a newer version, but this editor cannot run it: listed under Updates, Update all leaves it alone
+     */
+    hasUpdateForNewerEditor: function(guid) {
+        return this._hasNewVersion(guid) && !this.isSupportedByEditor(/** @type {PluginInfo} */(this.findMarketplacePlugin(guid)));
+    },
+    /** @returns {number} */
     getNumOfPluginsToUpdate: function() {
-        const self = this;
-        return this._filterPluginsByEditor(this._allPlugins).reduce(function(acc, plugin) {
-            const installed = self.findAvailablePlugin(plugin.guid);
-            if (installed && installed.obj && installed.obj.bHasUpdate) {
-                return acc + 1;
-            }
-            return plugin.bHasUpdate ? acc + 1 : acc;
-        }, 0);
+        return this.getPluginsToUpdate().length;
     },
     /** @returns {Array<PluginInfo>} */
     getPluginsToUpdate: function() {
-        return this._filterPluginsByEditor(this._allPlugins.filter(function(el) {
-            return el.bHasUpdate;
-        }));
+        const self = this;
+        return this._allPlugins.filter(function(el) {
+            return self.hasUpdate(el.guid);
+        });
     },
     /** @returns {number} the updates to install now and those that wait for a newer editor */
     getNumOfPluginsWithNewVersion: function() {
-        return this.getNumOfPluginsToUpdate() + this._filterPluginsByEditor(this._allPlugins.filter(function(el) {
-            return el.bUpdateNeedsNewerEditor;
-        })).length;
+        return this.getPluginsWithNewVersion().length;
     },
     /** @returns {Array<PluginInfo>} the updates to install now and those that wait for a newer editor */
     getPluginsWithNewVersion: function() {
-        return this._filterPluginsByEditor(this._allPlugins.filter(function(el) {
-            return el.bHasUpdate || el.bUpdateNeedsNewerEditor;
-        }));
+        const self = this;
+        return this._allPlugins.filter(function(el) {
+            return self._hasNewVersion(el.guid);
+        });
     },
 
     hasAllPlugins: function() {
@@ -468,11 +507,6 @@ const MarketplaceStorage = {
         this._categories = new Map();
         this._categories.set('all', 0);
         this._categories.set('onlyoffice', 0);
-    },
-    /** @param {boolean} filterByCurrentEditor */
-    saveFilterCurrentEditorState: function(filterByCurrentEditor) {
-        this.filterByCurrentEditor = filterByCurrentEditor;
-        localStorage.setItem('filter-by-current-editor', filterByCurrentEditor.toString());
     },
     /** @param {boolean} isVisible */
     saveSidebarVisibleState: function(isVisible) {

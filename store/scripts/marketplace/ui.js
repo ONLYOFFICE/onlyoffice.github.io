@@ -33,7 +33,6 @@
 
 /// <reference path="../types.js" />
 /// <reference path="../shared/utils.js" />
-/// <reference path="../shared/checkbox.js" />
 /// <reference path="./plugin-icons.js" />
 /// <reference path="./scale.js" />
 
@@ -54,10 +53,7 @@ const UI = {
     _aside: /** @type {HTMLElement} */(document.querySelector('aside')),
     _toolbar: /** @type {HTMLDivElement} */(document.querySelector('.toolbar')),
     _main: /** @type {HTMLElement} */(document.querySelector('main')),
-    _filterByEditorTypeContainer: /** @type {HTMLDivElement} */(document.querySelector('.filter-by-editor')),
-    _inputCurrentEditor: /** @type {HTMLInputElement} */ (document.getElementById('filter-current-editor')),
-    /** @type {null | Checkbox} */
-    _checkboxCurrentEditor: null,
+    _editorFilter: /** @type {HTMLDivElement} */(document.getElementById('editor_filter')),
     /** @type {Object<string, HTMLDivElement>} */
     _plugins: {},
 
@@ -65,8 +61,8 @@ const UI = {
     onChangeCategoryFilter: function(value) {},
     /** @param {string} searchInput */
     onChangeSearchInput: function(searchInput) {},
-    /** @param {boolean} filterByCurrentEditor */
-    onChangeCurrentEditor: function(filterByCurrentEditor) {},
+    /** @param {'' | EditorType} editorFilter */
+    onChangeEditorFilter: function(editorFilter) {},
 
     /**
      * @param {string} guid
@@ -202,6 +198,21 @@ const UI = {
         rule += '.plugin-plate .stars{color: ' + (theme["canvas-anim-pane-effect-bar-emphasis-outline"] || '#c49a2a') + ';}\n';
         rule += '.filter-by>label:hover{background-color: ' + (theme["highlight-button-hover"] || '#e0e0e0') + ';}\n';
         rule += '.filter-by>input:checked + label{background-color: ' + (theme["highlight-button-pressed"] || '#DCDBDB') + ';}\n';
+        rule += '.editor-menu button{color: ' + (theme["text-normal"] || 'rgba(0,0,0,0.8)') + ';}\n';
+        rule += '.editor-menu{background-color: ' + (theme["background-normal"] || '#fff') + '; border-color: ' + (theme["border-regular-control"] || '#c0c0c0') + ';}\n';
+        // as the editor's lists: focus looks like hover, the chosen item stays pressed under both
+        rule += '.editor-menu button:hover,\n' +
+            '.editor-menu button:focus{background-color: ' + (theme["highlight-button-hover"] || '#e0e0e0') + ';}\n';
+        rule += '.editor-menu button[aria-checked="true"]{background-color: ' + (theme["highlight-button-pressed"] || '#DCDBDB') + '; color: ' + (theme["text-normal-pressed"] || 'rgba(0,0,0,0.8)') + ';}\n';
+        // the trigger is a field like the editor's select box: no hover or press, the border lights up
+        // while it has the focus or its list is open; !important beats the theme's pressed button
+        rule += '.editor-menu-trigger.btn-text-default,\n' +
+            '.editor-menu-trigger.btn-text-default:hover,\n' +
+            '.editor-menu-trigger.btn-text-default:active{background-color: ' + (theme["background-fill-input"] || theme["background-normal"] || '#fff') + ' !important; ' +
+            'border-color: ' + (theme["border-fill-input"] || theme["border-regular-control"] || '#c0c0c0') + '; ' +
+            'color: ' + (theme["text-normal"] || 'rgba(0,0,0,0.8)') + ';}\n';
+        rule += '.editor-menu-trigger.btn-text-default:focus,\n' +
+            '.editor-menu-trigger.btn-text-default[aria-expanded="true"]{border-color: ' + (theme["border-fill-input-focused"] || theme["border-control-focus"] || '#848484') + ';}\n';
         rule += '.filter-by>label > span.mark{color: ' + (theme["text-inverse"] || '#fff') + ';}\n';
         rule += 'aside,\n' +
             '.plugin-plate .management,\n' +
@@ -215,46 +226,6 @@ const UI = {
             rule += '.filter-by input:checked + label > span{color: ' + (theme["text-inverse"] || '#fff') + ' !important;}\n';
             rule += '.filter-by input:checked + label{background-color: ' + ('#7d858c') + ';}\n';
         }
-
-        // #region checkbox styles
-        rule += ".checkbox-visual { background-color: " + (theme["background-normal"] || '#fff') + "; }\n";
-        rule += ".checkbox-visual { border-color: " + (theme["border-regular-control"] || "#c0c0c0") + "; }\n";
-        rule += ".checkbox-indeterminate { background-color: " +
-                (theme["background-primary-dialog-button"] || "#444444") +
-                "; border-color: " +
-                (theme["background-primary-dialog-button"] || "#444444") +
-                "; }\n";
-        if (
-            ["theme-white", "theme-night"].indexOf(theme.name) !== -1 ||
-            ["theme-white", "theme-night"].indexOf(theme.Name) !== -1
-        ) {
-            rule += ".checkbox-checkmark { color: " + theme["text-inverse"] + "; }\n";
-            rule += ".checkbox--checked .checkbox-visual { background-color: " +
-                (theme["background-primary-dialog-button"] || "#444444") + "; }\n";
-            rule +=
-                ".checkbox--checked .checkbox-visual { border-color: " +
-                (theme["background-primary-dialog-button"] || "#444444") + "; }\n";
-            rule +=
-                ".checkbox-container:hover:not(.checkbox--disabled) .checkbox-visual { background-color: " +
-                (theme["highlight-button-hover"] || "#e0e0e0") +
-                "; }\n";
-            rule +=
-                ".checkbox--checked:hover:not(.checkbox--disabled) .checkbox-visual { border-color: " +
-                (theme["highlight-primary-dialog-button-hover"] || "#1c1c1c") +
-                "; background-color: " +
-                (theme["highlight-primary-dialog-button-hover"] || "#1c1c1c") +
-                "; }\n";
-        } else {
-            rule +=
-                ".checkbox-checkmark { color: " +
-                (theme["text-normal"] || 'rgba(0,0,0,0.8)') +
-                "; }\n";
-            rule +=
-                ".checkbox-container:hover:not(.checkbox--disabled) .checkbox-visual { border-color: " +
-                (theme["border-control-focus"] || "#848484") +
-                "; }\n";
-        }
-        // #endregion checkbox styles */
 
         if (themeType.includes('light')) {
             rule += 'a.link:visited,\n';
@@ -520,14 +491,14 @@ const UI = {
                     '" srcset="' + Utils.escapeHtml(imgSrc.srcset) + '">' +
             '</div>' +
             '<div class="name">' +
-                '<div class="plugin-name">' + Utils.escapeHtml(name) + '</div>' +
+                '<div class="plugin-name"><span dir="auto">' + Utils.escapeHtml(name) + '</span></div>' +
                 '<div class="manufacturer' + (isOfficial ? ' official' : '') + '">' +
                     (isOfficial ? '<span class="by-onlyoffice">✓</span>' : '') +
                     Utils.escapeHtml(offered) +
                 '</div>' +
             '</div>' +
             '</div>' +
-            '<div class="description">' + Utils.escapeHtml(description) + '</div>' +
+            '<div class="description"><span dir="auto">' + Utils.escapeHtml(description) + '</span></div>' +
             '<div class="management">';
 
         if (state.config.local || (state.installed && state.installed.local)) {
@@ -598,21 +569,193 @@ const UI = {
 
         return result;
     },
-    /** @param {boolean} filterByCurrentEditor */
-    showFilterByEditorType: function(filterByCurrentEditor) {
+    /**
+     * A list to pick the editor whose plugins to show.
+     * @param {'' | EditorType} editorFilter
+     */
+    showEditorMenu: function(editorFilter) {
         const self = this;
-        this._checkboxCurrentEditor = new Checkbox(this._inputCurrentEditor, {
-            label: Utils.getTranslated("For this editor"),
-            checked: filterByCurrentEditor
-        });
+        const container = this._editorFilter;
+        container.textContent = '';
 
-        this._checkboxCurrentEditor.subscribe(function(event) {
-            if (event.type === 'change') {
-                const checked = event.detail.checked;
-                self.onChangeCurrentEditor(checked);
+        const trigger = document.createElement('button');
+        trigger.type = 'button';
+        trigger.className = 'btn-text-default editor-menu-trigger';
+        trigger.setAttribute('aria-haspopup', 'true');
+        trigger.setAttribute('aria-expanded', 'false');
+        const menu = document.createElement('div');
+        menu.className = 'editor-menu hidden';
+        menu.setAttribute('role', 'menu');
+
+        /** @type {Array<'' | EditorType>} */
+        const choices = ['', 'word', 'cell', 'slide', 'pdf'];
+        /** @param {'' | EditorType} choice */
+        const getName = function(choice) {
+            return Utils.getTranslated(choice ? self._editors[choice].name : 'All editors');
+        };
+        /** @param {'' | EditorType} choice */
+        const showChoice = function(choice) {
+            trigger.textContent = '';
+            trigger.title = getName(choice);
+            trigger.appendChild(choice ? self._makeEditorIcon(choice) : self._makeAllEditorsIcon());
+            const text = document.createElement('span');
+            text.className = 'editor-menu-name';
+            text.textContent = getName(choice);
+            trigger.appendChild(text);
+            const arrow = document.createElement('span');
+            arrow.className = 'editor-menu-arrow';
+            trigger.appendChild(arrow);
+            // a plain loop: NodeList has no forEach in IE11
+            const items = menu.querySelectorAll('button');
+            for (let i = 0; i < items.length; i++) {
+                items[i].setAttribute('aria-checked', String(items[i].getAttribute('data-editor') === choice));
             }
+        };
+        /** @param {boolean} bOpen */
+        const toggleMenu = function(bOpen) {
+            // IE11 ignores the second argument of classList.toggle
+            if (bOpen) {
+                menu.classList.remove('hidden');
+            } else {
+                menu.classList.add('hidden');
+            }
+            trigger.setAttribute('aria-expanded', String(bOpen));
+            if (bOpen) {
+                document.addEventListener('mousedown', onOutside, true);
+                document.addEventListener('keydown', onKey, true);
+            } else {
+                document.removeEventListener('mousedown', onOutside, true);
+                document.removeEventListener('keydown', onKey, true);
+            }
+        };
+        /** @param {MouseEvent} event */
+        const onOutside = function(event) {
+            if (!container.contains(/** @type {Node} */(event.target))) {
+                toggleMenu(false);
+            }
+        };
+        /** @param {KeyboardEvent} event */
+        const onKey = function(event) {
+            // IE11 names the keys Esc, Up and Down
+            switch (event.key) {
+                case 'Escape':
+                case 'Esc':
+                    toggleMenu(false);
+                    trigger.focus();
+                    break;
+                case 'Tab':
+                    toggleMenu(false);
+                    break;
+                case 'ArrowDown':
+                case 'Down':
+                    focusItem(1);
+                    event.preventDefault();
+                    break;
+                case 'ArrowUp':
+                case 'Up':
+                    focusItem(-1);
+                    event.preventDefault();
+                    break;
+            }
+        };
+        /**
+         * Moves the focus through the list like the arrow keys in the editor's menus, round the ends.
+         * From the trigger it lands on the chosen item.
+         * @param {1 | -1} step
+         */
+        const focusItem = function(step) {
+            const items = menu.querySelectorAll('button');
+            let index = -1;
+            for (let i = 0; i < items.length; i++) {
+                if (items[i] === document.activeElement) {
+                    index = i;
+                }
+            }
+            if (index === -1) {
+                const checked = menu.querySelector('[aria-checked="true"]');
+                if (checked) {
+                    /** @type {HTMLElement} */ (checked).focus();
+                    return;
+                }
+            }
+            index = (index + step + items.length) % items.length;
+            /** @type {HTMLElement} */ (items[index]).focus();
+        };
+
+        choices.forEach(function(choice) {
+            const item = document.createElement('button');
+            item.type = 'button';
+            item.setAttribute('role', 'menuitemradio');
+            item.setAttribute('data-editor', choice);
+            item.appendChild(choice ? self._makeEditorIcon(choice) : self._makeAllEditorsIcon());
+            const text = document.createElement('span');
+            text.textContent = getName(choice);
+            item.appendChild(text);
+            /** @param {MouseEvent} event */
+            item.onclick = function(event) {
+                toggleMenu(false);
+                // picked by the keyboard (a click with no mouse press): the focus goes back
+                // to the trigger instead of a list that is gone
+                if (event.detail === 0) {
+                    trigger.focus();
+                }
+                showChoice(choice);
+                self.onChangeEditorFilter(choice);
+            };
+            menu.appendChild(item);
         });
-        //this._filterByEditorTypeContainer.classList.remove('hidden');
+        trigger.onclick = function() {
+            toggleMenu(menu.classList.contains('hidden'));
+        };
+
+        container.appendChild(trigger);
+        container.appendChild(menu);
+        showChoice(editorFilter);
+        container.classList.remove('hidden');
+    },
+    /**
+     * Hides the editor filter in categories it does not narrow. Does nothing until the filter is shown.
+     * @param {boolean} bVisible
+     */
+    setEditorFilterVisible: function(bVisible) {
+        const container = this._editorFilter;
+        if (!container.firstChild) {
+            return;
+        }
+        if (bVisible) {
+            container.classList.remove('hidden');
+        } else {
+            container.classList.add('hidden');
+        }
+    },
+    /** @type {Object<EditorType, {icon: string, name: string}>} */
+    _editors: {
+        word: { icon: 'docx', name: 'Document Editor' },
+        cell: { icon: 'xlsx', name: 'Spreadsheet Editor' },
+        slide: { icon: 'pptx', name: 'Presentation Editor' },
+        pdf: { icon: 'pdf', name: 'PDF Editor' }
+    },
+    /**
+     * @param {EditorType} editorType
+     * @returns {HTMLImageElement}
+     */
+    _makeEditorIcon: function(editorType) {
+        const icon = document.createElement('img');
+        icon.className = 'editor-icon';
+        icon.src = './resources/img/editors/icon_' + this._editors[editorType].icon + '.svg';
+        icon.alt = '';
+        return icon;
+    },
+    /** @returns {HTMLSpanElement} the four squares of "All plugins" in the sidebar */
+    _makeAllEditorsIcon: function() {
+        const icon = document.createElement('span');
+        icon.className = 'editor-icon';
+        icon.innerHTML = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+            '<rect x="1.7" y="1.7" width="3.8" height="3.8" rx="0.6" stroke="currentColor" stroke-width="1.2"></rect>' +
+            '<rect x="8.5" y="1.7" width="3.8" height="3.8" rx="0.6" stroke="currentColor" stroke-width="1.2"></rect>' +
+            '<rect x="1.7" y="8.5" width="3.8" height="3.8" rx="0.6" stroke="currentColor" stroke-width="1.2"></rect>' +
+            '<rect x="8.5" y="8.5" width="3.8" height="3.8" rx="0.6" stroke="currentColor" stroke-width="1.2"></rect></svg>';
+        return icon;
     },
     /**
      * @param {string} guid 
