@@ -15,7 +15,7 @@ The editor reads `config.json` field by field and ignores `$schema`.
 
 ## Where the plugin appears: the kind
 
-A variation's kind is `"type"` ([Types](https://api.onlyoffice.com/docs/plugins/configuration/types.md)) on 8.1.0 and later. Older editors ignore `"type"` and derive the kind from three flags, so write both:
+A variation's kind is `"type"` ([Types](https://api.onlyoffice.com/docs/plugins/configuration/types.md)): read from 7.5.0 for `"panel"`, `"window"` and `"system"`, from 8.1.0 for `"panelRight"` and `"background"`. Older editors ignore `"type"` and derive the kind from three flags, so write both:
 
 | Kind | `"type"` | `isVisual` | `isInsideMode` | `isModal` | Lowest editor |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -60,7 +60,7 @@ with `"events": ["onContextMenuShow", "onContextMenuClick", "onToolbarMenuClick"
 - **`buttons`** of a `"window"` variation are numbered by position: `Asc.plugin.button(id)` receives `0`, `1`, ... A panel has no buttons; closing it calls `button(-1, windowId)`. Closing the window itself calls nothing from 9.5.0 - see [runtime.md](runtime.md#windows-panels-and-buttons).
 - **`isViewer: true`** offers the variation in read-only documents; it is opt-in. The same name on a button (`buttons[].isViewer`) is opt-out.
 - **`size`** is the window's initial size; there are no minimum or maximum fields - those go through `ResizeWindow`.
-- **`mediaAccess`** (root level) lists what the plugin's frames may use: `"camera"`, `"microphone"`, `"display-capture"` (screen sharing), for example `"mediaAccess": ["microphone"]`. An editor that reads the field delegates only these to the plugin's iframe and its windows, so without it `getUserMedia`, `getDisplayMedia` and speech recognition fail with `NotAllowedError`, and a frame the plugin nests (a video-call service) gets nothing either. List only what the plugin uses: the browser's prompt names the editor's site, not the plugin, and an earlier grant to that site reaches the plugin without a prompt. An editor that does not know the field ignores it.
+- **`mediaAccess`** (root level) lists what the plugin's frames may use: `"camera"`, `"microphone"`, `"display-capture"` (screen sharing), for example `"mediaAccess": ["microphone"]`. An editor that reads the field delegates only these to the plugin's iframe and its windows, so without it `getUserMedia`, `getDisplayMedia` and speech recognition fail with `NotAllowedError`, and a frame the plugin nests (a video-call service) gets nothing either. List only what the plugin uses: the browser's prompt names the editor's site, not the plugin, and an earlier grant to that site reaches the plugin without a prompt. An editor that does not know the field ignores it. The editor that reads it also sandboxes the plugin's frame: [runtime.md](runtime.md#the-plugins-frame).
 
 ## Icons
 

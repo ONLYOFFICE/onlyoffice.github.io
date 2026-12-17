@@ -8,7 +8,7 @@ is in the skill's [README](../README.md); this page is for whoever maintains the
 - `config.json`: valid JSON, `name`/`guid`/`variations`, each variation's `description`, `url` and
   `EditorsSupport` (only `word`, `cell`, `slide`, `pdf`), the kind (`"type"` value, a variation
   that would start invisible, `panelRight`/`background` below 8.1.0, `"type"` without the flags
-  older editors read, a `background` variation after variation 0 - never started, only a dropdown
+  editors before 7.5.0 read (8.1.0 for `panelRight`), a `background` variation after variation 0 - never started, only a dropdown
   entry of the Plugins-tab button, as seen in Desktop 10.0; an `initDataType: "ole"` variation
   that is not variation 0 - a double-click always starts 0 - or that lists `pdf`), the guid and version formats, fields nothing reads (`KNOWN_ROOT`,
   `KNOWN_VARIATION`: the schema of `@onlyoffice/doceditor-plugin-types` plus what sdkjs

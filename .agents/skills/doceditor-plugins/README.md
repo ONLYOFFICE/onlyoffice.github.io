@@ -14,7 +14,7 @@ Editor plugins fail without an error. A context-menu item appears and its click 
 
 ## What it carries
 
-- [`references/`](references/) - `config.md` (kinds and their flags by editor version, icons, what the marketplace adds), `runtime.md` (commands, methods, events, windows), `menus.md` (context menu and toolbar contracts), `types.md` (type checking a JavaScript plugin with `@onlyoffice/doceditor-plugin-types`), `audit.md` (symptom -> cause catalogue and review discipline), `testing.md` (running the plugin in Desktop and the web editor, and reaching Desktop's devtools from an agent).
+- [`references/`](references/) - `config.md` (kinds and their flags by editor version, icons, what the marketplace adds), `runtime.md` (commands, methods, events, windows, the frame's sandbox), `menus.md` (context menu and toolbar contracts), `types.md` (type checking a JavaScript plugin with `@onlyoffice/doceditor-plugin-types`), `audit.md` (symptom -> cause catalogue and review discipline), `testing.md` (running the plugin in Desktop and the web editor, and reaching Desktop's devtools from an agent).
 - [`scripts/validate-plugin.mjs`](scripts/validate-plugin.mjs) - checks a plugin folder offline: `config.json`, the files it names, how the pages load the runtime, and whether the events the scripts listen for can reach them.
 
 ```sh
@@ -27,7 +27,7 @@ As part of the `onlyoffice-devtools` plugin - see Install in the README of the a
 
 ## What it targets
 
-The plugin API of ONLYOFFICE Docs **10.0.0**, as typed by [`@onlyoffice/doceditor-plugin-types`](https://github.com/ONLYOFFICE/doceditor-plugin-types); rules that start in an older version name it (8.1.0 for `"type"`, the right panel, background plugins and the toolbar; 7.4.0 for the context menu). Built from the [plugin documentation](https://api.onlyoffice.com/docs/plugins/get-started/overview.md) and the editors' sources.
+The plugin API of ONLYOFFICE Docs **10.0.0**, as typed by [`@onlyoffice/doceditor-plugin-types`](https://github.com/ONLYOFFICE/doceditor-plugin-types); rules that start in an older version name it (7.5.0 for `"type"`, 8.1.0 for the right panel, background plugins and the toolbar; 7.4.0 for the context menu). Built from the [plugin documentation](https://api.onlyoffice.com/docs/plugins/get-started/overview.md) and the editors' sources.
 
 ## Maintaining it
 

@@ -225,7 +225,7 @@ export function validatePlugin(dir) {
       for (const e of v.EditorsSupport) if (!EDITORS.has(e)) add("error", "unknown-editor", `${at}.EditorsSupport`, `"${e}" is not one of word, cell, slide, pdf`);
     }
 
-    // Kind: "type" from 8.1.0, the flags before.
+    // Kind: "type" from 7.5.0 ("panelRight" and "background" from 8.1.0), the flags before.
     if (v.type !== undefined && !KINDS.has(v.type)) add("error", "unknown-type", `${at}.type`, `"${v.type}" is not a plugin type`);
     if (v.type === undefined && v.isVisual === undefined && v.isSystem !== true) {
       add("error", "invisible", at, 'neither "type" nor "isVisual" is set, so the editor starts it as an invisible plugin with no window');
@@ -240,8 +240,10 @@ export function validatePlugin(dir) {
       if (i > 0) add("warning", "ole-not-first", `${at}.initDataType`, `a double-click on the plugin's object always starts variation 0, never this one; make the "ole" variation variation 0`);
       if (Array.isArray(v.EditorsSupport) && v.EditorsSupport.includes("pdf")) add("warning", "ole-in-pdf", `${at}.EditorsSupport`, `AddOleObject/EditOleObject do nothing in the PDF editor; leave "pdf" out of the variation that inserts objects`);
     }
-    if (["panel", "window", "panelRight"].includes(v.type) && v.isVisual === undefined && (!minVersion || compareVersions(minVersion, "8.1.0") < 0)) {
-      add("warning", "type-without-flags", at, `"type" alone is ignored before 8.1.0, where this plugin then runs invisible; also set isVisual/isInsideMode/isModal`);
+    // sdkjs CPluginVariation.deserialize reads "panel"/"window"/"system" from 7.5.0, "panelRight" from 8.1.0.
+    const typeSince = v.type === "panelRight" ? "8.1.0" : "7.5.0";
+    if (["panel", "window", "panelRight"].includes(v.type) && v.isVisual === undefined && (!minVersion || compareVersions(minVersion, typeSince) < 0)) {
+      add("warning", "type-without-flags", at, `"${v.type}" alone is ignored before ${typeSince}, where this plugin then runs invisible; also set isVisual/isInsideMode/isModal`);
     }
 
     // Files the variation names.

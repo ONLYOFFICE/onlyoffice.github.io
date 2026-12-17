@@ -133,6 +133,18 @@ const CASES = [
     codes: ["type-without-flags"],
   },
   {
+    name: "a panel with \"type\" only is fine from 7.5.0",
+    change: { config: (c) => { const v = c.variations[0]; c.minVersion = "7.5.0"; v.type = "panel"; delete v.isVisual; delete v.isModal; delete v.isInsideMode; } },
+    exit: 0,
+    codes: [],
+  },
+  {
+    name: "a right panel with \"type\" only warns below 8.1.0",
+    change: { config: (c) => { const v = c.variations[0]; c.minVersion = "7.5.0"; v.type = "panelRight"; delete v.isVisual; delete v.isModal; delete v.isInsideMode; } },
+    exit: 0,
+    codes: ["type-needs-8.1", "type-without-flags"],
+  },
+  {
     name: "a background variation after a panel is never started",
     change: { config: (c) => { const bg = structuredClone(c.variations[0]); delete bg.store; const panel = c.variations[0]; Object.assign(panel, { type: "panel", isVisual: true, isInsideMode: true, isModal: false }); c.variations.push(bg); } },
     exit: 0,
