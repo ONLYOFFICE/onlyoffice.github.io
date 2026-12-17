@@ -913,7 +913,8 @@ class CitationDocService {
                     if (!oParagraph) {
                         return;
                     }
-                    if (oParagraph.GetText() === "") {
+                    const text = oParagraph.GetText();
+                    if (text === "" || text === "\r\n") {
                         return;
                     }
 
@@ -1063,19 +1064,19 @@ class CitationDocService {
     }
 
     /**
-     * Removes a field the way a paste replaces a selection: the cursor
-     * stays where the field was.
+     * Removes a field, leaving the cursor where the field was.
+     * Not with the editor's RemoveAddinField: it removes outside an editor
+     * action, so co-authors and the saved file never get the removal - a
+     * field of several paragraphs stays there but for its first one.
      * @param {string} fieldId
      * @returns {Promise<boolean>} false if the editor found no such field
      */
-    #removeAddinField(fieldId) {
-        return new Promise((resolve) => {
-            window.Asc.plugin.executeMethod(
-                "RemoveAddinField",
-                [fieldId],
-                (result) => resolve(result === true),
-            );
-        });
+    async #removeAddinField(fieldId) {
+        if (!(await this.#selectField(fieldId))) {
+            return false;
+        }
+        await this.#removeSelectedContent();
+        return true;
     }
 
     /** @returns {Promise<void>} */

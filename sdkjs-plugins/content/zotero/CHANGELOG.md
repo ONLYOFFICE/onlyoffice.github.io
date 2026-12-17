@@ -113,3 +113,9 @@
 * Speed up refreshing citations and changing the style in long documents: all citations are formatted in one pass, so a document with hundreds of citations no longer takes minutes.
 * Fix a built-in citation style failing to load when zotero.org cannot be reached: the copy shipped with the plugin is used.
 * Fix URLs missing from the bibliography in styles that put them in angle brackets, such as ISO-690 (numeric, Slovenčina): "Dostupné na internete: `<URL>`." showed no URL.
+
+## 2.0.1
+
+* Fix Refresh leaving parts of the old bibliography in the document: they could not be seen in the editor, but co-authors saw them and they were saved into the file.
+* Fix inserting the bibliography on an empty line adding an empty paragraph above it.
+* Add Indonesian translation.

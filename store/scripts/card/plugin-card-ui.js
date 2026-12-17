@@ -154,6 +154,7 @@ const PluginCardUI = {
             rule += '.pc button.btn_update{border-color: ' + ('#0e8a7e') + ';}\n';    
             rule += '.pc button.btn_update:hover{background-color: ' + ('#007a6f') + ';}\n';    
             rule += '.pc button.btn_update{background-color: ' + ('#0e8a7e') + ';}\n'; 
+            rule += '.pc button.btn_update[disabled]:hover,.pc button.btn_update[disabled]:active{background-color: #0e8a7e !important; border-color: #0e8a7e !important; color: ' + (theme["text-contrast-background"] || '#fff') + ' !important;}\n';
             rule += '.pc .btn_install{background-color: #444 !important; color: #fff !important}\n';
             rule += '.pc .btn_install:hover{background-color: #1c1c1c !important;}\n';
             rule += '.pc .btn_install:active{background-color: #1c1c1c !important;}\n';
@@ -171,6 +172,7 @@ const PluginCardUI = {
             rule += '.pc button.btn_update{border-color: ' + ('#39bda0') + ';}\n';    
             rule += '.pc button.btn_update:hover{background-color: ' + ('#26b094') + ';}\n';    
             rule += '.pc button.btn_update{background-color: ' + ('#39bda0') + ';}\n';  
+            rule += '.pc button.btn_update[disabled]:hover,.pc button.btn_update[disabled]:active{background-color: #39bda0 !important; border-color: #39bda0 !important; color: ' + (theme["text-contrast-background"] || '#fff') + ' !important;}\n';
             rule += '.pc .btn_install{background-color: #e0e0e0 !important; color: #333 !important}\n';
             rule += '.pc .btn_install:hover{background-color: #fcfcfc !important;}\n';
             rule += '.pc .btn_install:active{background-color: #fcfcfc !important;}\n';
@@ -205,7 +207,7 @@ const PluginCardUI = {
             result = '<em class="i18n">' + notRatedText + '</em>';
         } else {
             result = '<div class="stars">';
-            let percents = rating.percent;
+            let percents = Number(rating.percent) || 0;
             for (let i = 0; i < 5; i++) {
                 let opacity = percents >= 20 ? 1 : percents === 0 ? 0.1 : percents / 20;
                 if (opacity === 1) {
@@ -220,7 +222,7 @@ const PluginCardUI = {
                 }
             }
 
-            result += '</div> <span>' + rating.average + '</span> <span>(' + rating.total + ')</span>'
+            result += '</div> <span>' + Utils.escapeHtml(rating.average) + '</span> <span>(' + Utils.escapeHtml(rating.total) + ')</span>'
         }
 
         return result;

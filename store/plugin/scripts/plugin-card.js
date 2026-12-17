@@ -90,6 +90,8 @@
 
 	window.addEventListener('message', function(message) {
 		// getting messages from marketplace
+		if (message.source !== iframe.contentWindow)
+			return;
 		/** @type {IframeMessage} */
 		let data;
 		try {

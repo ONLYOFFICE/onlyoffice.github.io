@@ -60,8 +60,6 @@ const releaseUrl = 'https://github.com/ONLYOFFICE/onlyoffice.github.io/releases/
 let founded = [];        // last founded elements (for not to redraw if a result is the same)
 let updateCount = 0;     // counter for plugins in updating process
 /** @type {number} */
-let editorVersion;       // editor current version
-/** @type {number} */
 let pluginVersion;       // marketplace plugin version
 let defaultBG = Utils.themeType == 'light' ? '#F5F5F5' : '#555555'; // default background color for plugin header
 
@@ -316,6 +314,8 @@ const Marketplace = {
 			let timeoutId = undefined;
 			/** @param {MessageEvent} event */
 			let onLoad = function(event) {
+				if (!MarketplacePluginService.isHostMessage(event))
+					return;
 				/** @type {PluginReadyMessage} */
 				let message;
 				try {
@@ -369,6 +369,7 @@ const Marketplace = {
 		if (MarketplaceStorage.hasMarketplacePlugins()) {
 			// The catalog came from the HTTP cache while offline; redraw so Install and Update come back.
 			updateListOfPlugins(true);
+			updateCategories();
 			return;
 		}
 		this.loadMarketplacePluginsAndRating()
@@ -382,7 +383,7 @@ const Marketplace = {
 };
 
 const versionsPromise = Marketplace.getEditorAndPluginVersions().then(function(versions) {
-	editorVersion = versions.editorVersion;
+	MarketplaceStorage.editorVersion = versions.editorVersion;
 	pluginVersion = versions.pluginVersion;
 	if (pluginVersion <= 1000005) {
 		UI.makeSidebarToggleButton();
@@ -391,7 +392,6 @@ const versionsPromise = Marketplace.getEditorAndPluginVersions().then(function(v
 	}
 	if (versions.editorType) {
 		MarketplaceStorage.editorType = versions.editorType;
-		UI.showFilterByEditorType(MarketplaceStorage.filterByCurrentEditor);
 	}
 	return versions;
 });
@@ -451,6 +451,7 @@ window.onload = function() {
 		return DataFetcher.isOnline ? allPluginsPromise : null;
 	})
 	.then(function(result) {
+			showEditorFilter();
 			if (DataFetcher.isOnline) {
 				updateListOfPlugins(true);
 			} else {
@@ -475,6 +476,7 @@ window.onload = function() {
 		MarketplaceStorage.categoryFilter = category;
 		_resetSearchState();
 		updateListOfPlugins();
+		UI.setEditorFilterVisible(MarketplaceStorage.isEditorFilterApplied());
 
 		let numOfPluginsToUpdate = MarketplaceStorage.getNumOfPluginsToUpdate();
 		UI.updateToolbar(numOfPluginsToUpdate, category);
@@ -484,13 +486,25 @@ window.onload = function() {
 		MarketplaceStorage.searchQuery = query;
 		updateListOfPlugins();
 	}
-	/** @param {boolean} filterByCurrentEditor */
-	UI.onChangeCurrentEditor = function(filterByCurrentEditor) {
-        MarketplaceStorage.saveFilterCurrentEditorState(filterByCurrentEditor);
+	/** @param {'' | EditorType} editorFilter */
+	UI.onChangeEditorFilter = function(editorFilter) {
+		MarketplaceStorage.editorFilter = editorFilter;
 		updateListOfPlugins();
 		updateCategories();
 	};
 };
+
+/**
+ * The editor filter, the same list inside an editor and in a browser tab.
+ * An old host does not say which editor it is, so there is none there.
+ */
+function showEditorFilter() {
+	if (!MarketplaceStorage.editorType && !independentMode) {
+		return;
+	}
+	UI.showEditorMenu('');
+	UI.setEditorFilterVisible(MarketplaceStorage.isEditorFilterApplied());
+}
 
 /**
  * @returns {Promise<AvailablePluginInfo[]>}
@@ -498,7 +512,7 @@ window.onload = function() {
 function updateAvailablePlugins() {
 	return MarketplacePluginService.updateAvailablePlugins().then(function(plugins) {
 		const availablePlugins = plugins.filter(function(el) {
-			return (el.guid !== guidMarketplace && el.guid !== guidSettings && !( el.removed && el.obj.baseUrl.includes(ioUrl) ));
+			return (el.guid !== guidMarketplace && el.guid !== guidSettings && !( el.removed && !isLocalCopy(el) ));
 		});
 		const backupPlugins = _loadBackupPlugins();
 		backupPlugins.forEach(function(plugin) {
@@ -514,6 +528,8 @@ function updateAvailablePlugins() {
 
 window.addEventListener('message', function(event) {
     // getting messages from editor or plugin
+    if (!MarketplacePluginService.isHostMessage(event))
+        return;
     // try to parse message
 	/** @type {any} */
 	let message;
@@ -540,8 +556,7 @@ window.addEventListener('message', function(event) {
 /** @param {any} message */
 function _onMessageInstalled(message) {
 	if (!message.guid) {
-		// somethimes we can receive such message
-		console.error('No guid in message');
+		createError(new Error('Problem with plugin installation.'));
 		UI.toggleLoader(false);
 		return;
 	}
@@ -560,14 +575,20 @@ function _onMessageInstalled(message) {
 			removed: false
 		});
 	} else if (available) {
+		// the config the editor got: the catalog version, or the removed copy when the catalog one does not run here
+		const config = getConfigToInstall(plugin, available);
+		const bFromBackup = !!available.obj.backup;
 		if (!installed) {
-			MarketplaceStorage.addInstalledPlugin(plugin || available.obj);
+			MarketplaceStorage.addInstalledPlugin(config);
 		}
+		// the updates are counted against this copy
+		available.obj = config;
 		available.removed = false;
-		if (available.obj.backup) {
+		if (bFromBackup) {
 			// need to update the list of installed plugins so that resource links are correct
 			updateAvailablePlugins().then(function() {
 				updateListOfPlugins();
+				updateCategories();
 			});
 		}
 	}
@@ -578,7 +599,7 @@ function _onMessageInstalled(message) {
 function _onMessageUpdated(message) {
 	updateCount--;
 	if (!message.guid) {
-		// somethimes we can receive such message
+		createError(new Error('Problem with plugin update.'));
 		if (updateCount <= 0) {
 			UI.toggleLoader(false);
 		}
@@ -593,8 +614,6 @@ function _onMessageUpdated(message) {
 		return;
 	}
 	available.obj.version = plugin.version;
-	plugin.bHasUpdate = false;
-	available.obj.bHasUpdate = false;
 	if (updateCount <= 0) {
 		UI.toggleLoader(false);
 	}
@@ -615,7 +634,7 @@ function _onMessageRemoved(message) {
 	/** @type {AvailablePluginInfo | undefined} */
 	let available = MarketplaceStorage.findAvailablePlugin(message.guid);
 	if (available) {
-		bHasLocal = !available.obj.baseUrl.includes(ioUrl);
+		bHasLocal = isLocalCopy(available);
 		MarketplaceStorage.removeInstalledPlugin(message.guid);
 		available.removed = true;
 		if (plugin && (!bHasLocal || (isLocal && !needBackup))) {
@@ -678,8 +697,9 @@ function updateCategories() {
 	let numOfAllPlugins = MarketplaceStorage.getAllPlugins().length;
 	let numOfInstalledPlugins = MarketplaceStorage.getNumOfInstalledPlugins();
 	let numOfPluginsToUpdate = MarketplaceStorage.getNumOfPluginsToUpdate();
-	UI.updateCategories(MarketplaceStorage.getCategories(), numOfAllPlugins, numOfInstalledPlugins, numOfPluginsToUpdate);
-	if (MarketplaceStorage.categoryFilter === 'updates' && numOfPluginsToUpdate === 0) {
+	let numOfPluginsWithNewVersion = MarketplaceStorage.getNumOfPluginsWithNewVersion();
+	UI.updateCategories(MarketplaceStorage.getCategories(), numOfAllPlugins, numOfInstalledPlugins, numOfPluginsWithNewVersion);
+	if (MarketplaceStorage.categoryFilter === 'updates' && numOfPluginsWithNewVersion === 0) {
 		UI.clickMainFilter('installed');
 	}
 
@@ -715,7 +735,7 @@ function _loadBackupPlugins() {
 function _showEmptyNotification(bDirectLoad) {
 	if (MarketplaceStorage.categoryFilter !== 'installed' && !DataFetcher.isOnline) {
 		UI.createNotification(Utils.getTranslated('No Internet Connection.'), Utils.getTranslated('Problem with loading some resources'));
-	} else if (MarketplaceStorage.categoryFilter === 'updates' && MarketplaceStorage.getNumOfPluginsToUpdate() === 0) {
+	} else if (MarketplaceStorage.categoryFilter === 'updates' && MarketplaceStorage.getNumOfPluginsWithNewVersion() === 0) {
 		UI.createNotification(Utils.getTranslated('No updates available.'), Utils.getTranslated('All your plugins are up to date.'));
 	} else if (MarketplaceStorage.categoryFilter === 'installed' && MarketplaceStorage.getNumOfInstalledPlugins() === 0) {
 		UI.createNotification(Utils.getTranslated('Try a different category or search term.'), Utils.getTranslated('No installed plugins.'));
@@ -762,6 +782,31 @@ function updateListOfPlugins(bDirectLoad) {
 };
 
 /**
+ * Whether the plugin known to the editor lives outside this store: preinstalled on the server or added by hand.
+ * Only such a copy can come back after a removal - a copy installed from this store loads its files from
+ * the store, which serves only the catalog version.
+ * @param {AvailablePluginInfo} available
+ * @returns {boolean}
+ */
+function isLocalCopy(available) {
+	return !available.obj.baseUrl.includes(ioUrl);
+}
+
+/**
+ * The config that Install puts into the editor. The catalog version comes first, but a plugin removed in the
+ * browser comes back as it was when this editor cannot run the catalog version: the editor keeps the removed
+ * config for that. Its own minVersion is not checked, it is the copy the editor already had.
+ * @param {PluginInfo | undefined} plugin - the catalog version
+ * @param {AvailablePluginInfo | undefined} available
+ * @returns {PluginInfo}
+ */
+function getConfigToInstall(plugin, available) {
+	if (available && available.removed && isLocalCopy(available) && (!plugin || !MarketplaceStorage.isSupportedByEditor(plugin)))
+		return available.obj;
+	return /** @type {PluginInfo} */(plugin || (available && available.obj));
+}
+
+/**
  * Resolves plugin and installed state for a plate.
  * @param {PluginInfo} pluginOrInstalledPlugin
  * @returns {PluginPlateState}
@@ -777,29 +822,14 @@ function _getPluginPlateState(pluginOrInstalledPlugin) {
 	/** @type {PluginInfo} */
 	let config = /** @type {PluginInfo} */(plugin || (available && available.obj));
 
-	let bCheckUpdate = true;
-	if (!plugin) {
-		bCheckUpdate = false;
-	}
-
 	let bNotAvailable = false;
-	const minV = config.minVersion ? Utils.convertPluginVersionToNumber(config.minVersion) : -1;
-	if (minV > editorVersion) {
-		bCheckUpdate = false;
-		bNotAvailable = true;
+	if (!MarketplaceStorage.isSupportedByEditor(config)) {
+		bNotAvailable = !(available && available.removed && isLocalCopy(available));
 	}
 
-	let bHasUpdate = false;
 	let bRemoved = !!(available && available.removed);
-	if (bCheckUpdate && available && plugin) {
-		const installedV = Utils.convertPluginVersionToNumber(available.obj.version || '');
-		const lastV = Utils.convertPluginVersionToNumber(plugin.version || '');
-		if (lastV > installedV) {
-			bHasUpdate = true;
-			plugin.bHasUpdate = true;
-			available.obj.bHasUpdate = true;
-		}
-	}
+	const bHasUpdate = MarketplaceStorage.hasUpdate(guid);
+	const bUpdateNeedsNewerEditor = MarketplaceStorage.hasUpdateForNewerEditor(guid);
 
 	return {
 		config: config,
@@ -807,7 +837,8 @@ function _getPluginPlateState(pluginOrInstalledPlugin) {
 		bHasUpdate: bHasUpdate,
 		bRemoved: bRemoved,
 		bNotAvailable: bNotAvailable,
-		bNeedUpdateButton: bHasUpdate && !bRemoved && DataFetcher.isOnline,
+		bUpdateNeedsNewerEditor: bUpdateNeedsNewerEditor,
+		bNeedUpdateButton: (bHasUpdate || bUpdateNeedsNewerEditor) && !bRemoved && DataFetcher.isOnline,
 		bNeedRemoveButton: !!(installed && !bRemoved && available && available.canRemoved),
 		bNeedInstallButton: (!installed || bRemoved) && DataFetcher.isOnline,
 		independentMode: independentMode
@@ -859,13 +890,8 @@ function onClickInstall(guid, event) {
 		UI.toggleLoader(false);
 		return;
 	}
-	let url = '';
-	if (plugin) {
-		url = plugin.url;
-	} else if (available) {
-		url = available.obj.baseUrl;
-	}
-	const config = plugin ? plugin : available && available.obj;
+	const config = getConfigToInstall(plugin, available);
+	const url = plugin && config === plugin ? plugin.url : config.baseUrl;
 	return Utils.waitForRepaint()
 		.then(function() { return MarketplacePluginService.doInstall(url, guid, config) })
 		.then(function(result) {
@@ -952,7 +978,7 @@ function onClickPluginPlate(guid) {
 		iconBackground: iconBackground,
 		iconSrc: iconSrc,
 		isLocal: isLocal,
-		editorVersion: editorVersion,
+		editorVersion: MarketplaceStorage.editorVersion,
 		bHasUpdate: !!bHasUpdate,
 		bActionDisabled: !!(actionButton && actionButton.hasAttribute('disabled')),
 		bOffline: !DataFetcher.isOnline,
@@ -968,6 +994,10 @@ function onClickPluginPlate(guid) {
 		independentMode: independentMode,
 		releaseUrl: releaseUrl
 	};
+	// the copy Install brings back after a removal, also when the plugin is still installed: the card can remove
+	// and install again without being reopened. A copy installed from this store is not brought back, see updateAvailablePlugins
+	if (plugin && !MarketplaceStorage.isSupportedByEditor(plugin) && available && isLocalCopy(available))
+		message.configIfNewVersionIncompatibleWithEditor = available.obj;
 	if (pluginVersion > 1000005) {
 		return MarketplacePluginService.openPluginCard(message);
 	}
@@ -1014,7 +1044,21 @@ function changeAfterInstallUpdateRemove(bInstall, guid, bHasLocal) {
 		return;
 	}
 
-	if (bInstall) {
+	const plugin = MarketplaceStorage.findMarketplacePlugin(guid);
+	const available = MarketplaceStorage.findAvailablePlugin(guid);
+	const bCatalogUnsupported = !!plugin && !MarketplaceStorage.isSupportedByEditor(plugin);
+	// a restored local copy is older than the catalog version, which waits for a newer editor
+	const bUpdateNeedsNewerEditor = MarketplaceStorage.hasUpdateForNewerEditor(guid);
+
+	if (bUpdateNeedsNewerEditor) {
+		btn.textContent = Utils.getTranslated('Update');
+		btn.classList.add('btn_update');
+		btn.classList.remove('btn_install');
+		btn.classList.remove('btn_remove');
+		btn.onclick = function(e) {
+			onClickUpdate(guid, e);
+		};
+	} else if (bInstall) {
 		btn.textContent = Utils.getTranslated('Remove');
 		btn.classList.add('btn_remove');
 		btn.classList.remove('btn_install');
@@ -1033,8 +1077,16 @@ function changeAfterInstallUpdateRemove(bInstall, guid, bHasLocal) {
 	}
 
 	// We need to keep the ability to install the local version that has been removed (maybe we should change the button)
-	if ( !bInstall && btn.hasAttribute('dataDisabled') && !bHasLocal ) {
+	// the button may come from a disabled Update: it is enabled unless only the catalog version, which needs a newer editor, is left
+	if (bUpdateNeedsNewerEditor) {
+		btn.setAttribute('disabled', '');
+		btn.setAttribute('title', Utils.getTranslatedMessage('updateVersionWarning'));
+	} else if (!bInstall && !bHasLocal && bCatalogUnsupported) {
+		btn.setAttribute('disabled', '');
 		btn.setAttribute('title', Utils.getTranslatedMessage('versionWarning'));
+	} else {
+		btn.removeAttribute('disabled');
+		btn.removeAttribute('title');
 	}
 
 	updateCategories();
