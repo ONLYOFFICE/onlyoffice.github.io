@@ -38,6 +38,12 @@ is in the skill's [README](../README.md); this page is for whoever maintains the
   `asc_*` members. `postMessage` to the parent is not reported - it works across origins, and a
   page nested in the plugin's own iframe uses it. Built bundles are skipped like libraries, so a
   review still sweeps them by hand ([audit.md](../references/audit.md#review-discipline)).
+- `mediaAccess`: an array of `MEDIA_FEATURES` (`camera`, `microphone`, `display-capture` - what
+  web-apps puts in the plugin frame's `allow`) - otherwise `media-access`; and `media-undeclared`
+  when the plugin's own scripts call `getUserMedia` (needs `camera` or `microphone`),
+  `getDisplayMedia`, `new SpeechRecognition`, or nest a frame whose `allow` names a feature the
+  field does not list. Media asked for inside a skipped library (Zoom's SDK under `vendor/`) or by a
+  service's external script (Jitsi's API builds its own frame) is not seen.
 - Untrusted input turned into code, all `warning`s, since the validator cannot follow data:
   `unsafe-sink` for `eval`/`new Function` and for `innerHTML`/`outerHTML`/`insertAdjacentHTML`/
   `srcdoc`/`document.write`, jQuery `.html()` and - on a `$(...)`/`$name` receiver, since DOM

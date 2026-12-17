@@ -148,6 +148,32 @@ const CASES = [
   { name: "missing listing fields are marketplace findings", change: { config: (c) => { delete c.offered; delete c.version; } }, exit: 0, codes: ["listing-field"] },
   { name: "an unknown field warns and names the field it likely meant", change: { config: (c) => { c.variations[0].isviewer = true; c.author = "x"; } }, exit: 0, codes: ["unknown-field"] },
   { name: "fields the editor reads but the schema lacks are known", change: { config: (c) => { c.variations[0].autostart = true; c.variations[0].hiddenHeaderButtons = []; c.groupName = "x"; } }, exit: 0, codes: [] },
+  {
+    name: "media the code uses and \"mediaAccess\" lists is clean",
+    change: {
+      config: (c) => { c.mediaAccess = ["camera", "microphone"]; },
+      code: `${GOOD_CODE}\nconst Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;\nconst r = new Recognition();\nnew webkitSpeechRecognition();\nnavigator.mediaDevices.getUserMedia({ video: true });\nconst f = document.createElement("iframe");\nf.setAttribute("allow", "camera https://meet.example.com; microphone https://meet.example.com");`,
+    },
+    exit: 0,
+    codes: [],
+  },
+  { name: "\"mediaAccess\" that is not an array warns", change: { config: (c) => { c.mediaAccess = "microphone"; } }, exit: 0, codes: ["media-access"] },
+  { name: "a feature the editor never delegates warns", change: { config: (c) => { c.mediaAccess = ["microphone", "geolocation"]; } }, exit: 0, codes: ["media-access"] },
+  {
+    name: "media the code uses without \"mediaAccess\" warns",
+    change: { code: `${GOOD_CODE}\nnavigator.mediaDevices.getUserMedia({ audio: true });\nnavigator.mediaDevices.getDisplayMedia();\nconst r = new window.webkitSpeechRecognition();` },
+    exit: 0,
+    codes: ["media-undeclared"],
+  },
+  {
+    name: "a nested frame allowed more than \"mediaAccess\" lists warns",
+    change: {
+      config: (c) => { c.mediaAccess = ["microphone"]; },
+      code: `${GOOD_CODE}\ndocument.body.innerHTML = '<iframe src="https://meet.example.com" allow="camera; microphone"></iframe>';`,
+    },
+    exit: 0,
+    codes: ["media-undeclared"],
+  },
   // --- what the plugin manager shows ----------------------------------------------------------
   { name: "missing langs.json", change: { files: { "translations/langs.json": null } }, exit: 0, codes: ["no-langs"] },
   { name: "langs.json without en-EN is fine - English is always listed", change: { files: { "translations/langs.json": "[]" } }, exit: 0, codes: [] },

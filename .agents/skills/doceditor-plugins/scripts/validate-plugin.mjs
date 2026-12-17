@@ -23,7 +23,7 @@ const RUNTIME_URL = "https://onlyoffice.github.io/sdkjs-plugins/v1/plugins.js";
 // Anything else is ignored by the editor - usually a typo or an invented field.
 const KNOWN_ROOT = new Set([
   "$schema", "baseUrl", "group", "groupName", "groupRank", "guid", "help", "isConnector", "loader",
-  "minVersion", "name", "nameLocale", "offered", "onlyofficeScheme", "variations", "version",
+  "mediaAccess", "minVersion", "name", "nameLocale", "offered", "onlyofficeScheme", "variations", "version",
 ]);
 const KNOWN_VARIATION = new Set([
   "autostart", "buttons", "cryptoDisabledForExternalCloud", "cryptoDisabledForInternalCloud", "cryptoDisabledOnStart",
@@ -34,6 +34,12 @@ const KNOWN_VARIATION = new Set([
   "nameLocale", "positionX", "positionY", "screens", "size", "store", "transparent", "type", "url",
 ]);
 const SCALES = ["100%", "125%", "150%", "175%", "200%"];
+// What "mediaAccess" may list: the features web-apps delegates to the plugin's frames (its "allow"
+// attribute). Nothing else is delegated, whatever the config lists.
+const MEDIA_FEATURES = ["camera", "microphone", "display-capture"];
+// A frame the plugin nests and lets use a feature: setAttribute("allow", "..."), .allow = "...",
+// or an <iframe allow="..."> in markup the script writes.
+const FRAME_ALLOW = /setAttribute\s*\(\s*["']allow["']\s*,\s*["'`]([^"'`]*)|\.\s*allow\s*=\s*["'`]([^"'`]*)|<iframe\b[^>]*\ballow\s*=\s*\\?["']([^"'\\]*)/gi;
 
 // Events the editor itself sends, which reach a handler stored by attachEvent only when declared in
 // "events". From the plugin-window events and the per-editor events of @onlyoffice/doceditor-plugin-types.
@@ -172,6 +178,13 @@ export function validatePlugin(dir) {
   for (const key of Object.keys(config)) {
     if (!KNOWN_ROOT.has(key)) add("warning", "unknown-field", "config.json", `"${key}" is not a field the editor reads; it is ignored${hint(key, KNOWN_ROOT)}`);
   }
+  if (config.mediaAccess !== undefined && !Array.isArray(config.mediaAccess)) {
+    add("warning", "media-access", "mediaAccess", 'must be an array such as ["microphone"]; the editor ignores anything else, and the plugin gets no camera, microphone or screen');
+  }
+  for (const feature of Array.isArray(config.mediaAccess) ? config.mediaAccess : []) {
+    if (!MEDIA_FEATURES.includes(feature)) add("warning", "media-access", "mediaAccess", `${JSON.stringify(feature)} is not one of ${MEDIA_FEATURES.join(", ")}; the editor delegates nothing else to the plugin's frame`);
+  }
+  const media = new Set(Array.isArray(config.mediaAccess) ? config.mediaAccess : []);
 
   // What the plugin manager shows besides config.json.
   const langsPath = path.join(dir, "translations", "langs.json");
@@ -476,6 +489,22 @@ export function validatePlugin(dir) {
     for (const m of code.matchAll(REMOTE_UNPINNABLE)) {
       if (OWN_HOST.test(m[2])) continue;
       add("warning", "remote-code-unpinnable", at(m.index), `${m[1].replace(/\s+/g, " ")}("${m[2]}") takes no integrity hash, so code from that host can change without review; ${SHIP_IT}`);
+    }
+    // Camera, microphone and screen: an editor that reads "mediaAccess" delegates to the plugin's
+    // frames only the features it lists, and a frame the plugin nests gets at most what its own has.
+    const mediaReported = new Set();
+    const needMedia = (index, what, wanted, either = false) => {
+      const absent = wanted.filter((f) => !media.has(f));
+      if (!absent.length || (either && absent.length < wanted.length) || inComment(index) || mediaReported.has(what)) return;
+      mediaReported.add(what);
+      add("warning", "media-undeclared", at(index), `${what} needs ${absent.map((f) => `"${f}"`).join(either ? " or " : " and ")} in config.json "mediaAccess": an editor that reads the field gives the plugin's frame only the features listed there, so the browser refuses with NotAllowedError`);
+    };
+    for (const m of code.matchAll(/\.\s*getUserMedia\s*\(/g)) needMedia(m.index, "getUserMedia()", ["camera", "microphone"], true);
+    for (const m of code.matchAll(/\.\s*getDisplayMedia\s*\(/g)) needMedia(m.index, "getDisplayMedia()", ["display-capture"]);
+    for (const m of code.matchAll(/\bnew\s+(?:window\s*\.\s*)?(?:webkit)?SpeechRecognition\s*\(/g)) needMedia(m.index, "SpeechRecognition", ["microphone"]);
+    for (const m of code.matchAll(FRAME_ALLOW)) {
+      const features = (m[1] ?? m[2] ?? m[3]).split(/[;,]/).map((f) => f.trim().split(/\s+/)[0]).filter((f) => MEDIA_FEATURES.includes(f));
+      if (features.length) needMedia(m.index, `a nested frame allowed ${features.map((f) => `"${f}"`).join(", ")}`, features);
     }
     // GeoGebra runs a .ggb file's JavaScript unless told not to; useBrowserForJS: false says "run it".
     for (const m of code.matchAll(/\bnew\s+(?:window\s*\.\s*)?GGBApplet\s*\(/g)) {
