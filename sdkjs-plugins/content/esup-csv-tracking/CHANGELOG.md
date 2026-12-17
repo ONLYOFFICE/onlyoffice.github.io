@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2
+
+- Document Marketplace CORS requirements and Local Network Access restrictions.
+- Explain the risks of saving tokens on a shared origin.
+- Recommend dedicated hosting for sensitive exports and link to local installation instructions.
+
 ## 1.0.1
 
 - Skip blank CSV lines while preserving multiline fields and key validation.
