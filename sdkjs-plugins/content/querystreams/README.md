@@ -6,13 +6,13 @@ Query Streams connects your spreadsheet to your organisation's databases. In thi
 
 ## What you need
 
-- A Query Streams account. A new account starts with a free trial: [create one here](https://my.querystreams.com/?entry=onlyoffice-addin).
+- A Query Streams account. Free is a plan, not a trial, and it never expires: [get the free plan here](https://my.querystreams.com/?entry=onlyoffice-addin).
 - Your organisation's databases connected to Query Streams through its Network Agent, which you set up in the Query Streams Portal.
 - The editor at version 10.0 or later.
 
 ## What is loaded from where, and why
 
-This folder holds the settings file, the icons and three small files: `index.html`, `bridge.js` and `editor.js`. `index.html` is the plugin's page. It loads the editors' plugin library from `https://onlyoffice.github.io/sdkjs-plugins/v1/plugins.js`, as every plugin does, and shows one frame: the Query Streams panel, loaded from `https://my.querystreams.com/spreadsheet-addon/onlyoffice/framed.html`. The panel loads its scripts, styles, pictures and texts from `https://my.querystreams.com/spreadsheet-addon/onlyoffice/`, calls the Query Streams service at `https://my.querystreams.com/api/v1/` (sign-in, your saved queries, the start of a run) and receives the results over `wss://agent.querystreams.com`.
+This folder holds the settings file, the icons and four small files: `index.html`, `bridge.js`, `bridge.css` and `editor.js`. `index.html` is the plugin's page. It loads the editors' plugin library from `https://onlyoffice.github.io/sdkjs-plugins/v1/plugins.js`, as every plugin does, and shows one frame: the Query Streams panel, loaded from `https://my.querystreams.com/spreadsheet-addon/onlyoffice/framed.html`. The panel loads its scripts, styles, pictures and texts from `https://my.querystreams.com/spreadsheet-addon/onlyoffice/`, calls the Query Streams service at `https://my.querystreams.com/api/v1/` (sign-in, your saved queries, the start of a run) and receives the results over `wss://agent.querystreams.com`.
 
 The panel never talks to the editor itself. It asks `bridge.js`, on this page, with data only:
 
@@ -23,7 +23,11 @@ The panel never talks to the editor itself. It asks `bridge.js`, on this page, w
 
 Why: the panel is the screen of a service. Loading it from the service keeps it in step with the service, so a fix reaches every installed copy the next time the panel opens, with no new version of this folder. A new version here is needed only when the settings file, the icons, the bridge or its operations change.
 
-If the Query Streams service cannot be reached, the frame stays empty; nothing else runs.
+If the panel has not answered within 15 seconds (the Query Streams service cannot be reached, or the panel does not open on the address this page is served from), the page shows a short text with a link to the set-up guide (https://my.querystreams.com/spreadsheets?tab=guides&editor=onlyoffice) in place of the frame; nothing else runs. If the panel answers later, the frame comes back. The text is in `index.html` in English, and in the editor's language where `translations/` has it.
+
+## Light and dark
+
+The editor tells the plugin whether its theme is light or dark. `bridge.js` reads only that (`theme-type` on this page's address, and the theme the editor hands the plugin at the start and at every switch), uses it to choose this page's own light or dark colours (`bridge.css`), adds it to the panel's address (`theme=light` or `theme=dark`) and passes a later switch to the panel with one message (`{ type: 'theme', theme: 'light' | 'dark' }`). The panel uses it only to choose which of its own light or dark looks it shows while you have not chosen one in its menu; your own choice always wins. No colour of the editor's is applied.
 
 ## Signing in
 

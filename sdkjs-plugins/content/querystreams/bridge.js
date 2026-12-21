@@ -19,6 +19,22 @@
  * list. No field of a message is ever used as a method name, a function, a property path or code.
  * Anything else is dropped; a well-formed request naming an operation this bridge does not have
  * is answered as a failure that names it.
+ *
+ * This page tells the panel one thing of its own: whether the editor shows a light or a dark
+ * theme. The frame's address carries it at the start (theme=light|dark, from the editor's
+ * theme-type on this page's address when it is there), and a later switch is passed on as
+ *
+ *   theme    { type: 'theme', theme: 'light' | 'dark' }, after the panel's hello is answered
+ *
+ * The panel uses it only to pick which of its own looks it starts in, while the person has not
+ * chosen one in the panel. This page takes nothing from the editor's theme but its type, and
+ * applies no colour of the editor's: its own light or dark pair (bridge.css) is chosen by a class.
+ *
+ * When no accepted hello has come from the panel within HELLO_WAIT_MS of the page being ready (the
+ * Query Streams service cannot be reached, or the panel does not open on this page's address),
+ * the page shows a short text with a link to the set-up guide in place of the frame. The text is
+ * the page's own (index.html), in the editor's language through the store's translation files; a
+ * hello that comes later puts the frame back.
  */
 (function (window, document) {
   'use strict';
@@ -133,6 +149,99 @@
     if (typeof info.documentTitle === 'string') told.documentTitle = info.documentTitle;
     if (typeof info.isViewMode === 'boolean') told.isViewMode = info.isViewMode;
     panelWindow().postMessage({ type: 'hello', id: id, part: EDITOR.part, operations: EDITOR.operations.slice(), info: told }, EDITOR.portal);
+    // The panel takes the theme only once it has its hello: a switch before that is told now.
+    helloAnswered = true;
+    tellTheme();
+  }
+
+  // ---------------------------------------------------------------- light or dark
+
+  /** The editor's theme as last told: 'light', 'dark' or null (not told yet). */
+  var tone = null;
+  var helloAnswered = false;
+
+  function toneOf(value) {
+    return value === 'light' || value === 'dark' ? value : null;
+  }
+
+  /** The editor's theme-type on this page's address, when the editor put it there. */
+  function addressTone() {
+    try {
+      var found = /[?&]theme-type=([a-z]+)(?:&|#|$)/.exec(window.location.search);
+      return found ? toneOf(found[1]) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function tellTheme() {
+    var target = panelWindow();
+    if (tone && target) target.postMessage({ type: 'theme', theme: tone }, EDITOR.portal);
+  }
+
+  /** Takes the editor's light or dark: this page's class, and the panel once it has its hello. */
+  function setTone(value) {
+    var next = toneOf(value);
+    if (!next || next === tone) return;
+    tone = next;
+    var root = document.documentElement;
+    if (root && root.classList) root.classList.toggle('theme-dark', tone === 'dark');
+    if (helloAnswered) tellTheme();
+  }
+
+  // ---------------------------------------------------------------- the frame, and the text in its place
+
+  /** How long the page waits for the panel's first hello before it shows its text. */
+  var HELLO_WAIT_MS = 15000;
+  var heard = false;
+  var waitTimer = null;
+  var notice = null;
+  var texts = null;
+
+  /** The text through the store's translation files, in the editor's language; English otherwise. */
+  function translated(english) {
+    var p = plugin();
+    var text = p && typeof p.tr === 'function' ? p.tr(english) : english;
+    return typeof text === 'string' && text ? text : english;
+  }
+
+  function writeTexts() {
+    if (!notice) return;
+    if (!texts) {
+      texts = [];
+      var found = notice.querySelectorAll('[data-text]');
+      for (var i = 0; i < found.length; i++) texts.push({ el: found[i], english: found[i].textContent });
+    }
+    for (var j = 0; j < texts.length; j++) texts[j].el.textContent = translated(texts[j].english);
+  }
+
+  function showNotice() {
+    waitTimer = null;
+    if (heard || !notice) return;
+    writeTexts();
+    document.documentElement.classList.add('panel-unreached');
+  }
+
+  /** The panel said hello: its frame shows, and stays. */
+  function panelHeard() {
+    heard = true;
+    if (waitTimer !== null) { clearTimeout(waitTimer); waitTimer = null; }
+    var root = document.documentElement;
+    if (root && root.classList) root.classList.remove('panel-unreached');
+  }
+
+  /** The frame's address: the panel's page, with the editor's light or dark when it is known. */
+  function panelAddress() {
+    if (typeof EDITOR.panel !== 'string' || EDITOR.panel.indexOf(EDITOR.portal + '/') !== 0) return null;
+    return tone ? EDITOR.panel + (EDITOR.panel.indexOf('?') < 0 ? '?' : '&') + 'theme=' + tone : EDITOR.panel;
+  }
+
+  function ready() {
+    var el = document.getElementById('panel');
+    var address = panelAddress();
+    if (el && address && !el.src) el.src = address;
+    notice = document.getElementById('notice');
+    if (notice && !heard) waitTimer = setTimeout(showNotice, HELLO_WAIT_MS);
   }
 
   /** One call into the document at a time: the editor answers through one callback. */
@@ -179,6 +288,7 @@
   function onMessage(event) {
     var result = check(event, panelWindow());
     if (result.ok) {
+      if (result.message.type === 'hello') panelHeard();
       if (connected || result.message.type === 'hello') take(result.message);
       return;
     }
@@ -194,17 +304,28 @@
 
   window.addEventListener('message', onMessage);
 
+  setTone(addressTone());
+  if (document.readyState === 'loading' && typeof document.addEventListener === 'function') {
+    document.addEventListener('DOMContentLoaded', ready);
+  } else {
+    ready();
+  }
+
   var p = plugin();
   if (!p) return;
   p.init = function () {
     connected = true;
+    if (p.theme) setTone(p.theme.type);
     var waiting = helloWaiting;
     helloWaiting = [];
     for (var i = 0; i < waiting.length; i++) sayHello(waiting[i]);
   };
   // The editor's close button: the plugin closes itself.
   p.button = function () { p.executeCommand('close', ''); };
-  // The panel keeps its own appearance; the editor's theme is not applied to this page either.
-  p.onThemeChanged = function () {};
+  // The editor's theme, at the start and at every switch: only its type (light or dark) is read.
+  // Its colours are not applied, to this page or to the panel: both keep their own.
+  p.onThemeChanged = function (theme) { setTone(theme && theme.type); };
   p.onThemeChangedBase = function () {};
+  // The store's translation files have loaded: the text is written again in the editor's language.
+  p.onTranslate = function () { if (texts) writeTexts(); };
 })(window, document);

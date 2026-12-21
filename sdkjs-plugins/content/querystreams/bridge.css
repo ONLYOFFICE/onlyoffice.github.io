@@ -1,0 +1,32 @@
+/*
+ * Query Streams: the look of the plugin's page. The page shows the Query Streams panel in its one
+ * frame and, only when the panel has not answered, a short text in place of the frame.
+ *
+ * Its own pair of colours, light and dark, the same neutral pair the panel uses for its first
+ * look. bridge.js sets the class theme-dark on the page while the editor shows a dark theme; no
+ * colour is written by a script and none of the editor's colours is applied.
+ */
+html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
+html { color-scheme: light; background: #F4F8F7; color: #1B2D33; }
+html.theme-dark { color-scheme: dark; background: #2A3C47; color: #E8F0ED; }
+
+#panel { display: block; width: 100%; height: 100%; border: 0; }
+
+.notice {
+  display: none;
+  box-sizing: border-box;
+  height: 100%;
+  overflow: auto;
+  padding: 24px 16px;
+  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+.panel-unreached #panel { display: none; }
+.panel-unreached .notice { display: block; }
+
+.notice h1 { margin: 0 0 8px; font-size: 16px; font-weight: 600; line-height: 1.35; }
+.notice p { margin: 0 0 12px; color: #3B525A; }
+.notice a { color: #205D48; text-decoration: underline; text-underline-offset: 2px; }
+.notice a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 2px; }
+
+.theme-dark .notice p { color: #D2E0DC; }
+.theme-dark .notice a { color: #B7E7D5; }

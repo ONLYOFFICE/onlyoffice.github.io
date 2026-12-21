@@ -1,0 +1,5 @@
+{
+  "Query Streams couldn't start here.": "Query Streams 无法在此处启动。",
+  "The Query Streams service could not be reached, or it does not open from this address.": "无法连接到 Query Streams 服务，或该地址无法打开它。",
+  "Open the set-up guide": "打开设置指南"
+}

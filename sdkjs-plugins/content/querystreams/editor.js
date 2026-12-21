@@ -8,11 +8,13 @@
  * anyoneThere  runs in the document; reads and changes nothing; answers { ok: true }
  * operations   every name command takes; bridge.js refuses any other
  * portal       the only origin bridge.js takes messages from and answers to
+ * panel        the panel's page, which bridge.js puts in the frame (on the portal origin)
  * part         this bridge's part number
  */
 window.QS_EDITOR = {
-  part: 1,
+  part: 2,
   portal: "https://my.querystreams.com",
+  panel: "https://my.querystreams.com/spreadsheet-addon/onlyoffice/framed.html",
   operations: ["guard", "sheets", "find", "add", "rename", "activate", "used", "peek", "clear", "write", "header", "widths", "freeze", "filter", "table", "tableAt", "tableGrow", "tableShrink", "rowHeight", "pivots", "bind", "binds", "bindings", "unbind", "propGet", "propSet", "title", "probe", "check"],
   anyoneThere: function () { return { ok: true }; },
   command: function EDITOR_COMMAND() {
