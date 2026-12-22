@@ -143,9 +143,12 @@ class CslHtmlParser {
      * (event handlers, javascript:/vbscript:/data: URLs in href/src-like attrs)
      * and the inline styles of anything but text formatting.
      * @param {string} html - HTML string to sanitize
+     * @param {{keepDoiLinks?: boolean}} [options] - keepDoiLinks keeps the
+     *  links to https://doi.org/, with their address only: they go into the
+     *  document, where they open with Ctrl+click. Any other link is text.
      * @returns {string} Sanitized HTML string
      */
-    static purifyHtml(html) {
+    static purifyHtml(html, options) {
         if (typeof html !== "string" || html.length === 0) return "";
 
         const allowed = this.#allowedTags;
@@ -172,9 +175,12 @@ class CslHtmlParser {
 
         // Snapshot first — the live HTMLCollection mutates as we unwrap nodes.
         const all = Array.from(root.getElementsByTagName("*"));
+        const keepDoiLinks = Boolean(options && options.keepDoiLinks);
         for (const el of all) {
             const tag = el.tagName.toLowerCase();
-            if (!allowed.has(/** @type {AllowedTags} */ (tag))) {
+            if (tag === "a" && keepDoiLinks && CslHtmlParser.#isDoiLink(el)) {
+                CslHtmlParser.#keepOnlyAddress(el);
+            } else if (!allowed.has(/** @type {AllowedTags} */ (tag))) {
                 unwrap(el);
             } else {
                 CslHtmlParser.#stripDangerousAttributes(el);
@@ -182,6 +188,27 @@ class CslHtmlParser {
         }
 
         return root.innerHTML;
+    }
+
+    /**
+     * Whether a link leads to https://doi.org/, as citeproc links a DOI.
+     * @param {Element} link
+     * @returns {boolean}
+     */
+    static #isDoiLink(link) {
+        return (link.getAttribute("href") || "").startsWith("https://doi.org/");
+    }
+
+    /**
+     * Removes every attribute of a link but its address.
+     * @param {Element} link
+     */
+    static #keepOnlyAddress(link) {
+        for (const attr of Array.from(link.attributes)) {
+            if (attr.name.toLowerCase() !== "href") {
+                link.removeAttribute(attr.name);
+            }
+        }
     }
 
     /**

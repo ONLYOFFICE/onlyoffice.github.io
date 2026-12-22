@@ -65,3 +65,4 @@
 * Add an optional secret to the sign-in: with it, the plugin renews access by itself instead of asking to sign in again every hour.
 * Add "Public catalog only": search the public Mendeley catalog without signing in to a Mendeley account, with the application ID and secret.
 * Fix the search results not loading more when scrolled to the end, and show a loader while they load.
+* DOIs in the bibliography are links to https://doi.org/, in the document's hyperlink style, as in Word.

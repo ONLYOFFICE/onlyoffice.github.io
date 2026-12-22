@@ -56,6 +56,72 @@ describe("bibliography", () => {
         );
     });
 
+    // A DOI with the characters citeproc encodes for an address.
+    const sici = item("SICI", {
+        type: "article-journal",
+        author: [{ family: "Wiley", given: "A." }],
+        title: "Old style DOI",
+        DOI: "10.1002/(SICI)1097-4679(199901)55:1<1::AID-JCLP1>3.0.CO;2-Q",
+    });
+    const siciAddress = "https://doi.org/10.1002/(SICI)1097-4679(199901)55:1%3C1::AID-JCLP1%3E3.0.CO;2-Q";
+    // citeproc escapes "&" for HTML before it builds the link.
+    const ampersand = item("AMP", {
+        type: "article-journal",
+        author: [{ family: "Amp", given: "B." }],
+        title: "DOI with an ampersand",
+        DOI: "10.1000/a&b",
+    });
+
+    /**
+     * The links of the bibliography the service writes.
+     * @param {string} styleId
+     * @param {string} format
+     * @param {any} [cited] - the item cited, the SICI one if not given
+     */
+    async function bibliographyLinks(styleId, format, cited = sici) {
+        const { service, doc } = makeService({
+            styleId: styleId,
+            format: format,
+            fields: [citationField("1", "c1", [cited]), bibliographyField("9")],
+        });
+        await service.insertBibliography();
+        const element = document.createElement("div");
+        element.innerHTML = doc.written.find((field) => field.FieldId === "9").Content;
+        const citation = doc.written.find((field) => field.FieldId === "1");
+        return {
+            links: Array.from(element.querySelectorAll("a")).map((link) => ({
+                href: link.getAttribute("href"),
+                text: link.textContent,
+            })),
+            citation: citation ? citation.Content : "",
+        };
+    }
+
+    it("links a DOI written without its address once encoded, shown as it is", async () => {
+        // IEEE: "doi: 10.1002/...". citeproc links it encoded twice.
+        const { links } = await bibliographyLinks("ieee", "numeric");
+        expect(links).toEqual([{ href: siciAddress, text: sici.itemData.DOI }]);
+    });
+
+    it("links a DOI written as an address by that address", async () => {
+        // APA: "https://doi.org/10.1002/...".
+        const { links } = await bibliographyLinks("apa", "author-date");
+        expect(links).toEqual([{ href: siciAddress, text: siciAddress }]);
+    });
+
+    it("links a DOI with an ampersand by that DOI", async () => {
+        const address = "https://doi.org/10.1000/a&b";
+        const ieee = await bibliographyLinks("ieee", "numeric", ampersand);
+        expect(ieee.links).toEqual([{ href: address, text: ampersand.itemData.DOI }]);
+        const apa = await bibliographyLinks("apa", "author-date", ampersand);
+        expect(apa.links).toEqual([{ href: address, text: address }]);
+    });
+
+    it("leaves the citations without links", async () => {
+        const { citation } = await bibliographyLinks("ieee", "numeric");
+        expect(citation).not.toContain("<a");
+    });
+
     it("lists a citation that came into the document since the last action", async () => {
         const { service, doc } = makeService({
             styleId: "apa",

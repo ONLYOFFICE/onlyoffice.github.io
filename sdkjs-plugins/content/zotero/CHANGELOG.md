@@ -119,3 +119,7 @@
 * Fix Refresh leaving parts of the old bibliography in the document: they could not be seen in the editor, but co-authors saw them and they were saved into the file.
 * Fix inserting the bibliography on an empty line adding an empty paragraph above it.
 * Add Indonesian translation.
+
+## 2.1.0
+
+* DOIs in the bibliography are links to https://doi.org/, in the document's hyperlink style, as in Word.

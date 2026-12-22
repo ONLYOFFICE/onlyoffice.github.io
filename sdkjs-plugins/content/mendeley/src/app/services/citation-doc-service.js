@@ -41,6 +41,8 @@
 import { CslHtmlParser } from "@shared/services/csl-html-parser";
 import { pasteHtml } from "@shared/document/paste-html";
 
+/** @typedef {import("@onlyoffice/doceditor-plugin-types/word").Word.ApiHyperlink} ApiHyperlink */
+
 class CitationDocService {
     #citPrefix;
     #bibPrefix;
@@ -700,7 +702,7 @@ class CitationDocService {
      * @returns {Promise<string>}
      */
     async #pasteContentControlHtml(html) {
-        html = CslHtmlParser.purifyHtml(html);
+        html = CslHtmlParser.purifyHtml(html, { keepDoiLinks: true });
         const parser = new DOMParser();
         const doc = parser.parseFromString(html, "text/html");
         const paragraphs = doc.querySelectorAll(".csl-entry");
@@ -746,6 +748,14 @@ class CitationDocService {
                         if (text === '') {
                             return;
                         }
+                        // The document's hyperlink style, as in Word: PasteHtml
+                        // gives a link the colour of the editor's theme.
+                        for (let i = 0; i < paragraph.GetElementsCount(); i++) {
+                            const element = paragraph.GetElement(i);
+                            if (element && element.GetClassType() === "hyperlink") {
+                                /** @type {ApiHyperlink} */ (element).SetDefaultStyle();
+                            }
+                        }
                         if (typeof style.linespacing === "number") {
                             paragraph.SetSpacingLine(240 * style.linespacing, "exact");
                         }
@@ -775,7 +785,7 @@ class CitationDocService {
             Asc.scope.bibStyle = null;
             return internalId;
         });
-        
+
 
     }
 }
