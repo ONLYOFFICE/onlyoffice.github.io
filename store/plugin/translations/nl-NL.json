@@ -1,0 +1,14 @@
+{
+	"This version of \"Plugin Manager\" is not official.": "Deze versie van \"Plug-inbeheer\" is niet officieel.",
+	"No Internet Connection.": "Geen internetverbinding.",
+	"Warning": "Waarschuwing",
+	"Yes": "Ja",
+	"No": "Nee",
+	"Do you want to completely remove this plugin?": "Wil je deze plug-in volledig verwijderen?",
+	"If you choose \"No\", you will be able to restore this plugin later in the marketplace.": "Als je \"Nee\" kiest, kun je deze plug-in later herstellen in Plug-inbeheer.",
+	"Enter the URL for your marketplace page here": "Voer hier de URL van je marketplacepagina in",
+	"Return to default settings": "Standaardinstellingen herstellen",
+	"Enter URL": "Voer URL in",
+	"Cancel": "Annuleren",
+	"Be careful! Avoid using the untrusted URLs.": "Wees voorzichtig! Gebruik geen onbetrouwbare URL's."
+}
