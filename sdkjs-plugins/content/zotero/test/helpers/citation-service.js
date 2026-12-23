@@ -84,6 +84,7 @@ export function citationOf(field) {
  * @param {"numeric"|"note"|"author-date"} options.format
  * @param {Array<Object>} options.fields - what the document holds
  * @param {Array<number>} [options.noteNumbers] - of the citation fields
+ * @param {boolean} [options.shouldLinkCitations] - the user's setting
  * @param {(styleId: string) => Promise<any>} [options.getStyle]
  * @param {string} [options.documentPrefs] - ZOTERO_PREF of the document
  * @param {Object<string, Object>} [options.zoteroItems] - the CSL data of
@@ -97,6 +98,12 @@ export function makeService(options) {
         written: [],
         /** @type {Array<string>} the field ids moved as if all were in the text */
         movedFromText: [],
+        /** Whether its citations are links already. */
+        hasLinks: false,
+        /** @type {() => void} told to take the links out */
+        onUnlink: () => {},
+        /** @type {(...args: Array<any>) => void} told what is to be linked */
+        onLink: () => {},
     };
 
     const localesManager = {
@@ -140,6 +147,7 @@ export function makeService(options) {
     const copy = (/** @type {any} */ value) => JSON.parse(JSON.stringify(value));
     const fields = /** @type {any} */ ({
         getAddinZoteroFields: async () => copy(doc.fields),
+        finishLayout: async () => {},
         getNoteNumbers: async (/** @type {Array<any>} */ fields) =>
             doc.noteNumbers ? doc.noteNumbers.slice() : fields.map(() => 0),
         updateAddinFields: async (/** @type {Array<any>} */ fields) => {
@@ -168,12 +176,17 @@ export function makeService(options) {
         removeEmbeddedStyle: async () => {},
         loadEmbeddedStyle: async () => null,
     });
+    const fieldDocument = new FieldCitationDocument(fields);
+    fieldDocument.linkCitations = async (...args) => doc.onLink(...args);
+    fieldDocument.hasCitationLinks = async () => doc.hasLinks;
+    fieldDocument.unlinkCitations = async () => doc.onUnlink();
     const service = new CitationService({
         name: "Zotero",
-        document: new FieldCitationDocument(fields),
+        document: fieldDocument,
         localesManager: /** @type {any} */ (localesManager),
         cslStylesManager: /** @type {any} */ (stylesManager),
         abbreviationsManager: /** @type {any} */ (abbreviationsManager),
+        shouldLinkCitations: () => !!options.shouldLinkCitations,
         library: new ZoteroLibrary(/** @type {any} */ (sdk), /** @type {any} */ (stylesManager)),
         bibliographyEditor: new ZoteroBibliographyEditor(/** @type {any} */ (sdk)),
     });

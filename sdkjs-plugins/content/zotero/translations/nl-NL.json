@@ -124,5 +124,7 @@
     "Repair broken citations": "Beschadigde citaten herstellen",
     "If citations were copied in from another document, they may have lost their field formatting and now show up as plain text. This checks the document and restores them.": "Als citaten uit een ander document zijn gekopieerd, kunnen ze hun veldopmaak kwijt zijn en nu als platte tekst worden weergegeven. Hiermee wordt het document gecontroleerd en worden ze hersteld.",
     "Update the bibliography when inserting a citation": "Bibliografie bijwerken bij het invoegen van een citaat",
+    "Link citations to the bibliography": "Citaten koppelen aan de bibliografie",
+    "Each source in a citation becomes a link: point to it to see its bibliography entry, follow it to go there. The citations look the same. In long documents, updating citations takes longer.": "Elke bron in een citaat wordt een koppeling: wijs deze aan om de vermelding in de bibliografie te zien, of volg de koppeling om ernaartoe te gaan. Het uiterlijk van de citaten verandert niet. In lange documenten duurt het bijwerken van citaten langer.",
     "Update other citations when inserting a new one": "Andere citaten bijwerken bij het invoegen van een nieuw citaat"
 }

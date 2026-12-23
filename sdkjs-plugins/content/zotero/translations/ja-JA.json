@@ -124,5 +124,7 @@
     "Repair broken citations": "壊れた引用を修復",
     "If citations were copied in from another document, they may have lost their field formatting and now show up as plain text. This checks the document and restores them.": "引用を別の文書からコピーした場合、フィールドの書式が失われ、プレーンテキストとして表示されることがあります。文書をチェックして、それらを復元します。",
     "Update the bibliography when inserting a citation": "引用を挿入するときに文献を更新する",
+    "Link citations to the bibliography": "引用を文献にリンクする",
+    "Each source in a citation becomes a link: point to it to see its bibliography entry, follow it to go there. The citations look the same. In long documents, updating citations takes longer.": "引用内の各文献がリンクになります。ポイントすると文献一覧の該当項目が表示され、リンクをたどるとその項目に移動します。引用の見た目は変わりません。長い文書では、引用の更新に時間がかかります。",
     "Update other citations when inserting a new one": "新しい引用を挿入するときに他の引用を更新する"
 }

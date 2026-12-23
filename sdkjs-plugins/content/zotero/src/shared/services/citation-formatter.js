@@ -43,7 +43,14 @@ import { CslHtmlParser } from "./csl-html-parser";
  * @typedef {import("../csl/styles").CslStylesManager} CslStylesManager
  * @typedef {import("../csl/locales").LocalesManager} LocalesManager
  * @typedef {import("../csl/abbreviations").AbbreviationsManager} AbbreviationsManager
+ * @typedef {import("./cited-sources").CitedSource} CitedSource
  */
+
+// What marks a source in the text of a citation: characters of the private
+// use area, which no style and no item data has.
+const SOURCE_START = "\uE000";
+const SOURCE_ID_END = "\uE001";
+const SOURCE_END = "\uE002";
 
 /**
  * The citeproc engine of the citations in the storage: kept as long as the
@@ -173,11 +180,15 @@ class CitationFormatter {
                 if (!item) {
                     const extra = self.#extraItem(String(id));
                     return extra
-                        ? extra.toFlatJSON(0, self.#skipUrlForPaperArticles)
+                        ? withSystemId(extra.toFlatJSON(0, self.#skipUrlForPaperArticles))
                         : null;
                 }
                 const index = self.#storage.getItemIndex(id);
-                return item.toFlatJSON(index, self.#skipUrlForPaperArticles);
+                return withSystemId(item.toFlatJSON(index, self.#skipUrlForPaperArticles));
+            },
+            // Called with apply_citation_wrapper on, see citedSources().
+            wrapCitationEntry: function (/** @type {string} */ str, /** @type {string | undefined} */ id) {
+                return SOURCE_START + (id === undefined ? "" : id) + SOURCE_ID_END + str + SOURCE_END;
             },
         };
 
@@ -265,6 +276,74 @@ class CitationFormatter {
     }
 
     /**
+     * The sources each stored citation names, in the order of its text.
+     * citeproc marks them in a pass of its own: with the marks on, it
+     * leaves out the brackets around the citation.
+     * @returns {Map<string, Array<CitedSource>>} by citationID
+     */
+    citedSources() {
+        const engine = this.#engine;
+        const extensions = engine.opt.development_extensions;
+        const citations = this.#storage.getAllCitationsInJson();
+        /** @type {Map<string, Array<string>>} */
+        const itemIdsById = new Map();
+        citations.forEach(function (/** @type {any} */ citation) {
+            itemIdsById.set(
+                String(citation.citationID),
+                citation.citationItems.map((/** @type {any} */ item) => String(item.id)),
+            );
+        });
+        /** @type {Array<Array<any>>} each as [citationID, noteIndex, text] */
+        let marked;
+        extensions.apply_citation_wrapper = true;
+        try {
+            marked = engine.rebuildProcessorState(citations);
+        } catch (e) {
+            // citeproc cannot mark the sources in a few styles, and stops
+            // halfway: the next update builds the engine anew.
+            this.invalidate();
+            throw e;
+        } finally {
+            extensions.apply_citation_wrapper = false;
+        }
+
+        const items = engine.registry.registry;
+        /**
+         * citeproc does not tell the item of a citation number. A number may
+         * also be of the note an earlier citation is in, so it only tells
+         * apart the items of the citation.
+         * @param {Array<string>} itemIds - the citation's
+         * @param {string} number
+         * @returns {string | undefined}
+         */
+        const findByNumber = (itemIds, number) =>
+            itemIds.length === 1
+                ? itemIds[0]
+                : itemIds.find((id) => items[id] && String(items[id].seq) === number);
+
+        /** @type {Map<string, Array<CitedSource>>} */
+        const sourcesById = new Map();
+        marked.forEach(function (result) {
+            const text = CslHtmlParser.parseHtmlFormatting(
+                replaceNonBreakingSpaces(String(result[2])),
+            ).text;
+            const itemIds = itemIdsById.get(String(result[0])) || [];
+            /** @type {Array<CitedSource>} */
+            const sources = [];
+            text.split(SOURCE_START).slice(1).forEach(function (part) {
+                const idEnd = part.indexOf(SOURCE_ID_END);
+                const sourceText = part.slice(idEnd + 1, part.indexOf(SOURCE_END));
+                const itemId = part.slice(0, idEnd) || findByNumber(itemIds, sourceText.trim());
+                if (itemId) {
+                    sources.push({ itemId: itemId, text: sourceText });
+                }
+            });
+            sourcesById.set(String(result[0]), sources);
+        });
+        return sourcesById;
+    }
+
+    /**
      * citeproc's bibliography of the stored citations, with its DOIs and
      * URLs as links.
      * @param {Array<string>} uncitedIds - items listed without a citation
@@ -336,6 +415,15 @@ class CitationFormatter {
         // several times more, and building the engine far more still.
         return parsed ? JSON.parse(JSON.stringify(parsed)) : xmlString;
     }
+}
+
+/**
+ * citeproc marks a source in a citation only if its item has a system_id.
+ * @param {any} item
+ */
+function withSystemId(item) {
+    item.system_id = String(item.id);
+    return item;
 }
 
 /**

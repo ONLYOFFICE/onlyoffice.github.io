@@ -706,6 +706,23 @@
     opacity: 1;
     transform: scale(1);
 }
+/** Info icon ************ */
+.option-with-info {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.info-icon {
+    display: inline-flex;
+    flex-shrink: 0;
+    /* As the label of a checkbox, to stand level with it. */
+    margin-top: 3px;
+    opacity: 0.6;
+    cursor: help;
+}
+.info-icon:hover {
+    opacity: 1;
+}
 /** Loader *************** */
 .loader-container {
     .loader-image {

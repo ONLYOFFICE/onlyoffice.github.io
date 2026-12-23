@@ -124,5 +124,7 @@
     "Repair broken citations": "Восстановить повреждённые цитаты",
     "If citations were copied in from another document, they may have lost their field formatting and now show up as plain text. This checks the document and restores them.": "Если цитаты были скопированы из другого документа, они могли потерять форматирование полей и теперь отображаются как обычный текст. Эта функция проверит документ и восстановит их.",
     "Update the bibliography when inserting a citation": "Обновлять библиографию при вставке цитаты",
+    "Link citations to the bibliography": "Делать цитаты ссылками на библиографию",
+    "Each source in a citation becomes a link: point to it to see its bibliography entry, follow it to go there. The citations look the same. In long documents, updating citations takes longer.": "Каждый источник в цитате становится ссылкой: наведите на неё курсор, чтобы увидеть запись в библиографии, или перейдите по ней к этой записи. Вид цитат не меняется. В больших документах цитаты обновляются дольше.",
     "Update other citations when inserting a new one": "Обновлять остальные цитаты при вставке новой"
 }

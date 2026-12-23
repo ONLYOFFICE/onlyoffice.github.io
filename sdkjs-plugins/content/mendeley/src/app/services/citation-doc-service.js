@@ -42,6 +42,7 @@ import { CslHtmlParser } from "@shared/services/csl-html-parser";
 import { pasteHtml } from "@shared/document/paste-html";
 
 /** @typedef {import("@onlyoffice/doceditor-plugin-types/word").Word.ApiHyperlink} ApiHyperlink */
+/** @typedef {import("@onlyoffice/doceditor-plugin-types/word").Word.ApiParagraph} ApiParagraph */
 
 class CitationDocService {
     #citPrefix;
@@ -260,6 +261,55 @@ class CitationDocService {
         });
     }
 
+    /**
+     * The paragraphs of the notes whose reference is in a content control.
+     * @returns {Promise<Object<string, string>>} their internal ids by the
+     *  control's
+     */
+    getNoteParagraphIds() {
+        return new Promise((resolve) => {
+            Asc.plugin.callCommand(
+                () => {
+                    /** @type {Object<string, string>} */
+                    const ids = {};
+                    const doc = Api.GetDocument();
+                    doc.GetFootnotesFirstParagraphs()
+                        .concat(doc.GetEndNotesFirstParagraphs())
+                        .forEach((paragraph) => {
+                            paragraph.Select();
+                            const note = doc.GetCurrentFootEndnote();
+                            if (!note || !note.SelectNoteReference()) return;
+                            const control = doc.GetCurrentContentControl();
+                            if (control) ids[control.GetInternalId()] = paragraph.GetInternalId();
+                        });
+                    return ids;
+                },
+                false,
+                false,
+                resolve,
+            );
+        });
+    }
+
+    /**
+     * @param {string} internalId
+     * @returns {Promise<boolean>}
+     */
+    selectParagraph(internalId) {
+        return new Promise((resolve) => {
+            Asc.scope.id = internalId;
+            Asc.plugin.callCommand(
+                () => {
+                    const paragraph = /** @type {ApiParagraph | null} */ (Api.GetByInternalId(Asc.scope.id));
+                    return !!paragraph && paragraph.Select();
+                },
+                false,
+                false,
+                resolve,
+            );
+        });
+    }
+
     /** @returns {Promise<boolean>} */
     saveAsText() {
         return new Promise((resolve) => {
@@ -395,7 +445,7 @@ class CitationDocService {
                 continue;
             }
 
-            const selectControlResult = await this.#selectControl(
+            const selectControlResult = await this.selectControl(
                 control.InternalId,
             );
             if (!selectControlResult) {
@@ -438,7 +488,7 @@ class CitationDocService {
             const control = controls[i];
             if (!control.InternalId) continue;
 
-            const selectControlResult = await this.#selectControl(
+            const selectControlResult = await this.selectControl(
                 control.InternalId,
             );
             if (!selectControlResult) continue;
@@ -480,7 +530,7 @@ class CitationDocService {
                 continue;
             }
 
-            const selectControlResult = await this.#selectControl(
+            const selectControlResult = await this.selectControl(
                 control.InternalId,
             );
             if (!selectControlResult) {
@@ -657,7 +707,7 @@ class CitationDocService {
      * @param {string} internalId
      * @returns {Promise<boolean>}
      */
-    #selectControl(internalId) {
+    selectControl(internalId) {
         return new Promise((resolve) => {
             Asc.scope.id = internalId;
             Asc.plugin.callCommand(

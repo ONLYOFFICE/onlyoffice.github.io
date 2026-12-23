@@ -35,6 +35,7 @@
 /// <reference path="../../shared/types-global.js" />
 
 import { CitationDocument } from "@shared/document/citation-document";
+import { CitationLinks } from "@shared/document/citation-links";
 import { translate } from "@shared/services/translate-service";
 import { CitationItem } from "@shared/csl/citation/citation-item";
 import { CitationDocService } from "../services/citation-doc-service";
@@ -46,6 +47,8 @@ import { zoteroItemUris } from "../zotero/zotero-item-uris";
 /** @typedef {import("@shared/document/citation-document").CitationChange} CitationChange */
 /** @typedef {import("@shared/document/citation-document").BibliographyChange} BibliographyChange */
 /** @typedef {import("@shared/document/citation-document").NoteStyle} NoteStyle */
+/** @typedef {import("@shared/document/citation-links").CitationSources} CitationSources */
+/** @typedef {import("@shared/document/citation-links").BibliographyEntry} BibliographyEntry */
 
 // The field codes of the Zotero plugin for Word.
 const CITATION_PREFIX = "ZOTERO_ITEM";
@@ -69,6 +72,10 @@ class FieldCitationDocument extends CitationDocument {
      * @type {WeakMap<DocCitation | DocBibliography, AddinFieldData>}
      */
     #source = new WeakMap();
+    /** @type {CitationLinks} */
+    #links;
+    /** Whether the document had a bibliography when last seen. */
+    #hadBibliography = false;
 
     /** @param {CitationDocService} [fields] - the editor's fields */
     constructor(fields) {
@@ -83,6 +90,7 @@ class FieldCitationDocument extends CitationDocument {
                 BIBLIOGRAPHY_PREFIX,
                 BIBLIOGRAPHY_SUFFIX,
             );
+        this.#links = new CitationLinks("Zotero", (id) => this.#fields.selectField(id));
     }
 
     /**
@@ -99,8 +107,16 @@ class FieldCitationDocument extends CitationDocument {
      *  wherever it is
      */
     async readCitations(notesStyle) {
-        const all = await this.#fields.getAddinZoteroFields();
+        let all = await this.#fields.getAddinZoteroFields();
+        if (this.#hadBibliography && !all.some(isBibliographyField)) {
+            // Removed by the user, or only not laid out to its end: the
+            // editor lays out long documents page by page, and does not name
+            // a field until it is done with its last one.
+            await this.#fields.finishLayout();
+            all = await this.#fields.getAddinZoteroFields();
+        }
         const bibField = all.find(isBibliographyField);
+        this.#hadBibliography = !!bibField;
         const citationFields = all.filter(isCitationField);
         const noteNumbers = await this.#fields.getNoteNumbers(citationFields);
         return {
@@ -144,6 +160,7 @@ class FieldCitationDocument extends CitationDocument {
      * @param {Object | null} data
      */
     insertBibliography(html, data) {
+        this.#hadBibliography = true;
         return this.#fields.addBibliography(
             html,
             data && Object.keys(data).length ? JSON.stringify(data) : " ",
@@ -193,6 +210,23 @@ class FieldCitationDocument extends CitationDocument {
             changes.map((change) => this.#toField(change)),
             notesStyle,
         );
+    }
+
+    /**
+     * @param {Array<CitationSources>} citations
+     * @param {DocBibliography | null} bibliography
+     * @param {Array<BibliographyEntry>} entries
+     */
+    linkCitations(citations, bibliography, entries) {
+        return this.#links.update(citations, bibliography ? bibliography.id : null, entries);
+    }
+
+    unlinkCitations() {
+        return this.#links.remove();
+    }
+
+    hasCitationLinks() {
+        return this.#links.exist();
     }
 
     /**

@@ -35,6 +35,8 @@
     "Endnotes": "Endnoten",
     "Include URLs of paper articles": "URLs der Artikel einbeziehen",
     "Use MEDLINE journal abbreviations": "MEDLINE-Journal-Abkürzungen verwenden",
+    "Link citations to the bibliography": "Zitate mit der Bibliografie verknüpfen",
+    "Each source in a citation becomes a link: point to it to see its bibliography entry, follow it to go there. The citations look the same. In long documents, updating citations takes longer.": "Jede Quelle in einem Zitat wird zu einem Link: Zeigen Sie darauf, um ihren Eintrag in der Bibliografie zu sehen, oder folgen Sie ihm, um dorthin zu gelangen. Das Aussehen der Zitate ändert sich nicht. In langen Dokumenten dauert das Aktualisieren der Zitate länger.",
     "Insert/Edit Citation": "Zitat einfügen/bearbeiten",
     "Cancel selection": "Auswahl aufheben",
     "Refresh": "Aktualisieren",

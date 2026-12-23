@@ -35,6 +35,8 @@
     "Endnotes": "Eindnoten",
     "Include URLs of paper articles": "URL's van artikelopmerkingen opnemen",
     "Use MEDLINE journal abbreviations": "MEDLINE-tijdschriftenafkortingen gebruiken",
+    "Link citations to the bibliography": "Citaten koppelen aan de bibliografie",
+    "Each source in a citation becomes a link: point to it to see its bibliography entry, follow it to go there. The citations look the same. In long documents, updating citations takes longer.": "Elke bron in een citaat wordt een koppeling: wijs deze aan om de vermelding in de bibliografie te zien, of volg de koppeling om ernaartoe te gaan. Het uiterlijk van de citaten verandert niet. In lange documenten duurt het bijwerken van citaten langer.",
     "Insert/Edit Citation": "Citaat Invoegen/Bewerken",
     "Cancel selection": "Selectie annuleren",
     "Refresh": "Vernieuwen",

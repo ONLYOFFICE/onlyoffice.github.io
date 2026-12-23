@@ -124,5 +124,7 @@
     "Repair broken citations": "Reparar citas dañadas",
     "If citations were copied in from another document, they may have lost their field formatting and now show up as plain text. This checks the document and restores them.": "Si las citas se copiaron desde otro documento, es posible que hayan perdido su formato de campo y ahora aparezcan como texto sin formato. Esta función revisa el documento y las restaura.",
     "Update the bibliography when inserting a citation": "Actualizar la bibliografía al insertar una cita",
+    "Link citations to the bibliography": "Vincular las citas con la bibliografía",
+    "Each source in a citation becomes a link: point to it to see its bibliography entry, follow it to go there. The citations look the same. In long documents, updating citations takes longer.": "Cada fuente de una cita se convierte en un enlace: pase el cursor sobre ella para ver su entrada en la bibliografía o siga el enlace para ir a ella. El aspecto de las citas no cambia. En documentos largos, la actualización de las citas tarda más.",
     "Update other citations when inserting a new one": "Actualizar las demás citas al insertar una nueva"
 }

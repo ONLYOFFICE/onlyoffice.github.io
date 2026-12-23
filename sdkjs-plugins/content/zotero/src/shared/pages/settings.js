@@ -90,7 +90,27 @@ const PREVIEW_ITEMS = [
  * @property {StyleFormat} styleFormat
  * @property {boolean} includeUrlForPaperArticles
  * @property {boolean} abbreviateJournalTitles
+ * @property {boolean} linkCitations - whether the citations are links to
+ *  their entries in the bibliography
  */
+
+/**
+ * Whether the citations and the bibliography are to be formatted anew for
+ * the new settings.
+ * @param {Settings} newSettings
+ * @param {Settings} oldSettings
+ * @returns {boolean}
+ */
+function isReformattingNeeded(newSettings, oldSettings) {
+    return (
+        newSettings.language !== oldSettings.language ||
+        newSettings.style !== oldSettings.style ||
+        newSettings.notesStyle !== oldSettings.notesStyle ||
+        newSettings.styleFormat !== oldSettings.styleFormat ||
+        newSettings.includeUrlForPaperArticles !== oldSettings.includeUrlForPaperArticles ||
+        newSettings.abbreviateJournalTitles !== oldSettings.abbreviateJournalTitles
+    );
+}
 
 /**
  * Settings a plugin adds to the page, saved and cancelled with the others.
@@ -108,15 +128,16 @@ const PREVIEW_ITEMS = [
  * the notes, with a preview of the style.
  * @param {Router} router
  * @param {string} displayNoneClass
- * @param {{styleKey: string, styleCopyKey: string, sections?: Array<SettingsSection>}} options -
- *  where the style chosen and its offline copy are kept, and the settings
- *  the plugin adds
+ * @param {{styleKey: string, styleCopyKey: string, linkCitationsKey: string, sections?: Array<SettingsSection>}} options -
+ *  where the style chosen, its offline copy and the choice to link the
+ *  citations are kept, and the settings the plugin adds
  */
 function SettingsPage(router, displayNoneClass, options) {
     this._router = router;
     this._displayNoneClass = displayNoneClass;
     /** @type {Array<SettingsSection>} */
     this._sections = options.sections || [];
+    this._linkCitationsKey = options.linkCitationsKey;
 
     this._saveBtn = new Button("saveSettingsBtn", {
         variant: "primary",
@@ -168,6 +189,10 @@ function SettingsPage(router, displayNoneClass, options) {
             label: "Use MEDLINE journal abbreviations",
         }
     );
+
+    this._linkCitationsCheckbox = new Checkbox("linkCitations", {
+        label: "Link citations to the bibliography",
+    });
 
     this._cslFileInput = document.getElementById("cslFileInput");
     if (!this._cslFileInput) {
@@ -284,6 +309,7 @@ function SettingsPage(router, displayNoneClass, options) {
         styleFormat: "numeric",
         includeUrlForPaperArticles: false,
         abbreviateJournalTitles: false,
+        linkCitations: false,
     };
 }
 
@@ -320,6 +346,15 @@ SettingsPage.prototype.getLocale = function () {
  */
 SettingsPage.prototype.getLastUsedStyleId = function () {
     return this._cslStylesManager.getLastUsedStyleId();
+};
+
+/**
+ * Whether the citations are to be links to their entries in the
+ * bibliography. Off until the user turns it on.
+ * @returns {boolean}
+ */
+SettingsPage.prototype.shouldLinkCitations = function () {
+    return localStorage.getItem(this._linkCitationsKey) === "true";
 };
 
 /**
@@ -478,6 +513,16 @@ SettingsPage.prototype._addEventListeners = function () {
             promises.push(Promise.resolve());
         }
 
+        const linkCitationsChecked =
+            self._linkCitationsCheckbox.getState().checked;
+        if (self._stateSettings.linkCitations !== linkCitationsChecked) {
+            localStorage.setItem(
+                self._linkCitationsKey,
+                String(linkCitationsChecked)
+            );
+            promises.push(Promise.resolve());
+        }
+
         self._sections.forEach(function (/** @type {SettingsSection} */ section) {
             if (section.isChanged()) {
                 section.save();
@@ -499,6 +544,7 @@ SettingsPage.prototype._addEventListeners = function () {
                         styleFormat: self._cslStylesManager.getLastUsedFormat(),
                         includeUrlForPaperArticles: includeUrlChecked,
                         abbreviateJournalTitles: abbreviateJournalTitlesChecked,
+                        linkCitations: linkCitationsChecked,
                     };
 
                     self._onChangeState(newState, oldState);
@@ -636,6 +682,9 @@ SettingsPage.prototype._addEventListeners = function () {
     this._endNotes.subscribe(function (event) {
         self._somethingWasChanged();
     });
+    this._linkCitationsCheckbox.subscribe(function (event) {
+        self._somethingWasChanged();
+    });
     this._sections.forEach(function (/** @type {SettingsSection} */ section) {
         section.subscribe(function () {
             self._somethingWasChanged();
@@ -680,6 +729,7 @@ SettingsPage.prototype.show = function () {
             this._cslStylesManager.getIncludeUrlForPaperArticles(),
         abbreviateJournalTitles:
             this._cslStylesManager.getAbbreviateJournalTitles(),
+        linkCitations: this.shouldLinkCitations(),
     };
     this._saveBtn.disable();
     this._router.openSettings();
@@ -697,6 +747,11 @@ SettingsPage.prototype.show = function () {
         this._abbreviateJournalTitlesCheckbox.check(true);
     } else {
         this._abbreviateJournalTitlesCheckbox.uncheck(true);
+    }
+    if (this._stateSettings.linkCitations) {
+        this._linkCitationsCheckbox.check(true);
+    } else {
+        this._linkCitationsCheckbox.uncheck(true);
     }
     this._sections.forEach(function (/** @type {SettingsSection} */ section) {
         section.show();
@@ -1157,4 +1212,4 @@ SettingsPage.prototype._hideLoader = function () {
     Loader.hide();
 };
 
-export { SettingsPage };
+export { SettingsPage, isReformattingNeeded };

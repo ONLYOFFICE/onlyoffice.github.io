@@ -40,7 +40,7 @@
 import { Theme } from "@shared/theme";
 import { Router } from "@shared/router";
 import { Sdk } from "./sdk";
-import { SettingsPage } from "@shared/pages/settings";
+import { SettingsPage, isReformattingNeeded } from "@shared/pages/settings";
 import { LoginPage } from "./pages/login";
 import { translate, CursorService } from "./services";
 import { CitationService } from "@shared/services/citation-service";
@@ -211,6 +211,7 @@ const DESKTOP_SIGN_IN_ENABLED = true;
         settings = new SettingsPage(router, displayNoneClass, {
             styleKey: "mendStyleId",
             styleCopyKey: "mendLastStyleCopy",
+            linkCitationsKey: "mendLinkCitations",
         });
         // Mendeley works online only.
         settings.setRestApiAvailable(true);
@@ -222,6 +223,7 @@ const DESKTOP_SIGN_IN_ENABLED = true;
             localesManager: settings.getLocalesManager(),
             cslStylesManager: settings.getStyleManager(),
             abbreviationsManager: settings.getAbbreviationsManager(),
+            shouldLinkCitations: () => settings.shouldLinkCitations(),
         });
         let isInit = false;
 
@@ -499,6 +501,7 @@ const DESKTOP_SIGN_IN_ENABLED = true;
             }
 
             updateFn()
+                .then(() => citationService.updateCitationLinks())
                 .catch(function (error) {
                     console.error(error);
                     let message = translate("Failed to refresh");
@@ -527,6 +530,7 @@ const DESKTOP_SIGN_IN_ENABLED = true;
             await onStartAction(true, "Mendeley (" + translate("Inserting bibliography") + ")");
             citationService
                 .insertBibliography()
+                .then(() => citationService.updateCitationLinks())
                 .catch(function (error) {
                     console.error(error);
                     citationService.showWarningMessage("Failed to insert bibliography");
@@ -617,6 +621,7 @@ const DESKTOP_SIGN_IN_ENABLED = true;
                     } else {
                         await citationService.updateCslItems();
                     }
+                    await citationService.updateCitationLinks();
                 })
                 .then(async () => {
                     if (internalId) {
@@ -654,15 +659,25 @@ const DESKTOP_SIGN_IN_ENABLED = true;
         });
 
         settings.onChangeState(async function (newState, oldState) {
+            const bReformat = isReformattingNeeded(newState, oldState);
+            const bLinksToggled = newState.linkCitations !== oldState.linkCitations;
+            if (!bReformat && !bLinksToggled) {
+                return;
+            }
+
             // Citations edited by hand keep their text; asked here, the new
             // settings reach them too.
-            const manualEdits = await citationService.countManualEdits();
+            const manualEdits = bReformat ? await citationService.countManualEdits() : 0;
             const options = {
                 discardManualEdits:
                     manualEdits > 0 &&
                     (await citationService.confirmDiscardManualEdits(manualEdits)),
             };
 
+            // The settings page is closed by now, while every citation of
+            // the document may be written anew, which can take a while.
+            Loader.setText("Mendeley (" + translate("Updating citations") + ")");
+            Loader.show();
             await onStartAction(
                 true,
                 "Mendeley (" + translate("Updating citations") + ")",
@@ -703,7 +718,14 @@ const DESKTOP_SIGN_IN_ENABLED = true;
                 }
             }
 
-            updateFn()
+            // Updating the links keeps those the document has, so they are
+            // taken out here.
+            if (bLinksToggled && !newState.linkCitations) {
+                await citationService.unlinkCitations();
+            }
+
+            (bReformat ? updateFn() : Promise.resolve())
+                .then(() => citationService.updateCitationLinks())
                 .catch(function (error) {
                     console.error(error);
                     let message = translate("Failed to refresh");
@@ -712,11 +734,13 @@ const DESKTOP_SIGN_IN_ENABLED = true;
                     }
                     showError(message);
                 })
-                .finally(function () {
-                    onEndAction(
+                .finally(async function () {
+                    await onEndAction(
                         false,
                         "Mendeley (" + translate("Updating citations") + ")",
                     );
+                    Loader.hide();
+                    Loader.setText(translate("Loading..."));
                 });
         });
     }
@@ -1247,6 +1271,7 @@ const DESKTOP_SIGN_IN_ENABLED = true;
                     await citationService.updateCslItems();
                 }
             })
+            .then(() => citationService.updateCitationLinks())
             .then(() => true)
             .catch(function (error) {
                 console.error(error);

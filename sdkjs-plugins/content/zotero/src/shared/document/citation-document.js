@@ -33,6 +33,8 @@
 // @ts-check
 
 /** @typedef {import("../csl/citation").CSLCitation} CSLCitation */
+/** @typedef {import("./citation-links").CitationSources} CitationSources */
+/** @typedef {import("./citation-links").BibliographyEntry} BibliographyEntry */
 
 /**
  * The kind of note a note style puts its citations in.
@@ -200,6 +202,35 @@ class CitationDocument {
      */
     convertNotesStyle(changes, notesStyle) {
         return Promise.reject(notImplemented("convertNotesStyle"));
+    }
+
+    /**
+     * Makes the sources named in the citations links to their entries in the
+     * bibliography, looking as the text around them. Links that lead to no
+     * entry any more are taken out.
+     * @param {Array<CitationSources>} citations
+     * @param {DocBibliography | null} bibliography
+     * @param {Array<BibliographyEntry>} entries - what the bibliography lists
+     * @returns {Promise<void>}
+     */
+    linkCitations(citations, bibliography, entries) {
+        return Promise.reject(notImplemented("linkCitations"));
+    }
+
+    /**
+     * Turns the links made by linkCitations into plain text.
+     * @returns {Promise<void>}
+     */
+    unlinkCitations() {
+        return Promise.reject(notImplemented("unlinkCitations"));
+    }
+
+    /**
+     * Whether the document has links made by linkCitations.
+     * @returns {Promise<boolean>}
+     */
+    hasCitationLinks() {
+        return Promise.reject(notImplemented("hasCitationLinks"));
     }
 
     /**

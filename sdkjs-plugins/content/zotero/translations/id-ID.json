@@ -124,5 +124,7 @@
     "Repair broken citations": "Perbaiki kutipan yang rusak",
     "If citations were copied in from another document, they may have lost their field formatting and now show up as plain text. This checks the document and restores them.": "Jika kutipan disalin dari dokumen lain, pemformatan bidangnya mungkin hilang dan kutipan tampil sebagai teks biasa. Opsi ini memeriksa dokumen dan memulihkannya.",
     "Update the bibliography when inserting a citation": "Perbarui daftar pustaka saat menyisipkan kutipan",
+    "Link citations to the bibliography": "Tautkan kutipan ke daftar pustaka",
+    "Each source in a citation becomes a link: point to it to see its bibliography entry, follow it to go there. The citations look the same. In long documents, updating citations takes longer.": "Setiap sumber dalam kutipan menjadi tautan: arahkan kursor ke sana untuk melihat entrinya di daftar pustaka, ikuti tautannya untuk membukanya. Tampilan kutipan tidak berubah. Dalam dokumen panjang, pembaruan kutipan memerlukan waktu lebih lama.",
     "Update other citations when inserting a new one": "Perbarui kutipan lain saat menyisipkan kutipan baru"
 }

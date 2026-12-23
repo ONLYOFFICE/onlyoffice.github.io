@@ -125,5 +125,7 @@
     "Repair broken citations": "修复损坏的引用",
     "If citations were copied in from another document, they may have lost their field formatting and now show up as plain text. This checks the document and restores them.": "如果引用是从其他文档复制过来的，它们可能已失去域格式，现在显示为普通文本。此功能会检查文档并恢复它们。",
     "Update the bibliography when inserting a citation": "插入引用时更新参考文献列表",
+    "Link citations to the bibliography": "将引用链接到参考文献列表",
+    "Each source in a citation becomes a link: point to it to see its bibliography entry, follow it to go there. The citations look the same. In long documents, updating citations takes longer.": "引用中的每个来源都会变成链接：将鼠标指向它可查看其在参考文献列表中的条目，点击链接可跳转到该条目。引用的外观不会改变。在长文档中，更新引用需要更长时间。",
     "Update other citations when inserting a new one": "插入新引用时更新其他引用"
 }

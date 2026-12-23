@@ -35,6 +35,8 @@
     "Endnotes": "Концевые сноски",
     "Include URLs of paper articles": "Включать URL-адреса статей",
     "Use MEDLINE journal abbreviations": "Использовать сокращения журналов MEDLINE",
+    "Link citations to the bibliography": "Делать цитаты ссылками на библиографию",
+    "Each source in a citation becomes a link: point to it to see its bibliography entry, follow it to go there. The citations look the same. In long documents, updating citations takes longer.": "Каждый источник в цитате становится ссылкой: наведите на неё курсор, чтобы увидеть запись в библиографии, или перейдите по ней к этой записи. Вид цитат не меняется. В больших документах цитаты обновляются дольше.",
     "Insert/Edit Citation": "Вставить/Редактировать цитату",
     "Cancel selection": "Отменить выделение",
     "Refresh": "Обновить",

@@ -125,5 +125,7 @@
     "Repair broken citations": "Riparoni citatet e dëmtuara",
     "If citations were copied in from another document, they may have lost their field formatting and now show up as plain text. This checks the document and restores them.": "Nëse citatet janë kopjuar nga një dokument tjetër, mund të kenë humbur formatimin e fushës dhe tani shfaqen si tekst i thjeshtë. Ky funksion kontrollon dokumentin dhe i rikthen ato.",
     "Update the bibliography when inserting a citation": "Përditëso bibliografinë kur futet një citat",
+    "Link citations to the bibliography": "Lidh citimet me bibliografinë",
+    "Each source in a citation becomes a link: point to it to see its bibliography entry, follow it to go there. The citations look the same. In long documents, updating citations takes longer.": "Çdo burim në një citim bëhet lidhje: vendosni kursorin mbi të për të parë zërin e tij në bibliografi ose ndiqni lidhjen për të shkuar atje. Pamja e citimeve nuk ndryshon. Në dokumente të gjata, përditësimi i citimeve zgjat më shumë.",
     "Update other citations when inserting a new one": "Përditëso citatet e tjera kur futet një i ri"
 }

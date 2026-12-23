@@ -35,6 +35,8 @@
     "Endnotes": "Koncové poznámky",
     "Include URLs of paper articles": "Zahrnout adresy URL článků",
     "Use MEDLINE journal abbreviations": "Použít zkrácené názvy časopisů MEDLINE",
+    "Link citations to the bibliography": "Propojit citace s bibliografií",
+    "Each source in a citation becomes a link: point to it to see its bibliography entry, follow it to go there. The citations look the same. In long documents, updating citations takes longer.": "Každý zdroj v citaci se stane odkazem: po najetí myší uvidíte jeho záznam v bibliografii, kliknutím na odkaz na něj přejdete. Vzhled citací se nezmění. V dlouhých dokumentech trvá aktualizace citací déle.",
     "Insert/Edit Citation": "Vložit/Úpravit Citaci",
     "Cancel selection": "Zrušit výběr",
     "Refresh": "Obnovit",

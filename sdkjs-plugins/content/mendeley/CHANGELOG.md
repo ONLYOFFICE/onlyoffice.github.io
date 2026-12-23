@@ -66,3 +66,4 @@
 * Add "Public catalog only": search the public Mendeley catalog without signing in to a Mendeley account, with the application ID and secret.
 * Fix the search results not loading more when scrolled to the end, and show a loader while they load.
 * DOIs in the bibliography are links to https://doi.org/, in the document's hyperlink style, as in Word.
+* Add "Link citations to the bibliography" to the settings, off by default: each source in a citation is a link to its entry in the bibliography. The citations keep their look, and turning the option off removes the links.

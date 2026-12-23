@@ -125,5 +125,7 @@
     "Repair broken citations": "Popravi oštećene citate",
     "If citations were copied in from another document, they may have lost their field formatting and now show up as plain text. This checks the document and restores them.": "Ako su citati kopirani iz drugog dokumenta, možda su izgubili formatiranje polja i sada se prikazuju kao običan tekst. Ova funkcija proverava dokument i vraća ih.",
     "Update the bibliography when inserting a citation": "Ažuriraj bibliografiju pri umetanju citata",
+    "Link citations to the bibliography": "Poveži citate sa bibliografijom",
+    "Each source in a citation becomes a link: point to it to see its bibliography entry, follow it to go there. The citations look the same. In long documents, updating citations takes longer.": "Svaki izvor u citatu postaje veza: postavite kursor na nju da biste videli stavku u bibliografiji ili je pratite da biste otišli do te stavke. Izgled citata se ne menja. U dugim dokumentima ažuriranje citata traje duže.",
     "Update other citations when inserting a new one": "Ažuriraj ostale citate pri umetanju novog"
 }

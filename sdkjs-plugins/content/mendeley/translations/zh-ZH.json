@@ -35,6 +35,8 @@
     "Endnotes": "尾注",
     "Include URLs of paper articles": "包含论文文章的URL",
     "Use MEDLINE journal abbreviations": "使用MEDLINE期刊缩写",
+    "Link citations to the bibliography": "将引用链接到参考文献列表",
+    "Each source in a citation becomes a link: point to it to see its bibliography entry, follow it to go there. The citations look the same. In long documents, updating citations takes longer.": "引用中的每个来源都会变成链接：将鼠标指向它可查看其在参考文献列表中的条目，点击链接可跳转到该条目。引用的外观不会改变。在长文档中，更新引用需要更长时间。",
     "Insert/Edit Citation": "插入/编辑引用",
     "Cancel selection": "取消选择",
     "Refresh": "刷新",

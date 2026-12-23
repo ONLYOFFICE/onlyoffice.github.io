@@ -39,7 +39,7 @@
 import { Theme } from "@shared/theme";
 import { Router } from "@shared/router";
 import { ZoteroSdk } from "./zotero";
-import { SettingsPage } from "@shared/pages/settings";
+import { SettingsPage, isReformattingNeeded } from "@shared/pages/settings";
 import { AutoUpdateSettings } from "./pages/auto-update-settings";
 import { RepairBrokenCitationsButton } from "./pages/repair-broken-citations";
 import { LoginPage } from "./pages/login";
@@ -176,6 +176,7 @@ import "../styles.css";
         settings = new SettingsPage(router, displayNoneClass, {
             styleKey: "zoteroStyleId",
             styleCopyKey: "zoteroLastStyleCopy",
+            linkCitationsKey: "zoteroLinkCitations",
             sections: [new AutoUpdateSettings()],
         });
         citationDocument = new FieldCitationDocument();
@@ -186,6 +187,7 @@ import "../styles.css";
             localesManager: settings.getLocalesManager(),
             cslStylesManager: settings.getStyleManager(),
             abbreviationsManager: settings.getAbbreviationsManager(),
+            shouldLinkCitations: () => settings.shouldLinkCitations(),
             library: new ZoteroLibrary(sdk, settings.getStyleManager()),
             bibliographyEditor: new ZoteroBibliographyEditor(sdk),
         });
@@ -588,6 +590,7 @@ import "../styles.css";
                 .finally(async function () {
                     // Within the action, so that one undo takes it back
                     // together with the citations.
+                    await citationService.updateCitationLinks();
                     await saveDocumentPreferences();
                     await onEndAction(false, "Zotero (" + translate("Updating citations") + ")");
                     Loader.hide();
@@ -629,6 +632,7 @@ import "../styles.css";
                     }
                 })
                 .finally(async function () {
+                    await citationService.updateCitationLinks();
                     if (addedFieldId) {
                         await citationService.moveCursorOutside(addedFieldId);
                         // Writing goes on below a new bibliography; an
@@ -728,6 +732,7 @@ import "../styles.css";
                     showError(message);
                 })
                 .finally(async () => {
+                    await citationService.updateCitationLinks();
                     await saveDocumentPreferences();
                     await onEndAction(false, "Zotero (" + translate("Inserting citation") + ")");
                     if (bHasNotes) {
@@ -775,6 +780,7 @@ import "../styles.css";
                     } else {
                         await citationService.updateCslItems(false);
                     }
+                    await citationService.updateCitationLinks();
                 }
                 return result;
             } finally {
@@ -783,22 +789,15 @@ import "../styles.css";
         });
 
         settings.onChangeState(async function (newState, oldState) {
-            const bAffectsRendering =
-                newState.language !== oldState.language ||
-                newState.style !== oldState.style ||
-                newState.notesStyle !== oldState.notesStyle ||
-                newState.styleFormat !== oldState.styleFormat ||
-                newState.includeUrlForPaperArticles !==
-                    oldState.includeUrlForPaperArticles ||
-                newState.abbreviateJournalTitles !==
-                    oldState.abbreviateJournalTitles;
-            if (!bAffectsRendering) {
+            const bReformat = isReformattingNeeded(newState, oldState);
+            const bLinksToggled = newState.linkCitations !== oldState.linkCitations;
+            if (!bReformat && !bLinksToggled) {
                 return;
             }
 
             // Zotero leaves the citations edited by hand as they are; asked
             // here, the new settings reach them too.
-            const manualEdits = await citationService.countManualEdits();
+            const manualEdits = bReformat ? await citationService.countManualEdits() : 0;
             const options = {
                 discardManualEdits:
                     manualEdits > 0 &&
@@ -855,7 +854,13 @@ import "../styles.css";
                 }
             }
 
-            updateFn()
+            // Updating the links keeps those the document has, so they are
+            // taken out here.
+            if (bLinksToggled && !newState.linkCitations) {
+                await citationService.unlinkCitations();
+            }
+
+            (bReformat ? updateFn() : Promise.resolve())
                 .catch(function (error) {
                     console.error(error);
                     let message = translate("Failed to refresh");
@@ -865,7 +870,8 @@ import "../styles.css";
                     showError(message);
                 })
                 .finally(async function () {
-                    await saveDocumentPreferences();
+                    await citationService.updateCitationLinks();
+                    if (bReformat) await saveDocumentPreferences();
                     await onEndAction(
                         false,
                         "Zotero (" + translate("Updating citations") + ")",
@@ -1388,6 +1394,7 @@ import "../styles.css";
                     updateOptions
                 );
             })
+            .then(() => citationService.updateCitationLinks())
             .then(() => {
                 citationService.moveCursorOutside(current.id);
                 return true;

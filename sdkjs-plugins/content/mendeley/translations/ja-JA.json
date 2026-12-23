@@ -35,6 +35,8 @@
     "Endnotes": "文末注",
     "Include URLs of paper articles": "論文記事のURLを含める",
     "Use MEDLINE journal abbreviations": "MEDLINEジャーナル略称を使用する",
+    "Link citations to the bibliography": "引用を文献にリンクする",
+    "Each source in a citation becomes a link: point to it to see its bibliography entry, follow it to go there. The citations look the same. In long documents, updating citations takes longer.": "引用内の各文献がリンクになります。ポイントすると文献一覧の該当項目が表示され、リンクをたどるとその項目に移動します。引用の見た目は変わりません。長い文書では、引用の更新に時間がかかります。",
     "Insert/Edit Citation": "引用を挿入/編集",
     "Cancel selection": "選択をキャンセル",
     "Refresh": "更新",

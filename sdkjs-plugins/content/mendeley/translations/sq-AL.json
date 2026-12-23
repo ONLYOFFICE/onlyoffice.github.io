@@ -35,6 +35,8 @@
     "Endnotes": "Poznamet",
     "Include URLs of paper articles": "Përfshini URL-të e artikujve të detyrimit",
     "Use MEDLINE journal abbreviations": "Përdorni shkurtimet e gazetave MEDLINE",
+    "Link citations to the bibliography": "Lidh citimet me bibliografinë",
+    "Each source in a citation becomes a link: point to it to see its bibliography entry, follow it to go there. The citations look the same. In long documents, updating citations takes longer.": "Çdo burim në një citim bëhet lidhje: vendosni kursorin mbi të për të parë zërin e tij në bibliografi ose ndiqni lidhjen për të shkuar atje. Pamja e citimeve nuk ndryshon. Në dokumente të gjata, përditësimi i citimeve zgjat më shumë.",
     "Insert/Edit Citation": "Shtoni/Modifikoni citimin",
     "Cancel selection": "Anuloni",
     "Refresh": "Rifresko",

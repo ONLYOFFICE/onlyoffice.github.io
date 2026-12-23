@@ -7,6 +7,8 @@ import { describe, expect, it, vi } from "vitest";
 
 const CONTENT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 
+const KEYS = { styleKey: "testStyleId", styleCopyKey: "testStyleCopy", linkCitationsKey: "testLinkCitations" };
+
 /**
  * Lays the plugin out and loads the page then: the loader finds its
  * elements when it is loaded.
@@ -63,7 +65,7 @@ describe.each(["zotero", "mendeley"])("SettingsPage in the %s layout", (plugin) 
         const SettingsPage = await loadPage(plugin);
         const section = fakeSection();
         const router = fakeRouter();
-        const page = new SettingsPage(router, "display-none", { styleKey: "testStyleId", styleCopyKey: "testStyleCopy", sections: [section] });
+        const page = new SettingsPage(router, "display-none", { ...KEYS, sections: [section] });
 
         page.show();
 
@@ -76,7 +78,7 @@ describe.each(["zotero", "mendeley"])("SettingsPage in the %s layout", (plugin) 
         const SettingsPage = await loadPage(plugin);
         const section = fakeSection();
         const router = fakeRouter();
-        const page = new SettingsPage(router, "display-none", { styleKey: "testStyleId", styleCopyKey: "testStyleCopy", sections: [section] });
+        const page = new SettingsPage(router, "display-none", { ...KEYS, sections: [section] });
         page._addEventListeners();
         page._languageSelect.addItems([["en-US", "English (US)"]], "en-US");
         page.show();
@@ -89,11 +91,65 @@ describe.each(["zotero", "mendeley"])("SettingsPage in the %s layout", (plugin) 
         expect(section.saved).toBe(true);
     });
 
+    it("links the citations only once the user turns it on", async () => {
+        localStorage.removeItem("testLinkCitations");
+        const SettingsPage = await loadPage(plugin);
+        const page = new SettingsPage(fakeRouter(), "display-none", KEYS);
+        const onChange = vi.fn();
+        page.onChangeState(onChange);
+        page._addEventListeners();
+        page._languageSelect.addItems([["en-US", "English (US)"]], "en-US");
+        const toggle = () => /** @type {HTMLElement} */ (button("linkCitations").closest(".checkbox-container")).click();
+        expect(page.shouldLinkCitations()).toBe(false);
+
+        page.show();
+        toggle();
+        expect(page.shouldLinkCitations()).toBe(false);
+        button("saveSettingsBtn").click();
+        await vi.waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
+        expect(page.shouldLinkCitations()).toBe(true);
+        expect(onChange.mock.calls[0].map((/** @type {any} */ state) => state.linkCitations)).toEqual([true, false]);
+
+        page.show();
+        toggle();
+        button("saveSettingsBtn").click();
+        await vi.waitFor(() => expect(onChange).toHaveBeenCalledTimes(2));
+        expect(page.shouldLinkCitations()).toBe(false);
+    });
+
     it("keeps the style it is given a key for", async () => {
         const SettingsPage = await loadPage(plugin);
         localStorage.setItem("testStyleId", "apa");
-        const page = new SettingsPage(fakeRouter(), "display-none", { styleKey: "testStyleId", styleCopyKey: "testStyleCopy" });
+        const page = new SettingsPage(fakeRouter(), "display-none", KEYS);
 
         expect(page.getLastUsedStyleId()).toBe("apa");
+    });
+});
+
+describe("isReformattingNeeded", () => {
+    const settings = {
+        language: "en-US",
+        style: "apa",
+        notesStyle: "footnotes",
+        styleFormat: "author-date",
+        includeUrlForPaperArticles: false,
+        abbreviateJournalTitles: false,
+        linkCitations: false,
+    };
+
+    it.each([
+        ["language", "de-DE", true],
+        ["style", "ieee", true],
+        ["notesStyle", "endnotes", true],
+        ["styleFormat", "note", true],
+        ["includeUrlForPaperArticles", true, true],
+        ["abbreviateJournalTitles", true, true],
+        ["linkCitations", true, false],
+    ])("%s", async (name, value, expected) => {
+        await loadPage("zotero");
+        const { isReformattingNeeded } = await import("./settings.js");
+
+        expect(isReformattingNeeded({ ...settings, [name]: value }, settings)).toBe(expected);
+        expect(isReformattingNeeded({ ...settings }, settings)).toBe(false);
     });
 });

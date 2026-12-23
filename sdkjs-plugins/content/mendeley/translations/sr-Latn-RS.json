@@ -35,6 +35,8 @@
     "Endnotes": "Koneci opisi",
     "Include URLs of paper articles": "Uključi URL-ove članaka papira",
     "Use MEDLINE journal abbreviations": "Koristi skraćenice časopisa MEDLINE",
+    "Link citations to the bibliography": "Poveži citate sa bibliografijom",
+    "Each source in a citation becomes a link: point to it to see its bibliography entry, follow it to go there. The citations look the same. In long documents, updating citations takes longer.": "Svaki izvor u citatu postaje veza: postavite kursor na nju da biste videli stavku u bibliografiji ili je pratite da biste otišli do te stavke. Izgled citata se ne menja. U dugim dokumentima ažuriranje citata traje duže.",
     "Insert/Edit Citation": "Ubaci/izmeni citat",
     "Cancel selection": "Otkaži izbor",
     "Refresh": "Osveži",

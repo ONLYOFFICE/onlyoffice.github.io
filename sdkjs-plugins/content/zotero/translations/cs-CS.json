@@ -124,5 +124,7 @@
     "Repair broken citations": "Opravit poškozené citace",
     "If citations were copied in from another document, they may have lost their field formatting and now show up as plain text. This checks the document and restores them.": "Pokud byly citace zkopírovány z jiného dokumentu, mohly ztratit formátování polí a nyní se zobrazují jako prostý text. Tato funkce zkontroluje dokument a obnoví je.",
     "Update the bibliography when inserting a citation": "Aktualizovat bibliografii při vložení citace",
+    "Link citations to the bibliography": "Propojit citace s bibliografií",
+    "Each source in a citation becomes a link: point to it to see its bibliography entry, follow it to go there. The citations look the same. In long documents, updating citations takes longer.": "Každý zdroj v citaci se stane odkazem: po najetí myší uvidíte jeho záznam v bibliografii, kliknutím na odkaz na něj přejdete. Vzhled citací se nezmění. V dlouhých dokumentech trvá aktualizace citací déle.",
     "Update other citations when inserting a new one": "Aktualizovat ostatní citace při vložení nové"
 }

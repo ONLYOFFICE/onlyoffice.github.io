@@ -112,7 +112,7 @@ class CitationDocService {
                     fieldId = addedField?.FieldId || "";
                     if (!formattingPositions.formatting.length) return;
                     if (fieldId) {
-                        return this.#selectField(fieldId).then(() =>
+                        return this.selectField(fieldId).then(() =>
                             CslDocFormatter.formatAfterUpdate(formattingPositions)
                         );
                     }
@@ -176,7 +176,7 @@ class CitationDocService {
         if (formattingPositions.formatting.length) {
             const addedField = await this.getCurrentField();
             if (addedField && addedField.FieldId) {
-                await this.#selectField(addedField.FieldId);
+                await this.selectField(addedField.FieldId);
                 await CslDocFormatter.formatAfterUpdate(
                     formattingPositions,
                 );
@@ -221,6 +221,25 @@ class CitationDocService {
                 }
                 resolve(arrFields);
             });
+        });
+    }
+
+    /**
+     * Has the editor lay out the whole document now, and not page by page
+     * in the background.
+     * @returns {Promise<void>}
+     */
+    finishLayout() {
+        return new Promise(function (resolve) {
+            Asc.plugin.callCommand(
+                () => {
+                    // It lays the document out before it counts the pages.
+                    Api.GetDocument().GetPageCount();
+                },
+                false,
+                false,
+                () => resolve(),
+            );
         });
     }
 
@@ -626,7 +645,7 @@ class CitationDocService {
 
         for (const field of fields) {
             if (!field.Content || !field.FieldId) continue;
-            const selectFieldResult = await this.#selectField(field.FieldId);
+            const selectFieldResult = await this.selectField(field.FieldId);
             if (!selectFieldResult) continue;
             await CslDocFormatter.clearFormatting();
             const formattingPositions = formats.get(field.FieldId);
@@ -655,7 +674,7 @@ class CitationDocService {
                 continue;
             }
 
-            const selectFieldResult = await this.#selectField(field.FieldId);
+            const selectFieldResult = await this.selectField(field.FieldId);
             if (!selectFieldResult) continue;
             if (await this.#getNoteStyle()) {
                 // Taking the citation out of its note deletes the note with
@@ -680,7 +699,7 @@ class CitationDocService {
             if (!formatting) continue;
             const addedField = await this.getCurrentField();
             if (addedField && addedField.FieldId) {
-                await this.#selectField(addedField.FieldId);
+                await this.selectField(addedField.FieldId);
                 await CslDocFormatter.formatAfterUpdate(formatting);
             } else {
                 await CslDocFormatter.formatAfterInsert(formatting.formatting, formatting.text);
@@ -701,7 +720,7 @@ class CitationDocService {
             const field = fields[i];
             if (!field.FieldId) continue;
 
-            const selectFieldResult = await this.#selectField(field.FieldId);
+            const selectFieldResult = await this.selectField(field.FieldId);
             if (!selectFieldResult) continue;
             await this.#removeSelectedContent();
             await this.#addNote(notesStyle);
@@ -710,7 +729,7 @@ class CitationDocService {
             if (!formatting) continue;
             const addedField = await this.getCurrentField();
             if (addedField && addedField.FieldId) {
-                await this.#selectField(addedField.FieldId);
+                await this.selectField(addedField.FieldId);
                 await CslDocFormatter.formatAfterUpdate(formatting);
             } else {
                 await CslDocFormatter.formatAfterInsert(formatting.formatting, formatting.text);
@@ -739,7 +758,7 @@ class CitationDocService {
                 continue;
             }
 
-            const selectFieldResult = await this.#selectField(field.FieldId);
+            const selectFieldResult = await this.selectField(field.FieldId);
             if (!selectFieldResult) continue;
 
             const noteStyle = await this.#getNoteStyle();
@@ -772,7 +791,7 @@ class CitationDocService {
             if (!formatting) continue;
             const addedField = await this.getCurrentField();
             if (addedField && addedField.FieldId) {
-                await this.#selectField(addedField.FieldId);
+                await this.selectField(addedField.FieldId);
                 await CslDocFormatter.formatAfterUpdate(formatting);
             } else {
                 await CslDocFormatter.formatAfterInsert(formatting.formatting, formatting.text);
@@ -808,7 +827,7 @@ class CitationDocService {
         if (!fields.length) return;
         for (const field of fields) {
             if (!field.Content) continue;
-            const selectFieldResult = await this.#selectField(field.FieldId);
+            const selectFieldResult = await this.selectField(field.FieldId);
             if (!selectFieldResult) continue;
             await CslDocFormatter.clearFormatting();
         }
@@ -822,7 +841,7 @@ class CitationDocService {
         for (const field of fields) {
             const formatting = formats.get(field.FieldId);
             if (!formatting) continue;
-            const selectFieldResult = await this.#selectField(field.FieldId);
+            const selectFieldResult = await this.selectField(field.FieldId);
             if (!selectFieldResult) continue;
             await CslDocFormatter.formatAfterUpdate(formatting);
         }
@@ -1072,7 +1091,7 @@ class CitationDocService {
      * @returns {Promise<boolean>} false if the editor found no such field
      */
     async #removeAddinField(fieldId) {
-        if (!(await this.#selectField(fieldId))) {
+        if (!(await this.selectField(fieldId))) {
             return false;
         }
         await this.#removeSelectedContent();
@@ -1093,7 +1112,7 @@ class CitationDocService {
      * @param {string} fieldId
      * @returns {Promise<boolean>}
      */
-    #selectField(fieldId) {
+    selectField(fieldId) {
         return new Promise(function (resolve) {
             window.Asc.plugin.executeMethod(
                 "SelectAddinField",
@@ -1257,7 +1276,7 @@ class CitationDocService {
             
         }
         
-        await this.#selectField(addedField.FieldId);
+        await this.selectField(addedField.FieldId);
         await new Promise((resolve) => {
             const isCalc = false;
             const isClose = false;
