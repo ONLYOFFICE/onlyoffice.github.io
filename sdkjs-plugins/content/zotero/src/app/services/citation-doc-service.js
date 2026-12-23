@@ -39,6 +39,7 @@
 /// <reference path="../../shared/csl/styles/types.js" />
 
 import { CslHtmlParser } from "@shared/services/csl-html-parser";
+import { isInNote } from "@shared/document/is-in-note";
 import { pasteHtml } from "@shared/document/paste-html";
 import { CslDocFormatter } from "./csl-doc-formatter";
 import { findNoteNumbers } from "@shared/csl/citation/note-numbers";
@@ -165,7 +166,7 @@ class CitationDocService {
         // Inserting while the cursor already sits inside a footnote/endnote
         // must not open a second note nested in the first one.
         const wantsNote = !!(notesStyle && ["footnotes", "endnotes"].indexOf(notesStyle) !== -1);
-        const bHasNotes = wantsNote && !(await this.#isInNote());
+        const bHasNotes = wantsNote && !(await isInNote());
 
         if (bHasNotes) {
             await this.#addNote(notesStyle);
@@ -1017,22 +1018,6 @@ class CitationDocService {
      */
     #pasteHtml(html) {
         return pasteHtml(html, { MergeLast: true });
-    }
-
-    /** @returns {Promise<boolean>} */
-    #isInNote() {
-        return new Promise((resolve) => {
-            Asc.plugin.callCommand(
-                () => {
-                    const doc = Api.GetDocument();
-                    const note = doc.GetCurrentFootEndnote();
-                    return !!note;
-                },
-                false,
-                true,
-                (result) => resolve(!!result),
-            );
-        });
     }
 
     /**

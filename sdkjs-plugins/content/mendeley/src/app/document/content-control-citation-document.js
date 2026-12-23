@@ -142,6 +142,7 @@ class ContentControlCitationDocument extends CitationDocument {
      */
     async insertCitation(html, data, notesStyle) {
         const id = await this.#controls.addCitation(html, encodeTag(data), notesStyle);
+        // In a note of the user's as well: the rest is to be updated in notes.
         return { id: id || null, inNote: !!notesStyle };
     }
 

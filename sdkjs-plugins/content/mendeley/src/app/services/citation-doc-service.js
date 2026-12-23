@@ -39,6 +39,7 @@
 /// <reference path="../../../../zotero/src/shared/csl/styles/types.js" />
 
 import { CslHtmlParser } from "@shared/services/csl-html-parser";
+import { isInNote } from "@shared/document/is-in-note";
 import { pasteHtml } from "@shared/document/paste-html";
 
 /** @typedef {import("@onlyoffice/doceditor-plugin-types/word").Word.ApiHyperlink} ApiHyperlink */
@@ -88,7 +89,8 @@ class CitationDocService {
         };
         await this.#addContentControl(control);
         const bAddNote = notesStyle &&
-            ["footnotes", "endnotes"].indexOf(notesStyle) !== -1;
+            ["footnotes", "endnotes"].indexOf(notesStyle) !== -1 &&
+            !(await isInNote());
 
         const internalId = await new Promise((resolve) => {
             Asc.scope.bAddNote = bAddNote;
@@ -523,6 +525,8 @@ class CitationDocService {
      * @returns {Promise<void>}
      */
     async convertNotesStyle(controls, notesStyle) {
+        /** @type {Array<ContentControlProperties>} */
+        const controlsInNotes = [];
         for (let i = 0; i < controls.length; i++) {
             const control = controls[i];
             if (!control.InternalId) {
@@ -535,6 +539,11 @@ class CitationDocService {
             );
             if (!selectControlResult) {
                 console.error("Can not select content control with id: " + control.InternalId);
+                continue;
+            }
+            if (await isInNote()) {
+                // Written by the user into a note of their own: it stays there.
+                controlsInNotes.push(control);
                 continue;
             }
             await new Promise((resolve) => {
@@ -560,6 +569,9 @@ class CitationDocService {
                 await this.#pasteHtml(control.PlaceHolderText);
             }
             
+        }
+        if (controlsInNotes.length) {
+            await this.updateContentControls(controlsInNotes);
         }
     }
 
