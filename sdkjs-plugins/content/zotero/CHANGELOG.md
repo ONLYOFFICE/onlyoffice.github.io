@@ -122,5 +122,6 @@
 
 ## 2.1.0
 
+* Fix the "Edit citation" window opening without the focus: what was typed went into the citation in the document.
 * DOIs in the bibliography are links to https://doi.org/, in the document's hyperlink style, as in Word.
 * Add "Link citations to the bibliography" to the settings, off by default: each source in a citation is a link to its entry in the bibliography. The citations keep their look, and turning the option off removes the links.

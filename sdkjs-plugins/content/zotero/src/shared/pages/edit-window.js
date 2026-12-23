@@ -229,6 +229,12 @@ import "./edit-window.css";
             form.appendChild(params);
         }
 
+        focusFirstField() {
+            if (this.forms.length) {
+                this.forms[0].locatorInput.focus();
+            }
+        }
+
         updateItemControlsVisibility() {
             if (!this.citationObject) {
                 return;
@@ -488,6 +494,7 @@ import "./edit-window.css";
             );
             this.updateItemControlsVisibility();
             this.updateWindowHeight();
+            window.Asc.plugin.sendToPlugin("onFieldsReady", {});
 
             for (let i = 0; i < 10; i++) {
                 if (window.Asc.plugin.translateManager) {
@@ -571,6 +578,10 @@ import "./edit-window.css";
     window.Asc.plugin.attachEvent(
         "onAttachedContent",
         editWindow.onAttachedContent.bind(editWindow),
+    );
+    window.Asc.plugin.attachEvent(
+        "onWindowActivated",
+        editWindow.focusFirstField.bind(editWindow),
     );
     window.Asc.plugin.attachEvent("onClickSave", () => {
         let bHasChanges = editWindow.onClickSave();

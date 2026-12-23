@@ -49,6 +49,22 @@ describe("the citation editing window", () => {
         expect(save()).toBeNull();
     });
 
+    it("puts the focus in the locator of the first source once the editor activated the window", async () => {
+        await open({
+            citationID: "c1",
+            citationItems: [
+                { id: "A1", itemData: { title: "Alpha", type: "book" }, locator: "12" },
+                { id: "B2", itemData: { title: "Beta", type: "book" }, locator: "34" },
+            ],
+            properties: { noteIndex: 0 },
+        });
+        expect(sent.map((s) => s[0])).toContain("onFieldsReady");
+
+        events.onWindowActivated();
+
+        expect(/** @type {HTMLInputElement} */ (document.activeElement).value).toBe("12");
+    });
+
     it("keeps the label a source has", async () => {
         await open(citation({ label: "chapter", locator: "3" }));
 
