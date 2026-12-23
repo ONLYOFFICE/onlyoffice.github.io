@@ -27,8 +27,8 @@ ONLYOFFICE Desktop Editors 10.
 - **Chapter prefix (optional)**: numbers like `(1.1)` using a `STYLEREF` field
   to the title style you choose (Heading 1 by default). The equation count
   restarts in each chapter.
-- **Bookmark around the number**, created automatically (`eqo_001`, `eqo_002`...)
-  or with a name you type.
+- **Bookmark around the number**, created automatically (`eqo_001`,
+  `eqo_002`...) or with a name you type.
 - **Cross-references** with the built-in dialog: References → Cross-reference →
   Reference type "Equation".
 - **Show bookmarks** in the context menu: lists the bookmarks in the selected
@@ -85,10 +85,12 @@ one.
 ### Show bookmarks
 
 To see which bookmarks are in a part of the text, such as an equation number,
-**select at least one character**, right-click it and choose **Show
-bookmarks**. A window lists the bookmarks that cover the selection. Hidden
-bookmarks (`_Ref...`, `_Toc...`), empty bookmarks (just a point) and bookmarks
-in headers, footers, notes or text boxes are not listed.
+**select at least one character**, right-click it and choose **Show bookmarks**.
+A window lists the bookmarks that cover the selection. Hidden bookmarks
+(`_Ref...`, `_Toc...`), empty bookmarks (just a point) and bookmarks in headers,
+footers, notes or text boxes are not listed.
+
+![Show bookmarks](img/04-1.png)
 
 ### Chapter numbers
 
@@ -98,6 +100,11 @@ style** of your chapters. The title style must have list numbering. The equation
 count restarts in each chapter.
 
 ![Number with the chapter prefix](img/04.png)
+
+> [!Note]
+>
+> Currently, this feature is supported only for title style of **level 1** due
+> to internal limitations of the editor.
 
 ## Settings
 
