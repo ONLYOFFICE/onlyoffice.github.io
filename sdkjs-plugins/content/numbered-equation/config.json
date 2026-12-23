@@ -5,7 +5,7 @@
         "pt": "Equação numerada"
     },
     "guid": "asc.{3E4C8286-0B6A-425C-BD55-34D53CBC4F48}",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "minVersion": "10.0.0",
     "offered": "Diogo Rossi",
     "baseUrl": "",
@@ -48,7 +48,9 @@
             "isUpdateOleOnResize": true,
             "buttons": [],
             "events": [
-                "onToolbarMenuClick"
+                "onToolbarMenuClick",
+                "onContextMenuShow",
+                "onContextMenuClick"
             ],
             "store": {
                 "background": {

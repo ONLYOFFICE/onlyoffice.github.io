@@ -6,8 +6,8 @@
     const defaultSettings = {
         numberWidth: 15, // number column width (% of the page useful width); the equation gets the rest
         autoBookmark: true, // empty name: create an automatic bookmark
-        autoPrefix: "eq_", // prefix of the automatic bookmarks (eq_aaa, eq_aab...)
-        manualPrefix: "eqn_", // prefix added to the names typed by the user (can be ""); differs from eq_ so a typed name never joins the automatic sequence
+        autoPrefix: "eqo_", // prefix of the automatic bookmarks (eqo_001, eqo_002...)
+        manualPrefix: "eqn_", // prefix added to the names typed by the user (can be ""); differs from eqo_ so a typed name never joins the automatic sequence
     };
 
     function loadSettings() {

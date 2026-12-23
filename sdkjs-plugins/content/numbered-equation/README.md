@@ -27,10 +27,12 @@ ONLYOFFICE Desktop Editors 10.
 - **Chapter prefix (optional)**: numbers like `(1.1)` using a `STYLEREF` field
   to the title style you choose (Heading 1 by default). The equation count
   restarts in each chapter.
-- **Bookmark around the number**, created automatically (`eq_aaa`, `eq_aab`...)
+- **Bookmark around the number**, created automatically (`eqo_001`, `eqo_002`...)
   or with a name you type.
 - **Cross-references** with the built-in dialog: References → Cross-reference →
   Reference type "Equation".
+- **Show bookmarks** in the context menu: lists the bookmarks in the selected
+  text.
 - **Keyboard**: Enter inserts, Esc closes the window.
 - **Light and dark themes** supported.
 
@@ -69,15 +71,24 @@ the insert window. The bookmark is listed in **References → Bookmark**:
 
 ### Automatic bookmark names
 
-By default, each number gets an automatic bookmark, using **letters, not
-numbers** (`eq_aaa`, `eq_aab`...). The letters only keep the creation order. A
-new name never repeats an existing one.
+By default, each number gets an automatic bookmark (`eqo_001`, `eqo_002`...).
+The bookmark number is a **creation counter, not the equation number**: when
+equations are renumbered, `eqo_005` may point to equation (7). A new name never
+repeats an existing one.
 
 ![Automatic bookmarks](img/03.png)
 
 You can use this feature to change the bookmark name later: bookmarks cannot be
 renamed, but you can create a new one in the same location and delete the old
 one.
+
+### Show bookmarks
+
+To see which bookmarks are in a part of the text, such as an equation number,
+**select at least one character**, right-click it and choose **Show
+bookmarks**. A window lists the bookmarks that cover the selection. Hidden
+bookmarks (`_Ref...`, `_Toc...`), empty bookmarks (just a point) and bookmarks
+in headers, footers, notes or text boxes are not listed.
 
 ### Chapter numbers
 
@@ -99,7 +110,7 @@ computer, not in the document.
 | ---------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------- |
 | Number column width (%)                  | 15      | Width of the number column, as a percentage of the page text width (1 to 49). The equation gets the rest. |
 | Create a bookmark when the name is empty | On      | If off, an empty name means no bookmark.                                                                  |
-| Automatic prefix                         | `eq_`   | Prefix of the automatic bookmarks: `eq_aaa`, `eq_aab`, ... `eq_zzz`.                                      |
+| Automatic prefix                         | `eqo_`  | Prefix of the automatic bookmarks: `eqo_001`, `eqo_002`...                                                |
 | Typed names prefix                       | `eqn_`  | Added before the names you type (`Energy` → `eqn_Energy`). Can be empty.                                  |
 
 **Reset to defaults** restores these settings and the last choices of the insert
