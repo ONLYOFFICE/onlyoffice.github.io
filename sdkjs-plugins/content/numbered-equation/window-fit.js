@@ -1,4 +1,4 @@
-// Resizes the plugin window to the height of its content (used by options.js and settings.js)
+// Resizes the plugin window to the height of its content (used by options.js, settings.js and bookmarks.js)
 (function (window, undefined) {
     const WINDOW_WIDTH = 360;
 

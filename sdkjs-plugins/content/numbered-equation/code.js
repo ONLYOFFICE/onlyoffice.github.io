@@ -12,7 +12,58 @@
         this.attachToolbarMenuClickEvent("numberedEquationSettings", function () {
             openSettingsWindow();
         });
+
+        // Context menu: "Show bookmarks" item. The editor waits for one AddContextMenuItem answer from each
+        // plugin before showing the menu, so it is always sent
+        this.attachEvent("onContextMenuShow", function () {
+            window.Asc.plugin.executeMethod("AddContextMenuItem", [
+                {
+                    guid: window.Asc.plugin.info.guid,
+                    items: [{ id: "showBookmarks", text: "Show bookmarks" }],
+                },
+            ]);
+        });
+
+        this.attachContextMenuClickEvent("showBookmarks", function () {
+            openBookmarksWindow();
+        });
     };
+
+    //#region: Bookmarks window (context menu "Show bookmarks"); bookmarks.js does the search itself
+
+    let bookmarksWindow = null;
+
+    function openBookmarksWindow() {
+        if (bookmarksWindow) {
+            bookmarksWindow.activate();
+            return;
+        }
+
+        bookmarksWindow = new window.Asc.PluginWindow();
+
+        // OK, Enter or Esc in bookmarks.js
+        bookmarksWindow.attachEvent("close", function () {
+            closeBookmarksWindow();
+        });
+
+        bookmarksWindow.show({
+            url: "bookmarks.html",
+            description: "Bookmarks",
+            isVisual: true,
+            isModal: true,
+            EditorsSupport: ["word"],
+            size: [360, 120],
+            buttons: [],
+        });
+    }
+
+    function closeBookmarksWindow() {
+        if (!bookmarksWindow) return;
+        bookmarksWindow.close();
+        bookmarksWindow = null;
+    }
+
+    //#endregion
 
     //#region: Options window
 
@@ -97,9 +148,11 @@
         NotEmpty: "Place the cursor on an empty line outside of any table.",
         WidthError: "The number column width must be greater than 0 and less than 50% (Settings).",
         BookmarkError: "A bookmark with this name already exists.",
-        AutoBookmarkFull: "No automatic bookmark name left (aaa to zzz all used). Type a name.",
         BookmarkNameError:
             "Invalid bookmark name (prefix + name): start with a letter, use only letters, digits or _ (max. 40).",
+        StyleError: 'The title style "{style}" doesn\'t exist in the document.',
+        NoTitleError:
+            'No paragraph uses the title style "{style}". Add a heading with this style or uncheck the title number.',
     };
 
     function insertEquation(options) {
@@ -147,7 +200,12 @@
                 //#region: Checks for bookmarks
 
                 let addBookmark = false;
+                // Bookmark names are case-insensitive in the editor (eqn_a and eqn_A are the same bookmark, and
+                // adding an existing one moves it): compare them in lowercase
                 let names = doc.GetAllBookmarksNames();
+                let lowerNames = names.map(function (name) {
+                    return name.toLowerCase();
+                });
 
                 // Name typed by the user: manual prefix + name
                 if (bookmarkName !== "") {
@@ -155,47 +213,31 @@
                     addBookmark = true;
                 }
 
-                // Empty name with automatic bookmarks: prefix + aaa, aab, ... aaz, aba, ... (letters, so they are not
-                // mistaken for the real equation number, which can change when equations are renumbered)
-                // Each prefix+xxx name is a position (aaa = 0, aab = 1, ...).
-                // Next position = the larger of (highest prefix+xxx position + 1, count of names starting with the prefix)
+                // Empty name with automatic bookmarks: prefix + 001, 002... (a creation counter, not the equation
+                // number, which can change when equations are renumbered; 1000 and up get 4 digits)
+                // Next number = the larger of (highest prefix+NNN number, count of names starting with the prefix) + 1
                 if (bookmarkName === "" && autoBookmark) {
-                    let lastPosition = -1;
+                    let lastNumber = 0;
                     let prefixCount = 0;
-                    for (let i = 0; i < names.length; i++) {
-                        if (names[i].indexOf(autoPrefix) === 0) {
+                    let lowerPrefix = autoPrefix.toLowerCase();
+                    for (let i = 0; i < lowerNames.length; i++) {
+                        if (lowerNames[i].indexOf(lowerPrefix) === 0) {
                             prefixCount++;
-                            let rest = names[i].substring(autoPrefix.length);
-                            if (/^[a-z]{3}$/.test(rest)) {
-                                let position = 0;
-                                for (let k = 0; k < 3; k++) {
-                                    position = position * 26 + (rest.charCodeAt(k) - 97);
-                                }
-                                if (position > lastPosition) {
-                                    lastPosition = position;
-                                }
+                            let rest = lowerNames[i].substring(lowerPrefix.length);
+                            if (/^\d+$/.test(rest) && parseInt(rest, 10) > lastNumber) {
+                                lastNumber = parseInt(rest, 10);
                             }
                         }
                     }
-                    let nextPosition = lastPosition + 1;
-                    if (prefixCount > nextPosition) {
-                        nextPosition = prefixCount;
+                    if (prefixCount > lastNumber) {
+                        lastNumber = prefixCount;
                     }
-                    // 26 * 26 * 26 = 17576 names (aaa to zzz)
-                    if (nextPosition >= 17576) {
-                        return "AutoBookmarkFull";
-                    }
-                    let letters = "";
-                    for (let k = 0; k < 3; k++) {
-                        letters = String.fromCharCode(97 + (nextPosition % 26)) + letters;
-                        nextPosition = Math.floor(nextPosition / 26);
-                    }
-                    bookmarkName = autoPrefix + letters;
+                    bookmarkName = autoPrefix + String(lastNumber + 1).padStart(3, "0");
                     addBookmark = true;
                 }
 
                 if (addBookmark) {
-                    if (names.indexOf(bookmarkName) >= 0) {
+                    if (lowerNames.indexOf(bookmarkName.toLowerCase()) >= 0) {
                         return "BookmarkError";
                     }
                     if (!/^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(bookmarkName)) {
@@ -207,6 +249,26 @@
                 //#region: Checks for title style
 
                 let titleLevel = 1;
+
+                // The title style must exist and be used by some paragraph; otherwise the STYLEREF field
+                // shows "Error! No text of specified style..." in the document
+                if (addTitle) {
+                    if (!doc.GetStyle(titleStyle)) {
+                        return "StyleError";
+                    }
+                    let used = false;
+                    let paragraphs = doc.GetAllParagraphs();
+                    for (let i = 0; i < paragraphs.length; i++) {
+                        let style = paragraphs[i].GetStyle();
+                        if (style && style.GetName() === titleStyle) {
+                            used = true;
+                            break;
+                        }
+                    }
+                    if (!used) {
+                        return "NoTitleError";
+                    }
+                }
 
                 //#endregion
                 //#region: Calculate useful width of the page
@@ -249,10 +311,13 @@
                 }
 
                 //#endregion
-                //#region: Vertically center all cells (equations can be taller than one line)
+                //#region: Vertically center all cells (equations can be taller than one line) and zero their left/right margins
 
                 for (let i = 0; i < columns; i++) {
-                    table.GetCell(0, i).SetVerticalAlign("center");
+                    let cell = table.GetCell(0, i);
+                    cell.SetVerticalAlign("center");
+                    cell.SetCellMarginLeft(0); // cell inner left margin
+                    cell.SetCellMarginRight(0); // cell inner right margin
                 }
 
                 //#endregion
@@ -269,7 +334,6 @@
                 //#region: Put number placeholder (x) or (n.x) on right cell
 
                 let rightCell = table.GetCell(0, columns - 1);
-                rightCell.SetCellMarginRight(0); // cell right margin width
                 let rightCellelement = rightCell.GetContent().GetElement(0);
                 rightCellelement.SetJc("right"); // right cell justification
                 rightCellelement.AddText("(");
@@ -298,6 +362,11 @@
                 if (addBookmark) rightCellelement.GetRange().AddBookmark(bookmarkName);
 
                 //#endregion
+                //#region: Centered: left cell also center justified, like the equation cell
+
+                if (centered) table.GetCell(0, 0).GetContent().GetElement(0).SetJc("center");
+
+                //#endregion
                 //#region: Put equation on its cell
 
                 let equationCell = table.GetCell(0, columns - 2);
@@ -322,9 +391,49 @@
             true,
             function (result) {
                 if (result !== "ok") {
-                    let message = errorMessages[result] || result;
+                    let message = (errorMessages[result] || result).replace("{style}", options.titleStyle);
                     window.Asc.plugin.executeMethod("ShowError", [message, 0]); // 0 = warning (-1 = critical, asks to close)
+                    return;
                 }
+                if (!options.centered) leftJustifyEquation();
+            },
+        );
+    }
+
+    // Left: the equation has its own justification (default "centered as group"), which ignores the paragraph's.
+    // No builder API for it: with the cursor inside the equation, use the editor's toolbar "Align left"
+    // command (put_PrAlign), like pressing Ctrl+L. It must run after the insertion command has finished:
+    // inside the same callCommand the editor hasn't processed the new equation yet.
+    function leftJustifyEquation() {
+        window.Asc.plugin.callCommand(
+            function () {
+                try {
+                    // The editor object: Asc.editor exists in macros but not in plugins; the builder Api is
+                    // usually the editor itself. Try them in order
+                    let candidates = [
+                        typeof Api !== "undefined" ? Api : undefined,
+                        typeof editor !== "undefined" ? editor : undefined,
+                        typeof Asc !== "undefined" ? Asc.editor : undefined,
+                        typeof window !== "undefined" && window.Asc ? window.Asc.editor : undefined,
+                    ];
+                    let editorApi = candidates.find(function (c) {
+                        return c && typeof c.put_PrAlign === "function";
+                    });
+                    if (!editorApi) {
+                        return "Left justify equation: editor not found (" +
+                            candidates.map(function (c) { return typeof c; }).join(", ") + ")";
+                    }
+                    let alignLeft = typeof AscCommon !== "undefined" ? AscCommon.align_Left : 1; // align_Left = 1
+                    editorApi.put_PrAlign(alignLeft);
+                } catch (error) {
+                    return "Left justify equation: " + error;
+                }
+                return "ok";
+            },
+            false,
+            true,
+            function (result) {
+                if (result !== "ok") window.Asc.plugin.executeMethod("ShowError", [String(result), 0]);
             },
         );
     }
@@ -377,8 +486,13 @@
             closeSettingsWindow();
             return;
         }
-        // Unknown window id: close both, to be safe
+        if (bookmarksWindow && bookmarksWindow.id === windowId) {
+            closeBookmarksWindow();
+            return;
+        }
+        // Unknown window id: close all, to be safe
         closeOptionsWindow();
         closeSettingsWindow();
+        closeBookmarksWindow();
     };
 })(window, undefined);

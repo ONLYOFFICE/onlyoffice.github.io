@@ -52,7 +52,7 @@
         let settings = window.NumberedEquationSettings.load();
         $("bookmarkPrefix").textContent = settings.manualPrefix;
         if (settings.autoBookmark) {
-            $("bookmarkName").placeholder = "empty = automatic (" + settings.autoPrefix + "aaa...)";
+            $("bookmarkName").placeholder = "empty = automatic (" + settings.autoPrefix + "001...)";
         } else {
             $("bookmarkName").placeholder = "empty = no bookmark";
         }
