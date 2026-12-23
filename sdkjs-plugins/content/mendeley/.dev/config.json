@@ -6,7 +6,7 @@
         "test/*",
         "vitest.config.mjs",
         "jsconfig.json",
-        "*.es5.js.map",
+        "*.js.map",
         "*.es5.js",
         ".browserslistrc",
         ".gitignore",
