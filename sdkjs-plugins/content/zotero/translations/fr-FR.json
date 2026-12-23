@@ -126,5 +126,11 @@
     "Update the bibliography when inserting a citation": "Mettre à jour la bibliographie lors de l'insertion d'une citation",
     "Link citations to the bibliography": "Lier les citations à la bibliographie",
     "Each source in a citation becomes a link: point to it to see its bibliography entry, follow it to go there. The citations look the same. In long documents, updating citations takes longer.": "Chaque source d'une citation devient un lien : survolez-la pour voir son entrée dans la bibliographie, suivez le lien pour y accéder. L'apparence des citations ne change pas. Dans les longs documents, la mise à jour des citations prend plus de temps.",
+    "Keyboard shortcut for citations": "Raccourci clavier pour les citations",
+    "Opens the citation at the cursor for editing, or the search to add a new one.": "Ouvre la citation sous le curseur pour la modifier, ou la recherche pour en ajouter une nouvelle.",
+    "Press a key combination": "Appuyez sur une combinaison de touches",
+    "Works while the plugin is running, even if its panel is hidden.": "Fonctionne tant que le plugin est lancé, même si son panneau est masqué.",
+    "The editor may respond to this combination too.": "L'éditeur peut aussi réagir à cette combinaison.",
+    "Use Ctrl, Alt or Cmd together with another key.": "Utilisez Ctrl, Alt ou Cmd avec une autre touche.",
     "Update other citations when inserting a new one": "Mettre à jour les autres citations lors de l'insertion d'une nouvelle"
 }

@@ -126,5 +126,11 @@
     "Update the bibliography when inserting a citation": "Perbarui daftar pustaka saat menyisipkan kutipan",
     "Link citations to the bibliography": "Tautkan kutipan ke daftar pustaka",
     "Each source in a citation becomes a link: point to it to see its bibliography entry, follow it to go there. The citations look the same. In long documents, updating citations takes longer.": "Setiap sumber dalam kutipan menjadi tautan: arahkan kursor ke sana untuk melihat entrinya di daftar pustaka, ikuti tautannya untuk membukanya. Tampilan kutipan tidak berubah. Dalam dokumen panjang, pembaruan kutipan memerlukan waktu lebih lama.",
+    "Keyboard shortcut for citations": "Pintasan keyboard untuk sitasi",
+    "Opens the citation at the cursor for editing, or the search to add a new one.": "Membuka sitasi pada kursor untuk diedit, atau pencarian untuk menambahkan yang baru.",
+    "Press a key combination": "Tekan kombinasi tombol",
+    "Works while the plugin is running, even if its panel is hidden.": "Berfungsi selama plugin berjalan, meskipun panelnya disembunyikan.",
+    "The editor may respond to this combination too.": "Editor mungkin juga merespons kombinasi ini.",
+    "Use Ctrl, Alt or Cmd together with another key.": "Gunakan Ctrl, Alt, atau Cmd bersama tombol lain.",
     "Update other citations when inserting a new one": "Perbarui kutipan lain saat menyisipkan kutipan baru"
 }

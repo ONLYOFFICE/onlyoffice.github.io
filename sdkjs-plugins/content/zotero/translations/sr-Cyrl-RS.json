@@ -127,5 +127,11 @@
     "Update the bibliography when inserting a citation": "Ажурирај библиографију при уметању цитата",
     "Link citations to the bibliography": "Повежи цитате са библиографијом",
     "Each source in a citation becomes a link: point to it to see its bibliography entry, follow it to go there. The citations look the same. In long documents, updating citations takes longer.": "Сваки извор у цитату постаје веза: поставите курсор на њу да бисте видели ставку у библиографији или је пратите да бисте отишли до те ставке. Изглед цитата се не мења. У дугим документима ажурирање цитата траје дуже.",
+    "Keyboard shortcut for citations": "Пречица на тастатури за цитате",
+    "Opens the citation at the cursor for editing, or the search to add a new one.": "Отвара цитат код курсора за измену или претрагу за додавање новог.",
+    "Press a key combination": "Притисните комбинацију тастера",
+    "Works while the plugin is running, even if its panel is hidden.": "Ради док је додатак покренут, чак и ако је његов панел сакривен.",
+    "The editor may respond to this combination too.": "И уређивач може да реагује на ову комбинацију.",
+    "Use Ctrl, Alt or Cmd together with another key.": "Користите Ctrl, Alt или Cmd заједно са другим тастером.",
     "Update other citations when inserting a new one": "Ажурирај остале цитате при уметању новог"
 }

@@ -191,11 +191,6 @@
                     <input type="checkbox" id="abbreviateJournalTitles" />
                 </div>
 
-                <div id="autoUpdateWrapper" class="mrtop">
-                    <input type="checkbox" id="autoUpdateCitations" />
-                    <input type="checkbox" id="autoUpdateBibliography" />
-                </div>
-
                 <div id="linkCitationsWrapper" class="mrtop option-with-info">
                     <input type="checkbox" id="linkCitations" />
                     <span class="i18n info-icon" role="img" title="Each source in a citation becomes a link: point to it to see its bibliography entry, follow it to go there. The citations look the same. In long documents, updating citations takes longer.">
@@ -204,6 +199,26 @@
                             <path d="M7 6V10.5M7 3.5V4.5" stroke="currentcolor" />
                         </svg>
                     </span>
+                </div>
+
+                <div id="autoUpdateWrapper" class="mrtop">
+                    <input type="checkbox" id="autoUpdateCitations" />
+                    <input type="checkbox" id="autoUpdateBibliography" />
+                </div>
+
+                <div id="shortcutWrapper" class="mrtop">
+                    <div class="option-with-info">
+                        <label for="shortcutField" class="i18n">Keyboard shortcut for citations</label>
+                        <span class="i18n info-icon" role="img" title="Works while the plugin is running, even if its panel is hidden.">
+                            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <circle cx="7" cy="7" r="6.5" stroke="currentcolor" />
+                                <path d="M7 6V10.5M7 3.5V4.5" stroke="currentcolor" />
+                            </svg>
+                        </span>
+                    </div>
+                    <input id="shortcutField" type="text" placeholder="Press a key combination" aria-describedby="shortcutHint" />
+                    <div id="shortcutHint" class="i18n">Opens the citation at the cursor for editing, or the search to add a new one.</div>
+                    <div id="shortcutMessage"></div>
                 </div>
 
                 <div id="repairBrokenFieldsWrapper" class="mrtop">

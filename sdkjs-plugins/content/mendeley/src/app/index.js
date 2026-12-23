@@ -36,11 +36,13 @@
 /// <reference path="../../vendor/mendeley-sdk/standalone.min.js" />
 
 /** @typedef {import("@onlyoffice/doceditor-plugin-types").AscTheme} AscTheme */
+/** @typedef {import("@shared/keyboard-shortcut").KeyboardShortcut} KeyboardShortcut */
 
 import { Theme } from "@shared/theme";
 import { Router } from "@shared/router";
 import { Sdk } from "./sdk";
 import { SettingsPage, isReformattingNeeded } from "@shared/pages/settings";
+import { ShortcutSettings } from "@shared/pages/shortcut-settings";
 import { LoginPage } from "./pages/login";
 import { translate, CursorService } from "./services";
 import { CitationService } from "@shared/services/citation-service";
@@ -52,6 +54,8 @@ import { CitedItemKeys } from "@shared/item-keys";
 import { SearchFilterComponents, MY_LIBRARY, PUBLIC_CATALOG } from "./ui";
 import { Button, Loader } from "@shared/components";
 import { EditCitationMenuItem } from "@shared/ui/edit-citation-menu-item";
+import { CitationShortcut } from "@shared/ui/citation-shortcut";
+import { focusPanel } from "@shared/ui/focus-panel";
 
 import "@shared/components.css";
 import "../styles.css";
@@ -208,10 +212,22 @@ const DESKTOP_SIGN_IN_ENABLED = true;
         sdk = new Sdk({
             authFlow: loginPage.getAuthFlow()
         });
+        const citationShortcut = new CitationShortcut(
+            isCitationAtCursor,
+            editCitationAtCursor,
+            openSearch,
+        );
+        /** @param {KeyboardShortcut | null} shortcut */
+        const setCitationShortcut = (shortcut) => {
+            citationShortcut.set(shortcut);
+            insertLinkBtn.setTooltip(shortcut ? shortcut.label : "");
+        };
+        const shortcutSettings = new ShortcutSettings("mendCitationShortcut", setCitationShortcut);
         settings = new SettingsPage(router, displayNoneClass, {
             styleKey: "mendStyleId",
             styleCopyKey: "mendLastStyleCopy",
             linkCitationsKey: "mendLinkCitations",
+            sections: [shortcutSettings],
         });
         // Mendeley works online only.
         settings.setRestApiAvailable(true);
@@ -230,7 +246,8 @@ const DESKTOP_SIGN_IN_ENABLED = true;
         addEventListeners();
         // The editor fills its context menu only when every plugin that
         // listens to it has answered, so the plugin answers from the start.
-        addContextMenuButtons();
+        new EditCitationMenuItem(isCitationAtCursor, editCitationAtCursor);
+        setCitationShortcut(shortcutSettings.getSaved());
 
         loginPage
             .init()
@@ -1190,26 +1207,32 @@ const DESKTOP_SIGN_IN_ENABLED = true;
         return isUserAgree;
     }
 
-    function addContextMenuButtons() {
-        new EditCitationMenuItem(
-            async function () {
-                // A document action owns the editor: the menu does not wait for it.
-                if (bInProgress) return false;
-                const current = await citationService.getCurrent();
-                return !!current && current.kind === "citation";
-            },
-            async function () {
-                if (!canEditCitations) {
-                    citationService.showWarningMessage("Sign in to Mendeley and wait until your library loads to edit citations.");
-                    return;
-                }
-                const current = await citationService.getCurrent();
+    /** @returns {Promise<boolean>} */
+    async function isCitationAtCursor() {
+        // A document action owns the editor: nobody waits for it.
+        if (bInProgress) return false;
+        const current = await citationService.getCurrent();
+        return !!current && current.kind === "citation";
+    }
 
-                await onStartAction(true, "Mendeley (" + translate("Updating citations") + ")");
-                await showEditCitationWindow(current);
-                onEndAction(false, "Mendeley (" + translate("Updating citations") + ")");
-            },
-        );
+    async function editCitationAtCursor() {
+        if (!canEditCitations) {
+            citationService.showWarningMessage("Sign in to Mendeley and wait until your library loads to edit citations.");
+            return;
+        }
+        const current = await citationService.getCurrent();
+
+        await onStartAction(true, "Mendeley (" + translate("Updating citations") + ")");
+        await showEditCitationWindow(current);
+        onEndAction(false, "Mendeley (" + translate("Updating citations") + ")");
+    }
+
+    /** Opens the panel with the cursor in the search field. */
+    async function openSearch() {
+        // A document action owns the editor: the panel does not get in its way.
+        if (bInProgress) return;
+        await focusPanel();
+        if (router.getRoute() === "main") searchFilter.focus();
     }
 
     /**

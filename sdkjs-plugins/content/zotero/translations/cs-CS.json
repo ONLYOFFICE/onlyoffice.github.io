@@ -126,5 +126,11 @@
     "Update the bibliography when inserting a citation": "Aktualizovat bibliografii při vložení citace",
     "Link citations to the bibliography": "Propojit citace s bibliografií",
     "Each source in a citation becomes a link: point to it to see its bibliography entry, follow it to go there. The citations look the same. In long documents, updating citations takes longer.": "Každý zdroj v citaci se stane odkazem: po najetí myší uvidíte jeho záznam v bibliografii, kliknutím na odkaz na něj přejdete. Vzhled citací se nezmění. V dlouhých dokumentech trvá aktualizace citací déle.",
+    "Keyboard shortcut for citations": "Klávesová zkratka pro citace",
+    "Opens the citation at the cursor for editing, or the search to add a new one.": "Otevře citaci u kurzoru k úpravám, nebo vyhledávání pro přidání nové.",
+    "Press a key combination": "Stiskněte kombinaci kláves",
+    "Works while the plugin is running, even if its panel is hidden.": "Funguje, dokud je plugin spuštěný, i když je jeho panel skrytý.",
+    "The editor may respond to this combination too.": "Na tuto kombinaci může reagovat i editor.",
+    "Use Ctrl, Alt or Cmd together with another key.": "Použijte Ctrl, Alt nebo Cmd společně s další klávesou.",
     "Update other citations when inserting a new one": "Aktualizovat ostatní citace při vložení nové"
 }

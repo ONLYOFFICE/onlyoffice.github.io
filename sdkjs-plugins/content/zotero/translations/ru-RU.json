@@ -126,5 +126,11 @@
     "Update the bibliography when inserting a citation": "Обновлять библиографию при вставке цитаты",
     "Link citations to the bibliography": "Делать цитаты ссылками на библиографию",
     "Each source in a citation becomes a link: point to it to see its bibliography entry, follow it to go there. The citations look the same. In long documents, updating citations takes longer.": "Каждый источник в цитате становится ссылкой: наведите на неё курсор, чтобы увидеть запись в библиографии, или перейдите по ней к этой записи. Вид цитат не меняется. В больших документах цитаты обновляются дольше.",
+    "Keyboard shortcut for citations": "Сочетание клавиш для цитат",
+    "Opens the citation at the cursor for editing, or the search to add a new one.": "Открывает цитату под курсором для правки или поиск, чтобы добавить новую.",
+    "Press a key combination": "Нажмите сочетание клавиш",
+    "Works while the plugin is running, even if its panel is hidden.": "Работает, пока плагин запущен, даже если его панель скрыта.",
+    "The editor may respond to this combination too.": "Редактор тоже может реагировать на это сочетание.",
+    "Use Ctrl, Alt or Cmd together with another key.": "Используйте Ctrl, Alt или Cmd вместе с другой клавишей.",
     "Update other citations when inserting a new one": "Обновлять остальные цитаты при вставке новой"
 }

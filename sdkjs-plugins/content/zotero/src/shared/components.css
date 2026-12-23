@@ -545,19 +545,22 @@
         transition: opacity 0.3s, transform 0.3s;
     }
 
-    .message-error:before {
+    .message-error:before,
+    .message-warning:before {
         content: "";
         position: absolute;
         width: 12px;
         height: 12px;
         left: 6px;
         top: 9px;
+    }
+
+    .message-error:before {
         background-image: url('data:image/svg+xml,<svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg"><rect width="12" height="12" rx="6" fill="%23F62211"/><path fill-rule="evenodd" clip-rule="evenodd" d="M5.14265 9.59991L6.85693 9.59991L6.85693 7.88563L5.14265 7.88563L5.14265 9.59991ZM5.14265 7.19991L6.85693 7.19991L6.85693 2.39991L5.14265 2.39991L5.14265 7.19991Z" fill="white"/></svg>');
     }
 
-    .message-warning {
-        background-color: #fff3cd;
-        border-color: #ffeaa7;
+    .message-warning:before {
+        background-image: url('data:image/svg+xml,<svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg"><rect width="12" height="12" rx="6" fill="%23D98A00"/><path fill-rule="evenodd" clip-rule="evenodd" d="M5.14265 9.59991L6.85693 9.59991L6.85693 7.88563L5.14265 7.88563L5.14265 9.59991ZM5.14265 7.19991L6.85693 7.19991L6.85693 2.39991L5.14265 2.39991L5.14265 7.19991Z" fill="white"/></svg>');
     }
 
     .message-info {

@@ -35,11 +35,13 @@
 /// <reference path="./zotero/types.js" />
 
 /** @typedef {import("@onlyoffice/doceditor-plugin-types").AscTheme} AscTheme */
+/** @typedef {import("@shared/keyboard-shortcut").KeyboardShortcut} KeyboardShortcut */
 
 import { Theme } from "@shared/theme";
 import { Router } from "@shared/router";
 import { ZoteroSdk } from "./zotero";
 import { SettingsPage, isReformattingNeeded } from "@shared/pages/settings";
+import { ShortcutSettings } from "@shared/pages/shortcut-settings";
 import { AutoUpdateSettings } from "./pages/auto-update-settings";
 import { RepairBrokenCitationsButton } from "./pages/repair-broken-citations";
 import { LoginPage } from "./pages/login";
@@ -55,6 +57,8 @@ import { SelectCitationsComponent } from "@shared/ui/select-citation";
 import { SearchFilterComponents } from "./ui";
 import { Button, Loader } from "@shared/components";
 import { EditCitationMenuItem } from "@shared/ui/edit-citation-menu-item";
+import { CitationShortcut } from "@shared/ui/citation-shortcut";
+import { focusPanel } from "@shared/ui/focus-panel";
 import { AutoUpdatePreferences } from "./auto-update-preferences";
 
 import "@shared/components.css";
@@ -173,11 +177,22 @@ import "../styles.css";
         router = new Router();
         sdk = new ZoteroSdk();
         const loginPage = new LoginPage(router, sdk);
+        const citationShortcut = new CitationShortcut(
+            isCitationAtCursor,
+            editCitationAtCursor,
+            openSearch,
+        );
+        /** @param {KeyboardShortcut | null} shortcut */
+        const setCitationShortcut = (shortcut) => {
+            citationShortcut.set(shortcut);
+            insertLinkBtn.setTooltip(shortcut ? shortcut.label : "");
+        };
+        const shortcutSettings = new ShortcutSettings("zoteroCitationShortcut", setCitationShortcut);
         settings = new SettingsPage(router, displayNoneClass, {
             styleKey: "zoteroStyleId",
             styleCopyKey: "zoteroLastStyleCopy",
             linkCitationsKey: "zoteroLinkCitations",
-            sections: [new AutoUpdateSettings()],
+            sections: [new AutoUpdateSettings(), shortcutSettings],
         });
         citationDocument = new FieldCitationDocument();
         citedItems = new CitedItemKeys(citationDocument);
@@ -245,7 +260,8 @@ import "../styles.css";
         
         getEditorVersion().then((editorVersion) => {
             window.Asc.scope.editorVersion = editorVersion; // 9003000
-            addContextMenuButtons();
+            new EditCitationMenuItem(isCitationAtCursor, editCitationAtCursor);
+            setCitationShortcut(shortcutSettings.getSaved());
         }).catch((e) => {
             console.error(e);
         });
@@ -1314,22 +1330,28 @@ import "../styles.css";
 		
 	}
 
-    function addContextMenuButtons() {
-        new EditCitationMenuItem(
-            async function () {
-                // A document action owns the editor: the menu does not wait for it.
-                if (bInProgress) return false;
-                const current = await citationService.getCurrent();
-                return !!current && current.kind === "citation";
-            },
-            async function () {
-                await followDocumentPreferences();
-                const current = await citationService.getCurrent();
-                await onStartAction(false, "Zotero (" + translate("Updating citations") + ")");
-                await showEditCitationWindow(current);
-                await onEndAction(false, "Zotero (" + translate("Updating citations") + ")");
-            },
-        );
+    /** @returns {Promise<boolean>} */
+    async function isCitationAtCursor() {
+        // A document action owns the editor: nobody waits for it.
+        if (bInProgress) return false;
+        const current = await citationService.getCurrent();
+        return !!current && current.kind === "citation";
+    }
+
+    async function editCitationAtCursor() {
+        await followDocumentPreferences();
+        const current = await citationService.getCurrent();
+        await onStartAction(false, "Zotero (" + translate("Updating citations") + ")");
+        await showEditCitationWindow(current);
+        await onEndAction(false, "Zotero (" + translate("Updating citations") + ")");
+    }
+
+    /** Opens the panel with the cursor in the search field. */
+    async function openSearch() {
+        // A document action owns the editor: the panel does not get in its way.
+        if (bInProgress) return;
+        await focusPanel();
+        if (router.getRoute() === "main") searchFilter.focus();
     }
 
     /**

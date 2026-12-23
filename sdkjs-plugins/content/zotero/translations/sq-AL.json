@@ -127,5 +127,11 @@
     "Update the bibliography when inserting a citation": "Përditëso bibliografinë kur futet një citat",
     "Link citations to the bibliography": "Lidh citimet me bibliografinë",
     "Each source in a citation becomes a link: point to it to see its bibliography entry, follow it to go there. The citations look the same. In long documents, updating citations takes longer.": "Çdo burim në një citim bëhet lidhje: vendosni kursorin mbi të për të parë zërin e tij në bibliografi ose ndiqni lidhjen për të shkuar atje. Pamja e citimeve nuk ndryshon. Në dokumente të gjata, përditësimi i citimeve zgjat më shumë.",
+    "Keyboard shortcut for citations": "Shkurtore tastiere për citimet",
+    "Opens the citation at the cursor for editing, or the search to add a new one.": "Hap citimin te kursori për ndryshim, ose kërkimin për të shtuar një të ri.",
+    "Press a key combination": "Shtypni një kombinim tastesh",
+    "Works while the plugin is running, even if its panel is hidden.": "Funksionon për sa kohë shtojca është në punë, edhe nëse paneli i saj është i fshehur.",
+    "The editor may respond to this combination too.": "Edhe redaktori mund t'i përgjigjet këtij kombinimi.",
+    "Use Ctrl, Alt or Cmd together with another key.": "Përdorni Ctrl, Alt ose Cmd bashkë me një tast tjetër.",
     "Update other citations when inserting a new one": "Përditëso citatet e tjera kur futet një i ri"
 }

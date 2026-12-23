@@ -123,6 +123,13 @@ class AdditionalWindow {
                 () => this.#window?.command("onWindowActivated"),
             );
         });
+        // Escape pressed in the window closes it as its close button does. The
+        // focus would be lost with the window, so it goes back to the document.
+        this.#window.attachEvent("onCancel", () => {
+            // @ts-ignore missing from the types
+            window.Asc.plugin.executeMethod("FocusEditor", []);
+            window.Asc.plugin.button(-1, this.#window?.id || "");
+        });
         this.#onShow(variation, content, "default", EDIT_WINDOW_SIZE_LIMITS);
         this.#window.show(variation);
 

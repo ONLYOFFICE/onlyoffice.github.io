@@ -19,7 +19,12 @@ beforeEach(async () => {
         onThemeChangedBase: () => {},
     });
     vi.resetModules();
+    // Every test makes a window of its own on the same page.
+    const listen = vi.spyOn(window, "addEventListener");
     await import("./edit-window.js");
+    const listeners = listen.mock.calls.slice();
+    listen.mockRestore();
+    return () => listeners.forEach(([type, listener]) => window.removeEventListener(type, listener));
 });
 
 /** @param {Object} citation */
@@ -63,6 +68,24 @@ describe("the citation editing window", () => {
         events.onWindowActivated();
 
         expect(/** @type {HTMLInputElement} */ (document.activeElement).value).toBe("12");
+    });
+
+    it("leaves the field with Escape and closes with the next one", async () => {
+        await open(citation({ locator: "12" }));
+        events.onWindowActivated();
+        const field = /** @type {HTMLInputElement} */ (document.activeElement);
+        const isCancelled = () => sent.some((s) => s[0] === "onCancel");
+        const press = (/** @type {Element} */ target, /** @type {string} */ key) =>
+            target.dispatchEvent(new KeyboardEvent("keydown", { key: key, bubbles: true }));
+
+        press(field, "Escape");
+        expect(document.activeElement).toBe(document.body);
+        expect(isCancelled()).toBe(false);
+
+        press(document.body, "a");
+        expect(isCancelled()).toBe(false);
+        press(document.body, "Escape");
+        expect(isCancelled()).toBe(true);
     });
 
     it("keeps the label a source has", async () => {

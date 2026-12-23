@@ -235,6 +235,23 @@ import "./edit-window.css";
             }
         }
 
+        /**
+         * Escape leaves the control that has the focus, which may use the key
+         * itself, and pressed outside the controls cancels the editing.
+         * @param {KeyboardEvent} event
+         */
+        onKeyDown(event) {
+            if (event.key !== "Escape" || event.repeat) {
+                return;
+            }
+            const focused = document.activeElement;
+            if (focused instanceof HTMLElement && focused !== document.body) {
+                focused.blur();
+            } else {
+                window.Asc.plugin.sendToPlugin("onCancel", {});
+            }
+        }
+
         updateItemControlsVisibility() {
             if (!this.citationObject) {
                 return;
@@ -565,6 +582,7 @@ import "./edit-window.css";
     }
 
     const editWindow = new EditWindow();
+    window.addEventListener("keydown", editWindow.onKeyDown.bind(editWindow));
 
     window.Asc.plugin.init = function () {
         window.Asc.plugin.sendToPlugin("onWindowReady", {});

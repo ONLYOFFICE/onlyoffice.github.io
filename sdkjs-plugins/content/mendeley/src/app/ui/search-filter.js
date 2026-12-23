@@ -68,6 +68,10 @@ function SearchFilterComponents() {
     this._addEventListeners();
 }
 
+SearchFilterComponents.prototype.focus = function () {
+    this._searchField.focus();
+};
+
 SearchFilterComponents.prototype._addEventListeners = function () {
     const self = this;
     this._searchField.subscribe(function (e) {
