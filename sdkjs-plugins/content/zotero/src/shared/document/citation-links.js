@@ -72,7 +72,7 @@
 
 /**
  * Where a citation stands: the paragraph or the inline content control that
- * holds it, and which of the texts in it the citation is.
+ * holds it, and which of the texts in it that read the same the citation is.
  * @typedef {Object} TextLocation
  * @property {string} container - internal id
  * @property {number} index
@@ -91,7 +91,10 @@
  * @typedef {Object} LinkTask
  * @property {"list" | "find" | "locate" | "findEntries" | "readEntries" | "write"} name
  * @property {string} prefix - how the names of our bookmarks begin
+ * @property {Array<string>} [citations] - the texts of all the citations, to
+ *  tell where each one ends
  * @property {Array<string>} [texts] - find; findEntries: without spaces
+ * @property {Array<string>} [except] - find: the paragraphs to pass over
  * @property {string} [text] - locate: the text of the selected citation
  * @property {Array<string>} [kept] - write: the linked texts to leave alone,
  *  as "list" tells them
@@ -141,7 +144,8 @@ class CitationLinks {
      */
     async update(citations, bibliographyId, entries) {
         citations = citations.map(withoutOuterSpaces);
-        const present = await this.#list();
+        const citationTexts = citations.map(({ text }) => text);
+        const present = await this.#list(citationTexts);
         const paragraphs = bibliographyId === null ? [] : await this.#readEntries(bibliographyId, entries);
         const targets = this.#findTargets(paragraphs, entries);
         /** @type {Map<string, string>} */
@@ -183,6 +187,7 @@ class CitationLinks {
         const linked = await this.#findUnlinked(
             citations,
             wanted.filter(({ key }) => (counts.get(key) || 0) < (wantedCounts.get(key) || 0)),
+            paragraphs.map(({ id }) => id),
         );
 
         /** @type {Set<string>} */
@@ -199,6 +204,7 @@ class CitationLinks {
         const isStale = present.some((text) => !wantedCounts.has(text));
         if (!linked.length && !bookmarks.length && !isStale) return;
         await this.#write({
+            citations: citationTexts,
             kept: Array.from(wantedCounts.keys()),
             linked: linked,
             // A bookmark is moved by making it anew.
@@ -231,9 +237,11 @@ class CitationLinks {
      * only when something else in the document reads the same.
      * @param {Array<CitationSources>} citations - all of the document
      * @param {Array<WantedLinks>} unlinked
+     * @param {Array<string>} entryParagraphs - the ids of the bibliography's:
+     *  the number of an entry reads as a citation
      * @returns {Promise<NonNullable<LinkTask["linked"]>>}
      */
-    async #findUnlinked(citations, unlinked) {
+    async #findUnlinked(citations, unlinked, entryParagraphs) {
         /** @type {NonNullable<LinkTask["linked"]>} */
         const linked = [];
         /** @type {Map<string, Array<WantedLinks>>} */
@@ -248,7 +256,8 @@ class CitationLinks {
         /** @type {Map<string, number>} */
         const citationCounts = new Map();
         citations.forEach(({ text }) => citationCounts.set(text, (citationCounts.get(text) || 0) + 1));
-        const places = await this.#find(Array.from(byText.keys()));
+        const citationTexts = Array.from(citationCounts.keys());
+        const places = await this.#find(Array.from(byText.keys()), citationTexts, entryParagraphs);
         for (const [text, same] of byText) {
             const { links, key } = same[0];
             const found = places.filter((place) => place.text === text);
@@ -261,7 +270,7 @@ class CitationLinks {
             }
             for (const wanted of same) {
                 if (!(await this.#select(wanted.citation.id))) continue;
-                const location = await this.#locate(text);
+                const location = await this.#locate(text, citationTexts);
                 if (location) linked.push({ location: location, text: text, links: wanted.links });
             }
         }
@@ -309,26 +318,42 @@ class CitationLinks {
         return this.#prefix + hash(itemId);
     }
 
-    /** @returns {Promise<Array<string>>} the linked texts, as linkedTextKey() */
-    async #list() {
-        return (await runLinkTask({ name: "list", prefix: this.#prefix })) || [];
+    /**
+     * @param {Array<string>} [citations] - the texts of all the citations
+     * @returns {Promise<Array<string>>} the linked texts, as linkedTextKey()
+     */
+    async #list(citations) {
+        return (await runLinkTask({ name: "list", prefix: this.#prefix, citations: citations })) || [];
     }
 
     /**
      * Every place in the document with one of the texts.
      * @param {Array<string>} texts
+     * @param {Array<string>} citations - the texts of all the citations
+     * @param {Array<string>} except - the ids of the paragraphs to pass over
      * @returns {Promise<Array<{text: string, key: string | null, location: TextLocation}>>}
      */
-    async #find(texts) {
-        return (await runLinkTask({ name: "find", prefix: this.#prefix, texts: texts })) || [];
+    async #find(texts, citations, except) {
+        return (
+            (await runLinkTask({
+                name: "find",
+                prefix: this.#prefix,
+                citations: citations,
+                texts: texts,
+                except: except,
+            })) || []
+        );
     }
 
     /**
      * @param {string} text - of the selected citation
+     * @param {Array<string>} citations - the texts of all the citations
      * @returns {Promise<TextLocation | null>}
      */
-    async #locate(text) {
-        return (await runLinkTask({ name: "locate", prefix: this.#prefix, text: text })) || null;
+    async #locate(text, citations) {
+        return (
+            (await runLinkTask({ name: "locate", prefix: this.#prefix, citations: citations, text: text })) || null
+        );
     }
 
     /**
@@ -350,7 +375,7 @@ class CitationLinks {
         return (await runLinkTask({ name: "readEntries", prefix: this.#prefix })) || [];
     }
 
-    /** @param {Pick<LinkTask, "kept" | "linked" | "removedBookmarks" | "bookmarks">} changes */
+    /** @param {Pick<LinkTask, "citations" | "kept" | "linked" | "removedBookmarks" | "bookmarks">} changes */
     async #write(changes) {
         await runLinkTask(Object.assign({ name: /** @type {const} */ ("write"), prefix: this.#prefix }, changes));
     }
@@ -447,6 +472,11 @@ function runLinkTask(task) {
                 /** @type {LinkTask} */
                 const task = Asc.scope.linkTask;
                 const doc = Api.GetDocument();
+                /** @type {Object<string, boolean>} */
+                const isCitation = Object.create(null);
+                (task.citations || []).forEach(function (text) {
+                    isCitation[text] = true;
+                });
 
                 /**
                  * The name of our bookmark a link leads to.
@@ -479,9 +509,54 @@ function runLinkTask(task) {
                 }
 
                 /**
+                 * @param {Array<{element: any, index: number, text: string, bookmark: string | null}>} parts
+                 * @returns {{text: string, parts: Array<{element: any, index: number, start: number, end: number, bookmark: string | null}>}}
+                 *  without the spaces around the text
+                 */
+                function toText(parts) {
+                    const read = parts
+                        .map(function (part) {
+                            return part.text;
+                        })
+                        .join("");
+                    let position = read.replace(/^\s+/, "").length - read.length;
+                    return {
+                        text: read.trim(),
+                        parts: parts.map(function (part) {
+                            const start = position;
+                            position += part.text.length;
+                            return {
+                                element: part.element,
+                                index: part.index,
+                                start: start,
+                                end: position,
+                                bookmark: part.bookmark,
+                            };
+                        }),
+                    };
+                }
+
+                /**
+                 * How many of the parts, from the first one, are a citation.
+                 * @param {Array<{text: string}>} parts
+                 * @returns {number} all of them if none is
+                 */
+                function citationLength(parts) {
+                    let read = "";
+                    let length = 0;
+                    parts.forEach(function (part, p) {
+                        read += part.text;
+                        if (isCitation[read.trim()]) length = p + 1;
+                    });
+                    return length || parts.length;
+                }
+
+                /**
                  * The texts of a container, without the spaces around them.
                  * The characters of a field are in runs without text: they
-                 * part its text from the text around.
+                 * part its text from the text around. Only its end may share
+                 * a run with the text after the field: a citation is told
+                 * from that by its own text.
                  * @param {any} container
                  * @returns {Array<{text: string, parts: Array<{element: any, index: number, start: number, end: number, bookmark: string | null}>}>}
                  */
@@ -503,27 +578,30 @@ function runLinkTask(task) {
                             continue;
                         }
                         if (!current) {
-                            current = { text: "", parts: /** @type {Array<any>} */ ([]) };
+                            current = /** @type {Array<any>} */ ([]);
                             texts.push(current);
                         }
-                        current.parts.push({
-                            element: element,
-                            index: i,
-                            start: current.text.length,
-                            end: current.text.length + text.length,
-                            bookmark: bookmarkOf(element),
-                        });
-                        current.text += text;
+                        current.push({ element: element, index: i, text: text, bookmark: bookmarkOf(element) });
                     }
-                    texts.forEach(function (text) {
-                        const shift = text.text.length - text.text.replace(/^\s+/, "").length;
-                        text.text = text.text.trim();
-                        text.parts.forEach(function (part) {
-                            part.start -= shift;
-                            part.end -= shift;
-                        });
+                    /** @type {ReturnType<typeof textsOf>} */
+                    const read = [];
+                    texts.forEach(function (parts) {
+                        const length = citationLength(parts);
+                        read.push(toText(parts.slice(0, length)));
+                        if (length < parts.length) read.push(toText(parts.slice(length)));
                     });
-                    return texts;
+                    return read;
+                }
+
+                /**
+                 * @param {ReturnType<typeof textsOf>} texts
+                 * @param {number} t
+                 * @returns {number} which of those that read the same it is
+                 */
+                function indexAmongSame(texts, t) {
+                    return texts.slice(0, t).filter(function (text) {
+                        return text.text === texts[t].text;
+                    }).length;
                 }
 
                 /**
@@ -561,22 +639,54 @@ function runLinkTask(task) {
                 }
 
                 /**
-                 * Puts the runs of our links in their place.
+                 * Our links in a container that are not to be there.
                  * @param {any} container
-                 * @param {{parts: Array<{element: any, index: number, bookmark: string | null}>}} text
+                 * @returns {Array<{element: any, index: number}>}
                  */
-                function unlink(container, text) {
-                    for (let p = text.parts.length - 1; p >= 0; p--) {
-                        const part = text.parts[p];
-                        if (!part.bookmark) continue;
-                        for (let r = part.element.GetElementsCount() - 1; r >= 0; r--) {
-                            const run = part.element.GetElement(r);
-                            if (run && run.GetText()) {
-                                container.AddElement(run.Copy(), part.index + 1);
-                            }
+                function strayLinks(container) {
+                    const kept = task.kept || [];
+                    /** @type {Array<any>} */
+                    const links = [];
+                    textsOf(container).forEach(function (text) {
+                        const key = keyOf(text);
+                        if (!key || kept.indexOf(key) !== -1) return;
+                        text.parts.forEach(function (part) {
+                            if (part.bookmark) links.push(part);
+                        });
+                    });
+                    return links;
+                }
+
+                /**
+                 * Puts the runs of a link in its place.
+                 * @param {any} container
+                 * @param {{element: any, index: number}} link
+                 */
+                function unlink(container, link) {
+                    for (let r = link.element.GetElementsCount() - 1; r >= 0; r--) {
+                        const run = link.element.GetElement(r);
+                        if (run && run.GetText()) {
+                            container.AddElement(run.Copy(), link.index + 1);
                         }
-                        container.RemoveElement(part.index);
                     }
+                    container.RemoveElement(link.index);
+                }
+
+                /**
+                 * The places of the links to a bookmark.
+                 * @param {any} paragraph
+                 * @param {string} bookmark
+                 * @returns {Array<number>}
+                 */
+                function linksTo(paragraph, bookmark) {
+                    /** @type {Array<number>} */
+                    const indexes = [];
+                    const count = paragraph.GetElementsCount();
+                    for (let i = 0; i < count; i++) {
+                        const element = paragraph.GetElement(i);
+                        if (element && element.GetClassType && bookmarkOf(element) === bookmark) indexes.push(i);
+                    }
+                    return indexes;
                 }
 
                 /**
@@ -585,9 +695,10 @@ function runLinkTask(task) {
                  * @param {any} paragraph
                  * @param {Array<{element: any, index: number, start: number, end: number}>} parts
                  * @param {TextLink} link
+                 * @param {number} textLength - of the text the link is in
                  * @returns {any} the hyperlink, null if none was made
                  */
-                function linkInParagraph(paragraph, parts, link) {
+                function linkInParagraph(paragraph, parts, link, textLength) {
                     let range = null;
                     for (let p = 0; p < parts.length; p++) {
                         const part = parts[p];
@@ -598,23 +709,25 @@ function runLinkTask(task) {
                         range = range && piece ? range.ExpandTo(piece) : piece;
                         if (!range) return null;
                     }
-                    const count = paragraph.GetElementsCount();
+                    const linksBefore = linksTo(paragraph, link.bookmark).filter(function (index) {
+                        return index < parts[0].index;
+                    }).length;
                     const hyperlink = range && range.AddHyperlink("", link.tip, link.bookmark);
                     if (!hyperlink) return null;
 
                     // Where the link begins or ends with a run, the editor
-                    // leaves an empty run beside it. It would part the text.
-                    const hasTextBefore = parts[0].start < link.start;
-                    const hasTextAfter = parts[parts.length - 1].end > link.end;
-                    const linkIndex = parts[0].index + (hasTextBefore ? 1 : 0);
-                    let spare =
-                        paragraph.GetElementsCount() -
-                        (count - parts.length + 1 + (hasTextBefore ? 1 : 0) + (hasTextAfter ? 1 : 0));
-                    [linkIndex, linkIndex + 1].forEach(function (index) {
-                        const element = spare > 0 && paragraph.GetElement(index);
+                    // may leave an empty run beside it. Inside the text it
+                    // would part it. At its ends it does not, and there a run
+                    // without text may be a character of the field.
+                    [
+                        { offset: 1, isInside: link.end < textLength },
+                        { offset: -1, isInside: link.start > 0 },
+                    ].forEach(function (side) {
+                        if (!side.isInside) return;
+                        const index = linksTo(paragraph, link.bookmark)[linksBefore] + side.offset;
+                        const element = paragraph.GetElement(index);
                         if (element && element.GetClassType() === "run" && !element.GetText()) {
                             paragraph.RemoveElement(index);
-                            spare--;
                         }
                     });
                     return hyperlink;
@@ -675,7 +788,7 @@ function runLinkTask(task) {
                  * Links a part of a text that has no links in it, keeping
                  * its look.
                  * @param {any} container
-                 * @param {{parts: Array<{element: any, index: number, start: number, end: number}>}} text
+                 * @param {{text: string, parts: Array<{element: any, index: number, start: number, end: number}>}} text
                  * @param {TextLink} link
                  */
                 function addLink(container, text, link) {
@@ -695,7 +808,7 @@ function runLinkTask(task) {
                     });
                     const hyperlink =
                         container.GetClassType() === "paragraph"
-                            ? linkInParagraph(container, parts, link)
+                            ? linkInParagraph(container, parts, link, text.text.length)
                             : linkInControl(container, parts, link);
                     if (!hyperlink) return;
 
@@ -741,14 +854,16 @@ function runLinkTask(task) {
                     const wanted = task.texts || [];
                     /** @type {Array<any>} */
                     const places = [];
+                    const except = task.except || [];
                     doc.GetAllParagraphs().forEach(function (paragraph) {
+                        if (except.indexOf(paragraph.GetInternalId()) !== -1) return;
                         containersOf(paragraph).forEach(function (container) {
-                            textsOf(container).forEach(function (text, index) {
+                            textsOf(container).forEach(function (text, t, texts) {
                                 if (wanted.indexOf(text.text) === -1) return;
                                 places.push({
                                     text: text.text,
                                     key: keyOf(text),
-                                    location: { container: container.GetInternalId(), index: index },
+                                    location: { container: container.GetInternalId(), index: indexAmongSame(texts, t) },
                                 });
                             });
                         });
@@ -771,7 +886,7 @@ function runLinkTask(task) {
                                 const first = texts[t].parts[0].element.GetRange(0, 1);
                                 const position = first ? first.GetStartPos() : -1;
                                 if (position >= start && position < end) {
-                                    return { container: containers[c].GetInternalId(), index: t };
+                                    return { container: containers[c].GetInternalId(), index: indexAmongSame(texts, t) };
                                 }
                             }
                         }
@@ -826,13 +941,13 @@ function runLinkTask(task) {
                     selection = doc.GetRangeBySelect();
                 }
 
-                const kept = task.kept || [];
                 doc.GetAllParagraphs().forEach(function (paragraph) {
                     containersOf(paragraph).forEach(function (container) {
-                        const texts = textsOf(container);
-                        for (let t = texts.length - 1; t >= 0; t--) {
-                            const key = keyOf(texts[t]);
-                            if (key && kept.indexOf(key) === -1) unlink(container, texts[t]);
+                        // Read anew after each: with any change in it, the
+                        // editor removes the empty runs of the paragraph.
+                        for (let left = strayLinks(container).length; left > 0; left--) {
+                            const link = strayLinks(container)[0];
+                            if (link) unlink(container, link);
                         }
                     });
                 });
@@ -841,8 +956,10 @@ function runLinkTask(task) {
                     if (!container) return;
                     for (let l = citation.links.length - 1; l >= 0; l--) {
                         // Read anew: a link parts the runs it is made in.
-                        const text = textsOf(container)[citation.location.index];
-                        if (!text || text.text !== citation.text) return;
+                        const text = textsOf(container).filter(function (same) {
+                            return same.text === citation.text;
+                        })[citation.location.index];
+                        if (!text) return;
                         addLink(container, text, citation.links[l]);
                     }
                 });

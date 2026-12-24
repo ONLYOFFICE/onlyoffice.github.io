@@ -1,7 +1,8 @@
-// What CitationLinks sends to the editor. The command itself, which reads and
-// writes the runs of the document, needs a check in a real editor.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+// What CitationLinks sends to the editor, and what the command does with the
+// runs of a paragraph. The look of the links needs a check in a real editor.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CitationLinks } from "@shared/document/citation-links.js";
+import { Paragraph } from "../helpers/paragraph.js";
 
 /** @type {Array<any>} the tasks run, in order */
 let tasks;
@@ -257,5 +258,118 @@ describe("CitationLinks", () => {
         expect(await links.exist()).toBe(true);
         await links.remove();
         expect(writes()[0]).toMatchObject({ kept: [], linked: [], removedBookmarks: [name], bookmarks: [] });
+    });
+});
+
+describe("the links in a paragraph", () => {
+    const FIELD = ["<begin>", "<code>", "<separate>"];
+
+    /**
+     * @param {string} id
+     * @param {Array<string>} contents - of its runs
+     */
+    function entryParagraph(id, contents) {
+        const entry = new Paragraph(contents);
+        /** @type {Array<{name: string}>} */
+        const bookmarks = [];
+        Object.assign(entry, {
+            GetInternalId: () => id,
+            GetText: () => entry.read,
+            ToJSON: () => JSON.stringify(bookmarks),
+            GetParaPr: () => ({ SetSpacingAfter: () => {} }),
+        });
+        const AddBookmark = (/** @type {string} */ name) => bookmarks.push({ name: name });
+        Object.assign(entry.elements[0], { GetRange: () => ({ AddBookmark: AddBookmark }) });
+        return entry;
+    }
+
+    /**
+     * @param {Paragraph} paragraph
+     * @param {Array<Paragraph>} [bibliography]
+     */
+    function openDocument(paragraph, bibliography) {
+        Object.assign(paragraph, { GetText: () => paragraph.read });
+        const listed = bibliography || entries.map(({ text }, i) => entryParagraph("entry" + i, [text]));
+        const all = [paragraph, ...listed];
+        vi.stubGlobal("Api", {
+            GetDocument: () => ({
+                GetAllParagraphs: () => all,
+                GetRangeBySelect: () => null,
+                MoveCursorLeft: () => {},
+                MoveCursorToStart: () => {},
+                DeleteBookmark: () => {},
+            }),
+            GetByInternalId: (/** @type {string} */ id) => all.find((one) => one.GetInternalId() === id),
+        });
+        window.Asc.plugin.callCommand = (/** @type {any} */ fn, /** @type {any} */ _isClose, /** @type {any} */ _isCalc, /** @type {any} */ callback) => {
+            tasks.push(window.Asc.scope.linkTask);
+            callback(fn());
+        };
+    }
+    afterEach(() => vi.unstubAllGlobals());
+
+    // As the editor leaves citations just inserted: an empty run after each,
+    // and the end of the field in one run with the text that follows.
+    const typed = () =>
+        new Paragraph([
+            "Start ", ...FIELD, adler.text, "", "<end> says that ",
+            ...FIELD, brown.text, "", "<end>, then ",
+            ...FIELD, adler.text, "", "<end> end.", "", "",
+        ]);
+    const cited = [adler, brown, Object.assign({}, adler, { id: "3" })];
+    const linked = "Start ({Adler, 2001}) says that ({Brown, 2002}), then ({Adler, 2001}) end.";
+
+    it("are made in all of its citations at once, and stay with an update", async () => {
+        const paragraph = typed();
+        openDocument(paragraph);
+
+        await makeLinks().update(cited, "bib", entries);
+        expect(paragraph.read).toBe(linked);
+        expect(paragraph.fieldRuns).toBe(12);
+
+        tasks = [];
+        await makeLinks().update(cited, "bib", entries);
+        expect(paragraph.read).toBe(linked);
+        expect(selected).toEqual([]);
+    });
+
+    it("are taken out without harm to the text", async () => {
+        const paragraph = new Paragraph([
+            "Start ", ...FIELD, adler.text, "<end>", ...FIELD, brown.text, "<end>", " end.", "",
+        ]);
+        openDocument(paragraph);
+        await makeLinks().update([adler, brown], "bib", entries);
+        expect(paragraph.read).toBe("Start ({Adler, 2001})({Brown, 2002}) end.");
+        // Such as those the editor leaves at a citation inserted before them.
+        ["", "", ""].forEach(() => paragraph.AddElement(new Paragraph([""]).elements[0], 1));
+
+        await makeLinks().remove();
+
+        expect(paragraph.read).toBe("Start (Adler, 2001)(Brown, 2002) end.");
+        expect(paragraph.fieldRuns).toBe(8);
+    });
+
+    it("leave no empty run inside a citation", async () => {
+        const paragraph = new Paragraph([...FIELD, "(see ", "Adler", ", 2001)", "<end>"]);
+        openDocument(paragraph);
+        const see = { id: "1", text: "(see Adler, 2001)", sources: [{ itemId: "A", start: 5, end: 10 }] };
+
+        await makeLinks().update([see], "bib", entries);
+        expect(paragraph.read).toBe("(see {Adler}, 2001)");
+
+        tasks = [];
+        await makeLinks().update([see], "bib", entries);
+        expect(tasks.map((task) => task.name)).not.toContain("write");
+    });
+
+    it("are not looked for in the numbers of the bibliography", async () => {
+        const paragraph = new Paragraph([...FIELD, "[1]", "<end> text"]);
+        const numbered = [{ itemIds: ["A"], text: "[1]First." }];
+        openDocument(paragraph, [entryParagraph("numbered", ["[1]", "First."])]);
+
+        await makeLinks().update([{ id: "1", text: "[1]", sources: [{ itemId: "A", start: 1, end: 2 }] }], "bib", numbered);
+
+        expect(selected).toEqual([]);
+        expect(paragraph.read).toBe("[{1}] text");
     });
 });
