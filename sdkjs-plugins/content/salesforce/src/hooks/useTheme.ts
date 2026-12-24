@@ -17,12 +17,7 @@
  */
 
 import { useEffect } from 'preact/hooks';
-
-interface Theme {
-  type: 'light' | 'dark';
-  name: string;
-  [key: string]: string;
-}
+import type { AscTheme } from '@onlyoffice/doceditor-plugin-types';
 
 const COLOR_REGEX = /^(#([0-9a-f]{3}){1,2}|rgba?\([^)]+\)|hsl\([^)]+\))$/i;
 const DARK_KEYWORDS = ['dark', 'night', 'contrast'];
@@ -56,11 +51,12 @@ function applyThemeClasses(type: string, name: string): void {
   newClasses.forEach((cls) => body.classList.add(cls));
 }
 
-function applyThemeVariables(theme: Record<string, string>): void {
+function applyThemeVariables(theme: AscTheme): void {
   document.getElementById('theme-variables')?.remove();
 
+  // the theme also carries flags such as RulersButton: only the colors become variables
   const vars = Object.entries(theme)
-    .filter(([, value]) => COLOR_REGEX.test(value))
+    .filter((entry): entry is [string, string] => typeof entry[1] === 'string' && COLOR_REGEX.test(entry[1]))
     .map(([key, value]) => {
       const cssKey = `--${key.replace(/([A-Z])/g, '-$1').toLowerCase()}`;
       return `  ${cssKey}: ${value};`;
@@ -74,7 +70,7 @@ function applyThemeVariables(theme: Record<string, string>): void {
   document.head.appendChild(style);
 }
 
-function applyTheme(theme: Theme): void {
+function applyTheme(theme: AscTheme): void {
   applyThemeClasses(theme.type, theme.name);
   applyThemeVariables(theme);
 }
@@ -84,7 +80,7 @@ export function useTheme(): void {
     const plugin = window.Asc?.plugin;
     if (!plugin) return;
 
-    const handler = (theme: Theme) => {
+    const handler = (theme: AscTheme) => {
       plugin.onThemeChangedBase?.(theme);
       applyTheme(theme);
     };
@@ -97,7 +93,7 @@ export function useTheme(): void {
     }
 
     return () => {
-      plugin.detachEvent?.('onThemeChanged', handler);
+      plugin.detachEvent?.('onThemeChanged');
       plugin.onThemeChanged = undefined;
     };
   }, []);

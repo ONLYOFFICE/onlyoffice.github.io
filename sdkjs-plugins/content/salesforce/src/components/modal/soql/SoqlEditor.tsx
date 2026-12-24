@@ -30,6 +30,7 @@ const PLACEHOLDER = 'SELECT Id, Name FROM Account LIMIT 10';
 
 const closeModal = () => {
   localStorage.setItem(STORAGE_KEYS.cancel, 'true');
+  // @ts-expect-error -- the types 10.0.0 make the second argument required; 10.0.3 makes it optional
   if (window.Asc?.plugin?.button) window.Asc.plugin.button(1);
 };
 
