@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Image Zoom</title>
+  <link rel="stylesheet" href="styles/viewer.css">
+  <script src="../v1/plugins.js"></script>
+  <script src="../v1/plugins-ui.js"></script>
+</head>
+<body>
+  <div id="panel" role="dialog" aria-modal="true">
+    <img id="image" alt="" draggable="false">
+  </div>
+  <div id="toolbar" role="toolbar">
+    <button type="button" data-action="out" aria-label="Zoom out">&#8722;</button>
+    <output id="percent">100%</output>
+    <button type="button" data-action="in" aria-label="Zoom in">+</button>
+    <i></i>
+    <button type="button" data-action="fit" id="fit">Fit</button>
+    <button type="button" data-action="actual" aria-label="Actual size">1:1</button>
+    <i></i>
+    <button type="button" data-action="close" aria-label="Close">&#10005;</button>
+  </div>
+  <script src="scripts/viewer.js"></script>
+</body>
+</html>

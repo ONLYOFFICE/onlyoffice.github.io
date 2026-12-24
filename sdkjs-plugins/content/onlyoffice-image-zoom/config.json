@@ -1,0 +1,45 @@
+{
+  "name": "Image Zoom",
+  "nameLocale": {
+    "pt": "Zoom de Imagem",
+    "pt-BR": "Zoom de Imagem"
+  },
+  "guid": "asc.{09F4B4D4-C01C-46F2-9677-2566A9924C60}",
+  "version": "1.0.1",
+  "offered": "Gervásio D. Bandeira Jr.",
+  "minVersion": "8.2.0",
+  "baseUrl": "",
+  "variations": [
+    {
+      "description": "Press Space on a selected image to preview it, like Quick Look in Finder",
+      "descriptionLocale": {
+        "pt": "Pressione espaço com uma imagem selecionada para ampliá-la, como no Finder",
+        "pt-BR": "Pressione espaço com uma imagem selecionada para ampliá-la, como no Finder"
+      },
+      "url": "index.html",
+      "icons": "resources/%theme-type%(light|dark)/icon%scale%(default).%extension%(png)",
+      "type": "background",
+      "isViewer": true,
+      "EditorsSupport": ["word", "cell", "slide"],
+      "isVisual": false,
+      "initDataType": "none",
+      "initData": "",
+      "buttons": [],
+      "events": ["onKeyDown", "onClick", "onTargetPositionChanged"],
+      "store": {
+        "background": {
+          "light": "#F5F5F5",
+          "dark": "#444444"
+        },
+        "screenshots": [
+          "resources/store/screenshots/screen_1.png"
+        ],
+        "icons": {
+          "light": "resources/store/icons",
+          "dark": "resources/store/icons"
+        },
+        "categories": ["specAbilities", "work"]
+      }
+    }
+  ]
+}
