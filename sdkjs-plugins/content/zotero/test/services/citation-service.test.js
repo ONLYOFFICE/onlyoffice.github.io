@@ -475,6 +475,27 @@ describe("refresh", () => {
         const citation = citationOf(doc.written.find((field) => field.FieldId === "1"));
         expect(citation.citationItems[0].uris).toContain("http://zotero.org/users/1/items/ALPHA");
     });
+
+    it("takes the sources fetched ahead of it, their notes not asked for then", async () => {
+        // To tell the notes the cursor is moved: outside of an action, the
+        // view would go with it.
+        const zoteroItems = {
+            ALPHA: Object.assign({}, alpha.itemData, { title: "Renamed in Zotero" }),
+        };
+        const { service, doc } = makeService({
+            styleId: "apa",
+            format: "author-date",
+            fields: [citationField("1", "c1", [alpha]), bibliographyField("9")],
+            zoteroItems: zoteroItems,
+        });
+
+        await service.prefetchCitedItems();
+        expect(doc.noteReadings).toBe(0);
+        Reflect.deleteProperty(zoteroItems, "ALPHA");
+        await service.updateCslItems(true, { refreshItems: true });
+
+        expect(doc.written.find((field) => field.FieldId === "9").Content).toContain("Renamed in Zotero");
+    });
 });
 
 describe("speed", () => {

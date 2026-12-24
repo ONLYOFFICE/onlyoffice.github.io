@@ -94,6 +94,8 @@ export function makeService(options) {
     const doc = {
         fields: options.fields,
         noteNumbers: options.noteNumbers,
+        /** How many times the notes of the citations were asked for. */
+        noteReadings: 0,
         /** @type {Array<Object>} what was written to the document */
         written: [],
         /** @type {Array<string>} the field ids moved as if all were in the text */
@@ -153,8 +155,10 @@ export function makeService(options) {
     const fields = /** @type {any} */ ({
         getAddinZoteroFields: async () => copy(doc.fields),
         finishLayout: async () => {},
-        getNoteNumbers: async (/** @type {Array<any>} */ fields) =>
-            doc.noteNumbers ? doc.noteNumbers.slice() : fields.map(() => 0),
+        getNoteNumbers: async (/** @type {Array<any>} */ fields) => {
+            doc.noteReadings++;
+            return doc.noteNumbers ? doc.noteNumbers.slice() : fields.map(() => 0);
+        },
         updateAddinFields: async (/** @type {Array<any>} */ fields) => {
             doc.written.push(...copy(fields));
             return fields.map((field) => field.FieldId);

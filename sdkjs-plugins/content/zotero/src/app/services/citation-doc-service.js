@@ -45,6 +45,7 @@ import { CslDocFormatter } from "./csl-doc-formatter";
 import { findNoteNumbers } from "@shared/csl/citation/note-numbers";
 
 /** @typedef {import("@onlyoffice/doceditor-plugin-types/word").Word.ApiParagraph} ApiParagraph */
+/** @typedef {import("@onlyoffice/doceditor-plugin-types/word").Word.ApiRun} ApiRun */
 /** @typedef {import("@onlyoffice/doceditor-plugin-types/word").Word.ApiHyperlink} ApiHyperlink */
 
 class CitationDocService {
@@ -260,13 +261,59 @@ class CitationDocService {
     }
 
     /**
-     * The text of every footnote and every endnote, in document order.
+     * The text of every footnote and every endnote, in document order. The
+     * editor lists them as they were made: a note put before another one
+     * comes after it.
      * @returns {Promise<{footnotes: Array<string>, endnotes: Array<string>}>}
      */
     #getNoteTexts() {
         return new Promise((resolve) => {
             Asc.plugin.callCommand(
                 () => {
+                    const doc = Api.GetDocument();
+
+                    /**
+                     * The place of the cursor in its run. It is told only by
+                     * a selection that ends at it.
+                     * @param {ApiRun} run
+                     * @param {ApiParagraph} paragraph
+                     * @returns {number}
+                     */
+                    function findCursor(run, paragraph) {
+                        doc.MoveCursorLeft(1, true);
+                        const left = doc.GetRangeBySelect();
+                        const runStart = run.GetRange(0, 0);
+                        const paragraphStart = paragraph.GetRange(0, 0);
+                        if (!left || !runStart || !paragraphStart) return 0;
+                        const start = Math.min(left.GetStartPos(), left.GetEndPos());
+                        const end = Math.max(left.GetStartPos(), left.GetEndPos());
+                        // At the start of a paragraph, the selection goes out
+                        // of it: in a table, over the whole cells.
+                        return start < paragraphStart.GetStartPos() ? 0 : end - runStart.GetStartPos();
+                    }
+
+                    /**
+                     * Selects the references of the notes on the way.
+                     * @param {Array<ApiParagraph>} firstParagraphs
+                     * @returns {Array<ApiParagraph>}
+                     */
+                    function sortByReference(firstParagraphs) {
+                        return firstParagraphs
+                            .map(function (first) {
+                                first.Select();
+                                const note = doc.GetCurrentFootEndnote();
+                                const reference =
+                                    note && note.SelectNoteReference() ? doc.GetRangeBySelect() : null;
+                                return { first: first, position: reference ? reference.GetStartPos() : Infinity };
+                            })
+                            .sort(function (a, b) {
+                                return a.position < b.position ? -1 : a.position > b.position ? 1 : 0;
+                            })
+                            .map(function (note) {
+                                return note.first;
+                            });
+                    }
+
                     /** @param {Array<ApiParagraph>} firstParagraphs */
                     function readNotes(firstParagraphs) {
                         return firstParagraphs.map(function (first) {
@@ -278,11 +325,29 @@ class CitationDocService {
                             return text;
                         });
                     }
-                    const doc = Api.GetDocument();
-                    return {
-                        footnotes: readNotes(doc.GetFootnotesFirstParagraphs()),
-                        endnotes: readNotes(doc.GetEndNotesFirstParagraphs()),
-                    };
+
+                    let footnotes = doc.GetFootnotesFirstParagraphs();
+                    let endnotes = doc.GetEndNotesFirstParagraphs();
+                    if (footnotes.length > 1 || endnotes.length > 1) {
+                        // The cursor is put back at once, and not when the
+                        // action ends: a citation is inserted at it after
+                        // the document is read.
+                        const run = doc.GetCurrentRun();
+                        const paragraph = doc.GetCurrentParagraph();
+                        const selection = doc.GetRangeBySelect();
+                        const isSelected = !!selection && selection.GetStartPos() !== selection.GetEndPos();
+                        const offset = !isSelected && run && paragraph ? findCursor(run, paragraph) : 0;
+
+                        footnotes = sortByReference(footnotes);
+                        endnotes = sortByReference(endnotes);
+
+                        if (selection && isSelected) {
+                            selection.Select();
+                        } else if (run) {
+                            run.MoveCursorToPos(offset);
+                        }
+                    }
+                    return { footnotes: readNotes(footnotes), endnotes: readNotes(endnotes) };
                 },
                 false,
                 false,

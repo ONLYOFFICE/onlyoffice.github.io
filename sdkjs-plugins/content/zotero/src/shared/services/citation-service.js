@@ -138,8 +138,15 @@ class CitationService {
      * @returns {Promise<void>}
      */
     async prefetchCitedItems(onProgress) {
-        await this.#readDocument();
-        await this.#library.prefetch(this.#storage, onProgress);
+        // Where the citations stand is not needed, and reading it moves the
+        // cursor, and the view with it, outside of an action.
+        const storage = new CSLCitationStorage();
+        (await this.#document.readCitationData()).forEach((data) => {
+            const cslCitation = new CSLCitation("");
+            cslCitation.fillFromObject(data);
+            storage.addCslCitation(cslCitation);
+        });
+        await this.#library.prefetch(storage, onProgress);
     }
 
     /** @returns {Promise<DocCitation | DocBibliography | null>} */
