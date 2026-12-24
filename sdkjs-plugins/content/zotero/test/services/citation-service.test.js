@@ -488,7 +488,6 @@ describe("the style of a document from Word", () => {
     };
 
     it("takes a style it can have", async () => {
-        localStorage.setItem("zoteroStyleId", "apa");
         const { preferences, stylesManager } = makeService({
             styleId: "apa",
             format: "author-date",
@@ -499,12 +498,11 @@ describe("the style of a document from Word", () => {
 
         const result = await preferences.load(/** @type {any} */ (stylesManager));
 
-        expect(localStorage.getItem("zoteroStyleId")).toBe("chicago-author-date");
+        expect(stylesManager.getLastUsedStyleId()).toBe("chicago-author-date");
         expect(result.unavailableStyle).toBe(false);
     });
 
     it("keeps the user's style, and tells it, for one it cannot have", async () => {
-        localStorage.setItem("zoteroStyleId", "apa");
         const { preferences, stylesManager } = makeService({
             styleId: "apa",
             format: "author-date",
@@ -515,7 +513,7 @@ describe("the style of a document from Word", () => {
 
         const result = await preferences.load(/** @type {any} */ (stylesManager));
 
-        expect(localStorage.getItem("zoteroStyleId")).toBe("apa");
+        expect(stylesManager.getLastUsedStyleId()).toBe("apa");
         // The caller shows the warning.
         expect(result.unavailableStyle).toBe(true);
         expect(window.__shownWindows).toHaveLength(0);
@@ -531,7 +529,6 @@ describe("the style of a document changed by Undo", () => {
     const repository = async () => ({ content: "<style/>" });
 
     it("is taken up when the document's preferences change", async () => {
-        localStorage.setItem("zoteroStyleId", "apa");
         const options = {
             styleId: "apa",
             format: /** @type {"author-date"} */ ("author-date"),
@@ -543,19 +540,18 @@ describe("the style of a document changed by Undo", () => {
         await preferences.load(/** @type {any} */ (stylesManager));
         // The user chose another style here; Undo then put back the
         // preferences the document had.
-        localStorage.setItem("zoteroStyleId", "ieee");
+        await stylesManager.getStyle("ieee");
 
         expect(await preferences.haveChanged()).toBe(false);
 
         options.documentPrefs = prefs("chicago-author-date");
         expect(await preferences.haveChanged()).toBe(true);
         await preferences.load(/** @type {any} */ (stylesManager));
-        expect(localStorage.getItem("zoteroStyleId")).toBe("chicago-author-date");
+        expect(stylesManager.getLastUsedStyleId()).toBe("chicago-author-date");
         expect(await preferences.haveChanged()).toBe(false);
     });
 
     it("is not taken up again after the plugin wrote it", async () => {
-        localStorage.setItem("zoteroStyleId", "apa");
         const options = {
             styleId: "apa",
             format: /** @type {"author-date"} */ ("author-date"),
@@ -566,7 +562,7 @@ describe("the style of a document changed by Undo", () => {
         const { preferences, stylesManager } = makeService(options);
         await preferences.load(/** @type {any} */ (stylesManager));
 
-        localStorage.setItem("zoteroStyleId", "ieee");
+        await stylesManager.getStyle("ieee");
         await preferences.save(/** @type {any} */ (stylesManager), "en-US");
 
         expect(options.documentPrefs).toContain("/styles/ieee");
@@ -574,7 +570,6 @@ describe("the style of a document changed by Undo", () => {
     });
 
     it("leaves the plugin's style for a document without preferences", async () => {
-        localStorage.setItem("zoteroStyleId", "apa");
         const options = {
             styleId: "apa",
             format: /** @type {"author-date"} */ ("author-date"),
@@ -584,13 +579,13 @@ describe("the style of a document changed by Undo", () => {
         };
         const { preferences, stylesManager } = makeService(options);
         await preferences.load(/** @type {any} */ (stylesManager));
-        localStorage.setItem("zoteroStyleId", "apa");
+        await stylesManager.getStyle("apa");
 
         // Undo took back the first preferences ever written to it.
         options.documentPrefs = "";
         expect(await preferences.haveChanged()).toBe(true);
         await preferences.load(/** @type {any} */ (stylesManager));
-        expect(localStorage.getItem("zoteroStyleId")).toBe("apa");
+        expect(stylesManager.getLastUsedStyleId()).toBe("apa");
         expect(await preferences.haveChanged()).toBe(false);
     });
 });

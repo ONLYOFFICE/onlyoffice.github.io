@@ -75,3 +75,4 @@
 * "Insert/Edit Citation" works with no source selected while the cursor is in a citation: it opens the citation for editing.
 * Fix a citation losing a source it names twice, such as for two pages: Refresh and the "Edit citation" window kept only the last one.
 * Fix editing a copy of a citation: the changes, or the sources added, went to the original.
+* Fix documents open at the same time sharing the style: with another style chosen in one, Refresh failed in the others or gave them that style.

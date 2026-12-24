@@ -111,16 +111,21 @@ export function makeService(options) {
         saveLastUsedLanguage: () => {},
         getLocale: () => enUS,
     };
+    let styleInUse = options.styleId;
     const stylesManager = {
-        getLastUsedStyleIdOrDefault: () => options.styleId,
-        getLastUsedStyleId: () => localStorage.getItem("zoteroStyleId"),
+        getLastUsedStyleIdOrDefault: () => styleInUse,
+        getLastUsedStyleId: () => styleInUse,
         cached: (/** @type {string} */ id) => readStyle(id),
         getAbbreviateJournalTitles: () => false,
         getIncludeUrlForPaperArticles: () => true,
         getLastUsedFormat: () => options.format,
         getLastUsedNotesStyle: () => "footnotes",
         isLastUsedStyleContainBibliography: () => true,
-        getStyle: options.getStyle || (async (/** @type {string} */ id) => ({ content: readStyle(id) })),
+        getStyle: async (/** @type {string} */ id, bSave = true) => {
+            const style = options.getStyle ? await options.getStyle(id) : { content: readStyle(id) };
+            if (bSave) styleInUse = id;
+            return style;
+        },
         setDocumentStyle: () => {},
         getStyleToEmbed: () => null,
         saveLastUsedNotesStyle: () => {},
