@@ -68,7 +68,7 @@ with `"events": ["onContextMenuShow", "onContextMenuClick", "onToolbarMenuClick"
 
 ## The page
 
-`url` is the plugin's page, relative to the folder. It must load the plugin runtime from its absolute address:
+`url` is the plugin's page, relative to the folder. It must load the plugin runtime from its absolute address, and so must every page the plugin opens with `Asc.PluginWindow`:
 
 ```html
 <script type="text/javascript" src="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins.js"></script>

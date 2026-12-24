@@ -23,7 +23,8 @@ is in the skill's [README](../README.md); this page is for whoever maintains the
   (`%theme-type%(light|dark)` ...) expanded the way web-apps' `iconsStr2IconsObj` does - and the
   store icons and screenshots. A missing icon is an `error` for the first variation (its button) and
   a `warning` for the others, which are usually windows the plugin opens itself.
-- Each variation's page: that it loads `plugins.js`, and from the absolute address.
+- Each variation's page: that it loads `plugins.js`. Every page in the folder, the windows a plugin
+  opens itself included: that `plugins.js`, where it is loaded, comes from the absolute address.
 - The plugin's own scripts (the local `<script src>` of its pages, libraries skipped): click
   handlers whose event is not in `"events"`, `attachEditorEvent` on the two click routers,
   `Asc.plugin.attachEvent` for an editor event that is neither declared nor registered (main

@@ -18,6 +18,7 @@ const EDITORS = new Set(["word", "cell", "slide", "pdf"]);
 const KINDS = new Set(["window", "panel", "panelRight", "background", "system", "invisible", "unvisible"]);
 const KINDS_FROM_8_1 = new Set(["panelRight", "background"]);
 const RUNTIME_URL = "https://onlyoffice.github.io/sdkjs-plugins/v1/plugins.js";
+const RUNTIME_FILE = /(^|\/)plugins\.js(\?|$)/;
 // Fields something reads: the config.json schema of @onlyoffice/doceditor-plugin-types, sdkjs
 // common/apiCommon.js (CPlugin and CPluginVariation deserialize) and web-apps' Plugins controller.
 // Anything else is ignored by the editor - usually a typo or an invented field.
@@ -102,7 +103,7 @@ const LIBRARY_PATH =/(^|\/)(vendor|vendors|lib|libs|third[-_]?party|node_modules
 // Code loaded from another host runs whatever that host serves today, not what was reviewed.
 // onlyoffice.github.io/sdkjs-plugins/ is the marketplace itself: the packer makes it local for Desktop.
 const OWN_HOST = /^(https?:)?\/\/onlyoffice\.github\.io\/sdkjs-plugins\//i;
-const REMOTE_SCRIPT_TAG = /<script\b[^>]*\bsrc\s*=[^>]*>/gi;
+const SCRIPT_TAG = /<script\b[^>]*\bsrc\s*=[^>]*>/gi;
 // An address whose file changes under it: "latest", a major or major.minor tag, an npm CDN path with no version.
 const FLOATING_VERSION = /\blatest\b|@\d+(?:\.\d+)?(?=[/?#]|$)|\/\/(?:cdn\.jsdelivr\.net\/npm|unpkg\.com)\/(?:@[\w.-]+\/)?[\w.-]+(?=[/?#]|$)/i;
 const REMOTE_FETCH = /\bfetch\s*\(\s*["'`](https?:\/\/[^"'`]+?\.(?:wasm|m?js)(?:[?#][^"'`]*)?)["'`]\s*(\)|,[^)]*\))/g;
@@ -282,26 +283,27 @@ export function validatePlugin(dir) {
       (Array.isArray(v.store.screenshots) ? v.store.screenshots : []).forEach((s, n) => missing(`${at}.store.screenshots[${n}]`, s, "screenshot", "marketplace"));
     }
 
-    // How the page loads the runtime.
+    // Whether the page loads the runtime; from where is checked on every page below.
     if (typeof v.url === "string" && !/^(https?:)?\/\//.test(v.url) && existsSync(path.join(dir, filePart(v.url)))) {
       const sources = scriptSources(readFileSync(path.join(dir, filePart(v.url)), "utf8"));
-      const runtime = sources.filter((s) => /(^|\/)plugins\.js(\?|$)/.test(s));
-      if (!runtime.length) add("error", "no-runtime", `${at}.url`, `the page does not load plugins.js, so window.Asc.plugin never exists; load ${RUNTIME_URL}`);
-      for (const s of runtime.filter((s) => !/^(https?:)?\/\//.test(s))) {
-        add("error", "relative-runtime", `${at}.url`, `loads plugins.js from "${s}", which resolves either in the web marketplace or in an installed editor, never both - the plugin's folder is one level deeper in the marketplace; load ${RUNTIME_URL} (the marketplace packer makes it relative for Desktop)`);
-      }
+      if (!sources.some((s) => RUNTIME_FILE.test(s))) add("error", "no-runtime", `${at}.url`, `the page does not load plugins.js, so window.Asc.plugin never exists; load ${RUNTIME_URL}`);
     }
   });
 
-  // Scripts every page loads from another host. Stylesheets are left out: they hold no plugin API.
+  // The runtime and the scripts from other hosts, on every page: a window the plugin opens with
+  // Asc.PluginWindow is named in no variation. Stylesheets are left out: they hold no plugin API.
   for (const page of walk(dir).filter((f) => f.endsWith(".html"))) {
     const html = readFileSync(path.join(dir, page), "utf8");
     const line = (index) => html.slice(0, index).split("\n").length;
-    for (const m of html.matchAll(REMOTE_SCRIPT_TAG)) {
+    for (const m of html.matchAll(SCRIPT_TAG)) {
       const tag = m[0];
       const url = tag.match(/\bsrc\s*=\s*["']([^"']+)["']/i)?.[1];
-      if (!url || !/^(https?:)?\/\//i.test(url) || OWN_HOST.test(url)) continue;
+      if (!url || OWN_HOST.test(url)) continue;
       const where = `${page}:${line(m.index)}`;
+      if (!/^(https?:)?\/\//i.test(url)) {
+        if (RUNTIME_FILE.test(url)) add("error", "relative-runtime", where, `loads plugins.js from "${url}", which resolves either in the web marketplace or in an installed editor, never both - the plugin's folder is one level deeper in the marketplace; load ${RUNTIME_URL} (the marketplace packer makes it relative for Desktop)`);
+        continue;
+      }
       if (FLOATING_VERSION.test(url)) {
         add("warning", "remote-code-floating", where, `"${url}" names no exact version: the file behind it changes without review, and no integrity hash can pin it. Ship the file in the plugin's folder (a build is enough, the sources are not required), or use an exact version with integrity`);
       } else if (!/\bintegrity\s*=/i.test(tag)) {

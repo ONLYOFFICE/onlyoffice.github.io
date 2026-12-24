@@ -11,7 +11,7 @@ This repository is the ONLYOFFICE plugin marketplace, published as `onlyoffice.g
 
 ## Working on a plugin
 
-Before building, fixing or reviewing a plugin, read the skill [`.agents/skills/doceditor-plugins/SKILL.md`](.agents/skills/doceditor-plugins/SKILL.md) and the references it points to. Then check the plugin:
+Before building, fixing, reviewing or adding a plugin - one finished in another repository included - read the skill [`.agents/skills/doceditor-plugins/SKILL.md`](.agents/skills/doceditor-plugins/SKILL.md) and the references it points to. Then check the plugin:
 
 ```sh
 node .agents/skills/doceditor-plugins/scripts/validate-plugin.mjs sdkjs-plugins/content/<name>
@@ -19,7 +19,7 @@ node .agents/skills/doceditor-plugins/scripts/validate-plugin.mjs sdkjs-plugins/
 
 - Keep a change inside the plugin it is about. Every plugin in `content/` has its own maintainer; findings in plugins you were not asked about go to the person who asked, not into the diff.
 - A release of a plugin raises `version` in its `config.json` and adds an entry to its `CHANGELOG.md`; the Plugin Manager's updates depend on both.
-- A new plugin is also added to `store/config.json`, without the `discussion` field.
+- A new plugin is also added to `store/config.json`.
 - Third-party code in a plugin brings its license into the plugin's `licenses/` folder and a line in its `3rd-Party.txt`.
 
 ## The skill
