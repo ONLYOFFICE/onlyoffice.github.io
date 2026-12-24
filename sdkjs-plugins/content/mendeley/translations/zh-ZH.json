@@ -44,6 +44,7 @@
     "The editor may respond to this combination too.": "编辑器也可能会响应此组合键。",
     "Use Ctrl, Alt or Cmd together with another key.": "请将 Ctrl、Alt 或 Cmd 与其他键一起使用。",
     "Insert/Edit Citation": "插入/编辑引用",
+    "Insert {count} Citations": "插入 {count} 条引用",
     "Cancel selection": "取消选择",
     "Refresh": "刷新",
     "Unlink citations": "取消引用",

@@ -54,10 +54,12 @@ import { ZoteroDocumentPreferences } from "./zotero/zotero-document-preferences"
 import { ZoteroFieldRecovery } from "./zotero/zotero-field-recovery";
 import { CitedItemKeys } from "@shared/item-keys";
 import { SelectCitationsComponent } from "@shared/ui/select-citation";
-import { SearchFilterComponents } from "./ui";
+import { PaneDivider, SearchFilterComponents } from "./ui";
+import { SourceSearch } from "./source-search";
 import { Button, Loader } from "@shared/components";
 import { EditCitationMenuItem } from "@shared/ui/edit-citation-menu-item";
 import { CitationShortcut } from "@shared/ui/citation-shortcut";
+import { InsertCitationButton } from "@shared/ui/insert-citation-button";
 import { focusPanel } from "@shared/ui/focus-panel";
 import { AutoUpdatePreferences } from "./auto-update-preferences";
 
@@ -84,25 +86,6 @@ import "../styles.css";
     /** @type {ZoteroFieldRecovery} */
     let fieldRecovery;
 
-    /** @type {LastSearch} */
-    const lastSearch = {
-        text: "",
-        obj: null,
-        groups: [],
-        groupOrder: [],
-        groupsHash: "",
-    };
-    /**
-     * Bumped by every new search. The list is cleared for it, so a library
-     * answer that belongs to an earlier search must not land in the list.
-     */
-    let searchGeneration = 0;
-    /**
-     * Cancels the requests of the search on screen, so that a newer search
-     * drops what the older one still has queued.
-     * @type {AbortController | null}
-     */
-    let searchAbort = null;
     let bInProgress = false;
 
     /**
@@ -116,9 +99,11 @@ import "../styles.css";
     let searchFilter;
     /** @type {SelectCitationsComponent} */
     let selectCitation;
+    /** @type {SourceSearch} */
+    let sourceSearch;
     /** @type {Button} */
     let saveAsTextBtn;
-    /** @type {Button} */
+    /** @type {InsertCitationButton} */
     let insertLinkBtn;
     /** @type {Button} */
     let openSettingsBtn;
@@ -140,20 +125,24 @@ import "../styles.css";
             throw new Error("mainState not found");
         }
 
+        const selectedList = document.getElementById("selectedList");
+        if (!selectedList) {
+            throw new Error("selectedList not found");
+        }
+        new PaneDivider(selectedList, "zoteroSelected-", "before");
+
         searchFilter = new SearchFilterComponents(function (groupId) {
             return sdk.getCollections(groupId);
         });
         selectCitation = new SelectCitationsComponent(
             displayNoneClass,
-            loadMore,
+            () => sourceSearch.loadMore(),
             shouldLoadMore
         );
         saveAsTextBtn = new Button("saveAsTextBtn", {
             variant: "secondary",
         });
-        insertLinkBtn = new Button("insertLinkBtn", {
-            disabled: true,
-        });
+        insertLinkBtn = new InsertCitationButton("insertLinkBtn", isCitationAtCursor);
         openSettingsBtn = new Button("settingsBtn", {
             variant: "icon-only",
             size: "small",
@@ -162,7 +151,8 @@ import "../styles.css";
             variant: "secondary",
         });
         refreshBtn = new Button("refreshBtn", {
-            variant: "secondary",
+            variant: "icon-only",
+            size: "small",
         });
         elements = {
             error: error,
@@ -176,6 +166,11 @@ import "../styles.css";
 
         router = new Router();
         sdk = new ZoteroSdk();
+        sourceSearch = new SourceSearch(sdk, selectCitation, {
+            getUsedItemKeys: getUsedItemKeys,
+            onLoading: (isLoading) => (isLoading ? libLoader.show() : libLoader.hide()),
+            onError: (error) => showError(translate(error.message)),
+        });
         const loginPage = new LoginPage(router, sdk);
         const citationShortcut = new CitationShortcut(
             isCitationAtCursor,
@@ -229,11 +224,13 @@ import "../styles.css";
 
                 let loadGroupsPromise = loadGroups().catch((e) => {
                     console.error(e);
+                    // The user library is there without them.
+                    searchFilter.addGroups([]);
                     showError(translate("An error occurred while loading library groups. Try restarting the plugin."));
                 });
 
                 if (isInit) {
-                    return loadGroupsPromise.finally(function () {
+                    return loadGroupsPromise.then(showSources).finally(function () {
                         Loader.hide();
                     });
                 }
@@ -250,7 +247,7 @@ import "../styles.css";
                 Promise.all([loadGroupsPromise, initSettingsPromise]).then(function () {
                     Loader.hide();
                     isInit = true;
-                    return showCitationsAtTheStartFromMyLibrary();
+                    return showSources();
                 }).finally(function () {
                     Loader.hide();
                 });
@@ -322,53 +319,14 @@ import "../styles.css";
         return citedItems.read();
     }
 
-    function showCitationsAtTheStartFromMyLibrary() {
-        libLoader.show();
-        const promise = sdk.getItems(null)
-            .then(res => {
-                delete res.next;
-                return res;
-            })
-        const generation = searchGeneration;
-        return loadLibrary(promise, false, generation)
-            .then((res) => {
-                // A search started meanwhile and owns the header now.
-                if (generation !== searchGeneration) {
-                    return;
-                }
-                if (res > 0) {
-                    updateHeaderText("started"); 
-                } else {
-                    updateHeaderText("empty");
-                }
-            })
-            .catch((e) => {
-                console.error(e);
-            })
-            .finally(() => {
-                libLoader.hide();
-            });
-    }
-
     /**
-     * Puts the list the plugin opens with in place of a search's.
+     * Shows the sources of the chosen libraries and collections, those found
+     * by the text in the search field if there is one.
      * @returns {Promise<void>}
      */
-    function showStartList() {
-        // A search still on its way is replaced.
-        ++searchGeneration;
-        if (searchAbort) {
-            searchAbort.abort();
-            searchAbort = null;
-        }
-        showError(false);
-        lastSearch.text = "";
-        lastSearch.obj = null;
-        lastSearch.groups = [];
-        lastSearch.groupOrder = [];
-        lastSearch.groupsHash = "";
-        selectCitation.clearLibrary();
-        return showCitationsAtTheStartFromMyLibrary();
+    async function showSources() {
+        const places = await searchFilter.getPlaces();
+        await sourceSearch.run(searchFilter.getText(), places);
     }
 
     /** @returns {Promise<UserGroupInfo[]>} */
@@ -377,154 +335,30 @@ import "../styles.css";
             .getUserGroups()
             .then(function (/** @type {Array<UserGroupInfo>} */ groups) {
                 searchFilter.clearGroups();
+                sourceSearch.clear();
                 searchFilter.addGroups(groups);
                 return groups;
             });
     }
 
     function addEventListeners() {
-        selectCitation.subscribe(checkSelected);
+        selectCitation.subscribe((/** @type {number} */ count) => insertLinkBtn.setSelectedCount(count));
 
-        /**
-         * @param {string} text
-         * @param {Array<LibraryScope>} scope
-         * @param {string} groupsHash
-         * @param {number} generation
-         * @param {AbortSignal} [signal]
-         * @returns {Promise<Array<Promise<number>>>}
-         */
-        function searchFor(text, scope, groupsHash, generation, signal) {
-            selectCitation.clearLibrary();
-            /** @type {Array<Promise<number>>} */
-            const promises = [];
-
-            return sdk
-                .getUserGroups()
-                .then(function (
-                    /** @type {Array<UserGroupInfo>} */ userGroups
-                ) {
-                    if (generation !== searchGeneration) {
-                        return promises;
-                    }
-                    /** @type {Array<string>} */
-                    const groups = [];
-                    scope.forEach(function (library) {
-                        const groupId = library.groupId;
-                        /** @type {Promise<SearchResult>} */
-                        let request;
-                        if (library.collections) {
-                            request = sdk.searchCollections(
-                                text,
-                                groupId,
-                                library.collections,
-                                signal,
-                            );
-                        } else if (groupId !== null) {
-                            request = sdk.getGroupItems(
-                                text,
-                                groupId,
-                                undefined,
-                                undefined,
-                                signal,
-                            );
-                        } else {
-                            request = sdk.getItems(
-                                text,
-                                null,
-                                undefined,
-                                signal,
-                            );
-                        }
-                        if (groupId !== null) {
-                            groups.push(groupId);
-                        }
-                        promises.push(
-                            loadLibrary(request, groupId !== null, generation),
-                        );
-                    });
-                    lastSearch.text = text;
-                    lastSearch.obj = null;
-                    lastSearch.groups = [];
-                    lastSearch.groupOrder = groups;
-                    lastSearch.groupsHash = groupsHash;
-                    return promises;
-                });
-        }
         // The user has moved on from what the error was about.
-        searchFilter.onTyping(function () {
+        searchFilter.onChange(function () {
             showError(false);
         });
-        searchFilter.subscribe(function (text, scope) {
-            text = text.trim();
+        searchFilter.subscribe(function () {
             if (elements.mainState.classList.contains(displayNoneClass)) {
                 return;
             }
-            if (!text) {
-                // A search that found nothing gives way to the list the
-                // plugin opens with once its words are erased.
-                if (selectCitation.isNothingFoundShown()) {
-                    showStartList();
-                }
-                return;
-            }
-            const groupsHash = JSON.stringify(scope);
-            if (
-                (text == lastSearch.text &&
-                    groupsHash === lastSearch.groupsHash) ||
-                scope.length === 0
-            )
-                return;
-
-            const generation = ++searchGeneration;
-            // The error of the last search is not this one's.
-            showError(false);
-            if (searchAbort) {
-                searchAbort.abort();
-            }
-            searchAbort =
-                typeof AbortController === "function"
-                    ? new AbortController()
-                    : null;
-            searchFor(
-                text,
-                scope,
-                groupsHash,
-                generation,
-                searchAbort ? searchAbort.signal : undefined,
-            )
-                .catch(() => {
-                    return [];
-                })
-                .then(function (promises) {
-                    if (promises.length) {
-                        libLoader.show();
-                    }
-                    return Promise.allSettled(promises);
-                })
-                .then(function (
-                        /** @type {Array<PromiseSettledResult<number>>} */ numOfShownByLib,
-                    ) {
-                        // A newer search owns the list by now.
-                        if (generation !== searchGeneration) {
-                            return;
-                        }
-                        // Every library has answered.
-                        libLoader.hide();
-                        let numOfShown = 0;
-                        numOfShownByLib.forEach(function (promise) {
-                            if (promise.status === "fulfilled") {
-                                numOfShown += promise.value;
-                            }
-                        });
-                        if (numOfShown === 0) {
-                            updateHeaderText("empty");
-                            selectCitation.displayNothingFound();
-                        } else {
-                            updateHeaderText("not-empty");
-                        }
-                    },
-                );
+            showSources().catch((e) => console.error(e));
         });
+        // The list grows with the panel, and when the collections make way.
+        const docsHolder = document.getElementById("docsHolder");
+        if (docsHolder && typeof ResizeObserver === "function") {
+            new ResizeObserver(() => sourceSearch.fill()).observe(docsHolder);
+        }
 
         refreshBtn.subscribe(async function (event) {
             if (event.type !== "button:click") {
@@ -551,7 +385,7 @@ import "../styles.css";
             // document is locked; the lock then covers only the update.
             insertBibBtn.disable();
             refreshBtn.disable();
-            insertLinkBtn.disable();
+            insertLinkBtn.lock();
             const updatingText = "Zotero (" + translate("Updating citations") + ")";
             Loader.setText(updatingText);
             Loader.setProgress(0);
@@ -665,6 +499,12 @@ import "../styles.css";
 
         insertLinkBtn.subscribe(async (event) => {
             if (event.type !== "button:click") {
+                return;
+            }
+            if (!selectCitation.count()) {
+                // The second click of a double one opens no second window.
+                insertLinkBtn.lock();
+                await editCitationAtCursor().finally(() => insertLinkBtn.unlock());
                 return;
             }
             await followDocumentPreferences();
@@ -917,6 +757,26 @@ import "../styles.css";
             theme["background-normal"] +
             "; }\n";
         rules +=
+            ".categories-chip { background-color: " +
+            theme["highlight-button-hover"] +
+            "; }\n";
+        rules +=
+            ".pane-divider:focus-visible { outline: 1px solid " +
+            theme["border-control-focus"] +
+            "; }\n";
+        rules +=
+            ".pane-divider { border-color: " +
+            theme["border-regular-control"] +
+            "; }\n";
+        rules +=
+            ".pane-divider::before { color: " +
+            theme["text-secondary"] +
+            "; }\n";
+        rules +=
+            ".pane-divider:hover::before, .pane-divider:active::before { color: " +
+            theme["border-control-focus"] +
+            "; }\n";
+        rules +=
             ".scrollThumb { box-shadow: 0 0 8px 8px " +
             theme["highlight-button-hover"] +
             " inset; }\n";
@@ -927,6 +787,24 @@ import "../styles.css";
         rules +=
             ".scrollThumb:hover { box-shadow: 0 0 8px 8px " +
             theme["canvas-scroll-thumb-hover"] +
+            " inset; }\n";
+        // Rules of their own: a browser that does not know the scrollbar's
+        // selector drops the whole rule it is in.
+        const treeThumb = ".categories .tree-view::-webkit-scrollbar-thumb";
+        rules +=
+            treeThumb +
+            " { box-shadow: 0 0 8px 8px " +
+            theme["highlight-button-hover"] +
+            " inset; }\n";
+        rules +=
+            treeThumb +
+            ":hover { box-shadow: 0 0 8px 8px " +
+            theme["canvas-scroll-thumb-hover"] +
+            " inset; }\n";
+        rules +=
+            treeThumb +
+            ":active { box-shadow: 0 0 8px 8px " +
+            theme["canvas-scroll-thumb-pressed"] +
             " inset; }\n";
         if (
             ["theme-white", "theme-night"].indexOf(theme.name) !== -1 ||
@@ -953,6 +831,7 @@ import "../styles.css";
     };
 
     function applyTranslations() {
+        searchFilter.translate();
         let elements = document.getElementsByClassName("i18n");
 
         for (let i = 0; i < elements.length; i++) {
@@ -1037,7 +916,7 @@ import "../styles.css";
         bInProgress = true;
         insertBibBtn.disable();
         refreshBtn.disable();
-        insertLinkBtn.disable();
+        insertLinkBtn.lock();
 
         const editorVersion = window.Asc.scope.editorVersion;
         if (editorVersion && editorVersion < 9004000) {
@@ -1066,7 +945,7 @@ import "../styles.css";
         citedItems.invalidate();
         insertBibBtn.enable();
         refreshBtn.enable();
-        checkSelected();
+        insertLinkBtn.unlock();
         
         const editorVersion = window.Asc.scope.editorVersion;
         if (editorVersion && editorVersion < 9004000) {
@@ -1087,76 +966,6 @@ import "../styles.css";
     }
 
     /**
-     * @param {"empty" | "not-empty" | "started"} whatToShow
-     */
-    function updateHeaderText(whatToShow) {
-        const searchLabel = document.getElementById("searchLabel");
-        if (!searchLabel) {
-            console.error("Search label not found");
-            return;
-        }
-        const textWhenEmpty = searchLabel.querySelector('.when-empty');
-        const textWhenNotEmpty = searchLabel.querySelector('.when-not-empty');
-        const textWhenStarted = searchLabel.querySelector('.when-started');
-        if (!textWhenEmpty || !textWhenNotEmpty || !textWhenStarted) {
-            console.error("Search label elements not found");
-            return;
-        }
-        textWhenEmpty.classList.add("hidden");
-        textWhenNotEmpty.classList.add("hidden");
-        textWhenStarted.classList.add("hidden");
-        switch (whatToShow) {
-            case "empty":
-                textWhenEmpty.classList.remove("hidden");
-                break;
-            case "not-empty":
-                textWhenNotEmpty.classList.remove("hidden");
-                break;
-            case "started":
-                textWhenNotEmpty.classList.remove("hidden");
-                textWhenStarted.classList.remove("hidden");
-                break;
-        } 
-    }
-
-    function loadMore() {
-        // Each `next` is taken before its request goes out, so another
-        // scroll cannot ask for the same page while this one is loading.
-        // One page from one library per scroll: the user's own library is
-        // read to its end first, then the groups in the order of the filter.
-        /** @type {Array<Promise<number>>} */
-        const pages = [];
-        const order = lastSearch.groupOrder;
-        const group = lastSearch.groups
-            .filter(function (group) {
-                return !!group.next;
-            })
-            .sort(function (a, b) {
-                return order.indexOf(String(a.id)) - order.indexOf(String(b.id));
-            })[0];
-        if (lastSearch.obj && lastSearch.obj.next) {
-            const next = lastSearch.obj.next;
-            delete lastSearch.obj.next;
-            pages.push(loadLibrary(next(), false, searchGeneration));
-        } else if (group && group.next) {
-            const next = group.next;
-            delete group.next;
-            pages.push(loadLibrary(next(), true, searchGeneration));
-        }
-
-        if (pages.length) {
-            const generation = searchGeneration;
-            libLoader.show();
-            Promise.allSettled(pages).then(function () {
-                // A newer search shows the loader for its own requests.
-                if (generation === searchGeneration) {
-                    libLoader.hide();
-                }
-            });
-        }
-    }
-
-    /**
      * @param {HTMLElement} holder
      * @returns {boolean}
      */
@@ -1167,147 +976,7 @@ import "../styles.css";
         if (holder.scrollTop + holder.clientHeight < holder.scrollHeight - 1) {
             return false;
         }
-
-        const hasMore =
-            !!(lastSearch.obj && lastSearch.obj.next) ||
-            lastSearch.groups.some(function (group) {
-                return !!group.next;
-            });
-        if (!hasMore) return false;
-        if (
-            !lastSearch.obj &&
-            !lastSearch.text.trim() &&
-            !lastSearch.groups.length
-        )
-            return false;
-
-        return true;
-    }
-
-    /**
-     * @param {Promise<SearchResult>} promise
-     * @param {boolean} isGroup
-     * @param {number} generation the search the request was made for
-     * @returns {Promise<number>}
-     */
-    function loadLibrary(promise, isGroup, generation) {
-        return promise
-            .then(function (res) {
-                return displaySearchItems(res, null, isGroup, generation);
-            })
-            .catch(function (err) {
-                // A replaced search's failures, its cancelled requests
-                // among them, are nobody's concern any more.
-                if (generation !== searchGeneration) {
-                    return 0;
-                }
-                console.error(err);
-                if (err.message) {
-                    showError(translate(err.message));
-                }
-                return displaySearchItems(null, err, isGroup, generation);
-            })
-            .then(function (numOfShown) {
-                return numOfShown;
-            });
-    }
-
-    /**
-     * @param {SearchResult | null} res
-     * @param {Error | null} err
-     * @param {boolean} isGroup
-     * @param {number} generation the search the results belong to
-     * @returns {Promise<number>}
-     */
-    function displaySearchItems(res, err, isGroup, generation) {
-        // The list was cleared for a newer search while this one was loading.
-        if (generation !== searchGeneration) {
-            return Promise.resolve(0);
-        }
-        let first = false;
-        if (!lastSearch.obj && res && res.items && !res.items.length)
-            first = true;
-        if (err) {
-            if (first) {
-                lastSearch.obj = null;
-                lastSearch.groups = [];
-            }
-            if (!isGroup && lastSearch && lastSearch.obj) {
-                delete lastSearch.obj.next;
-            }
-        } else if (isGroup && res) {
-            // One entry per group, holding the page to continue from.
-            const index = lastSearch.groups.findIndex(function (group) {
-                return group.id === res.id;
-            });
-            if (!res.next) {
-                if (index !== -1) lastSearch.groups.splice(index, 1);
-            } else if (index === -1) {
-                lastSearch.groups.push(res);
-            } else {
-                lastSearch.groups[index] = res;
-            }
-        } else if (!isGroup) {
-            lastSearch.obj = res && res.items.length ? res : null;
-        }
-        /**
-         * @param {SearchResultItem} item
-         * @returns
-         */
-        const fillUrisFromId = function (item) {
-            if (!item.id) return item;
-            const slashFirstIndex = item.id.indexOf("/") + 1;
-            const slashLastIndex = item.id.lastIndexOf("/") + 1;
-            const httpIndex = item.id.indexOf("http");
-            if (slashFirstIndex !== slashLastIndex && httpIndex === 0) {
-                if (!item.uris) {
-                    item.uris = [];
-                }
-                item.uris.push(item.id);
-            }
-            if (slashLastIndex) item.id = item.id.substring(slashLastIndex);
-
-            return item;
-        };
-        if (res && res.items && res.items.length > 0) {
-            res.items = res.items.map(item => {
-                item[isGroup ? "groupID" : "userID"] = res.id;
-                fillUrisFromId(item);
-                return item;
-            });
-        }
-
-        return getUsedItemKeys().then(function (usedItemKeys) {
-            // The document scan takes time too: check again.
-            if (generation !== searchGeneration) {
-                return 0;
-            }
-            selectCitation.setUsedItemKeys(usedItemKeys);
-            return selectCitation.displaySearchItems(res, err, lastSearch);
-        });
-    }
-
-    /**
-     * @param {number} [numOfSelected]
-     */
-    function checkSelected(numOfSelected) {
-        if (typeof numOfSelected === "undefined") {
-            numOfSelected = selectCitation.count();
-        }
-        if (numOfSelected <= 0) {
-            insertLinkBtn.disable();
-            insertLinkBtn.setText(translate("Insert/Edit Citation"));
-        } else {
-            !bInProgress && insertLinkBtn.enable();
-            if (numOfSelected > 1) {
-                // TODO: add translate
-                insertLinkBtn.setText(
-                    translate("Insert " + numOfSelected + " Citations"),
-                );
-            } else {
-                insertLinkBtn.setText(translate("Insert/Edit Citation"));
-            }
-        }
+        return sourceSearch.hasMore();
     }
 
     async function getEditorVersion() {

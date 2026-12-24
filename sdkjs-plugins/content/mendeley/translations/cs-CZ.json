@@ -44,6 +44,7 @@
     "The editor may respond to this combination too.": "Na tuto kombinaci může reagovat i editor.",
     "Use Ctrl, Alt or Cmd together with another key.": "Použijte Ctrl, Alt nebo Cmd společně s další klávesou.",
     "Insert/Edit Citation": "Vložit/Úpravit Citaci",
+    "Insert {count} Citations": "Vložit citace ({count})",
     "Cancel selection": "Zrušit výběr",
     "Refresh": "Obnovit",
     "Unlink citations": "Zrušit propojení citací",

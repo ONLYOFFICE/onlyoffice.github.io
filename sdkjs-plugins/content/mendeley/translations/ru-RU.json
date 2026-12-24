@@ -44,6 +44,7 @@
     "The editor may respond to this combination too.": "Редактор тоже может реагировать на это сочетание.",
     "Use Ctrl, Alt or Cmd together with another key.": "Используйте Ctrl, Alt или Cmd вместе с другой клавишей.",
     "Insert/Edit Citation": "Вставить/Редактировать цитату",
+    "Insert {count} Citations": "Вставить цитаты ({count})",
     "Cancel selection": "Отменить выделение",
     "Refresh": "Обновить",
     "Unlink citations": "Открепить цитаты",

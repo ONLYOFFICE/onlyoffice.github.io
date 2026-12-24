@@ -332,7 +332,7 @@ ZoteroSdk.prototype._parseResponse = function (promise, id, signal) {
  * plugin without headers, so there is no Link to follow: a full page stands
  * for "there may be more"
  * @param {string} path - of the items to search, see _getListPath
- * @param {{format: "csljson"|"json", q?: string, itemKey?: string, itemType?: string}} queryParams
+ * @param {{format: "csljson"|"json", q?: string, itemKey?: string, itemType?: string, sort?: string}} queryParams
  * @param {number|string} id
  * @param {number} start
  * @returns {Promise<SearchResult>}
@@ -349,6 +349,7 @@ ZoteroSdk.prototype._getDesktopSearchPage = function (path, queryParams, id, sta
     };
     if (queryParams.q) pageParams.q = queryParams.q;
     if (queryParams.itemType) pageParams.itemType = queryParams.itemType;
+    if (queryParams.sort) pageParams.sort = queryParams.sort;
     if (withCsl) {
         // Zotero answers local requests one at a time and each search costs
         // the same whatever the format, so the CSL comes along with the
@@ -574,110 +575,38 @@ ZoteroSdk.prototype.getCollections = function (groupId) {
     ).then(collect);
 };
 
-/** The fewest results a page of searchCollections holds, unless no more. */
-ZoteroSdk.prototype.COLLECTIONS_PAGE_SIZE = 25;
-
 /**
- * Searches some collections of one library: the items right in them, top
- * level only, each item once. The collections are read one after another,
- * the next one when the previous has no more results, and a page goes on
- * into the next collections until it holds COLLECTIONS_PAGE_SIZE results:
- * the list loads more only when scrolled, and a short one cannot be.
- * @param {string} search
+ * What a library, or one of its collections, holds, sorted by the author:
+ * top level only, without the items of the subcollections, as Zotero shows
+ * them.
  * @param {number|string|null} groupId - null for the user library
- * @param {Array<string>} collectionKeys
- * @param {AbortSignal} [signal] - cancels the search and its further pages
+ * @param {string|null} collectionKey - null for the whole library
+ * @param {string} search - only what matches; empty for all
+ * @param {AbortSignal} [signal] - cancels the request and its further pages
  * @returns {Promise<SearchResult>}
  */
-ZoteroSdk.prototype.searchCollections = function (
-    search,
-    groupId,
-    collectionKeys,
-    signal
-) {
-    const self = this;
-    const id = groupId || this._userId;
-    if (collectionKeys.length === 0) {
-        return Promise.resolve({ items: [], id: id });
-    }
-    /** @type {Set<string>} */
-    const seen = new Set();
-    /**
-     * @param {number} index - of the collection to read
-     * @param {(function(): Promise<SearchResult>)|null} nextPage - of that
-     *  collection; its first page when null
-     * @param {Array<SearchResultItem>} found - the results of this page so
-     *  far
-     * @returns {Promise<SearchResult>}
-     */
-    const read = function (index, nextPage, found) {
-        const page = nextPage
-            ? nextPage()
-            : self._searchCollection(
-                  search,
-                  groupId,
-                  collectionKeys[index],
-                  signal
-              );
-        return page.then(function (res) {
-            // An item can be in several of the collections.
-            const fresh = (res.items || []).filter(function (item) {
-                if (seen.has(item.id)) {
-                    return false;
-                }
-                seen.add(item.id);
-                return true;
-            });
-            const items = found.concat(fresh);
-            const pageAfter = res.next || null;
-            const nextIndex = pageAfter ? index : index + 1;
-            /** @type {SearchResult} */
-            const result = { items: items, id: id };
-            if (nextIndex >= collectionKeys.length) {
-                return result;
-            }
-            if (items.length >= self.COLLECTIONS_PAGE_SIZE) {
-                result.next = function () {
-                    return read(nextIndex, pageAfter, []);
-                };
-                return result;
-            }
-            return read(nextIndex, pageAfter, items);
-        });
-    };
-    return read(0, null, []);
-};
-
-/**
- * The first page of a search in one collection.
- * @param {string} search
- * @param {number|string|null} groupId - null for the user library
- * @param {string} collectionKey
- * @param {AbortSignal} [signal]
- * @returns {Promise<SearchResult>}
- */
-ZoteroSdk.prototype._searchCollection = function (
-    search,
+ZoteroSdk.prototype.browseItems = function (
     groupId,
     collectionKey,
+    search,
     signal
 ) {
     const id = groupId || this._userId;
+    const place = collectionKey
+        ? "/" + this.API_PATHS.COLLECTIONS + "/" + collectionKey
+        : "";
     const path = this._getListPath(
-        this._getLibraryPath(groupId) +
-            "/" +
-            this.API_PATHS.COLLECTIONS +
-            "/" +
-            collectionKey +
-            "/" +
-            this.API_PATHS.ITEMS
+        this._getLibraryPath(groupId) + place + "/" + this.API_PATHS.ITEMS
     );
-    /** @type {{format: "csljson"|"json", q?: string, itemType?: string}} */
+    /** @type {{format: "csljson"|"json", q?: string, itemType?: string, sort?: string}} */
     const queryParams = {
         format: this.DEFAULT_FORMAT,
-        q: search,
         itemType: "-attachment", // as in getItems
+        sort: "creator",
     };
+    if (search) {
+        queryParams.q = search;
+    }
     if (!this._isOnlineAvailable) {
         return this._getDesktopSearchPage(path, queryParams, id, 0);
     }

@@ -44,6 +44,7 @@
     "The editor may respond to this combination too.": "エディターもこの組み合わせに反応する場合があります。",
     "Use Ctrl, Alt or Cmd together with another key.": "Ctrl、Alt、または Cmd を他のキーと組み合わせて使用してください。",
     "Insert/Edit Citation": "引用を挿入/編集",
+    "Insert {count} Citations": "引用を{count}件挿入",
     "Cancel selection": "選択をキャンセル",
     "Refresh": "更新",
     "Unlink citations": "引用のリンクを解除",

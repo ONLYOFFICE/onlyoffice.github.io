@@ -104,36 +104,29 @@
                 <button id="saveAsTextBtn" class="i18n" style="width: 100%;">Unlink citations</button>
             </div>
             <div id="mainState" class="flexCol flexSize hidden">
-                <label for="searchField" id="searchLabel">
-                    <span class="i18n when-empty">Search the references you want to cite in this document.</span>
-                    <span class="i18n when-not-empty hidden">Select the references you want to cite in this document.</span>
-                    <span class="i18n when-started hidden">You see sources from My library, use the search to see others.</span>
-                </label>
-                <div id="searchWrapper">
-                    <div id="librarySelectList"></div>
-                    <input id="searchField" autocomplete="off" class="i18n" type="text"
-                        placeholder="Search references by author, title or year" />
-                    <button id="filterButton" class="i18n" title="Search in">
-                        <svg width="12" height="11" viewBox="0 0 12 11" fill="currentcolor"
-                            xmlns="http://www.w3.org/2000/svg">
-                            <path d="M5 9L7 11V5L12 0H0L5 5V9Z" fill="currentcolor" fill-opacity="0.8" />
-                        </svg>
-                    </button>
-                </div>
-                <div id="docsWrapper" class="flexSize">
-                    <div class="flexCol flexSize">
-                        <div id="nothingFound" class="flexCol hidden i18n">Nothing found</div>
-                        <div id="docsHolder" class="flexCol"></div>
+                <div id="libraryBrowser">
+                    <div id="foundSources" class="flexCol">
+                        <input id="searchField" autocomplete="off" class="i18n" type="text"
+                            placeholder="Search references by author, title or year" />
+                        <div id="docsWrapper" class="flexSize">
+                            <div class="flexCol flexSize">
+                                <div id="nothingFound" class="flexCol hidden i18n">Nothing found</div>
+                                <div id="nothingChosen" class="i18n">Select a library or collection to see its sources.</div>
+                                <div id="docsHolder" class="flexCol"></div>
 
-                        <div id="libLoader" class="hidden"></div>
+                                <div id="libLoader" class="hidden"></div>
+                            </div>
+                            <div id="docsThumb" class="scrollThumb hidden"></div>
+                        </div>
                     </div>
-                    <div id="docsThumb" class="scrollThumb hidden"></div>
                 </div>
                 <div id="selectedWrapper" class="hidden">
-                    <div class="flexCol flexSize flexCenter">
-                        <div id="selectedHolder"></div>
+                    <div id="selectedList">
+                        <div class="flexCol flexSize">
+                            <div id="selectedHolder"></div>
+                        </div>
+                        <div id="selectedThumb" class="scrollThumb hidden"></div>
                     </div>
-                    <div id="selectedThumb" class="scrollThumb hidden"></div>
                 </div>
                 <div id="selectedInfo" class="hidden">
                     <span id="selectedCount">0 selected</span>
@@ -155,8 +148,16 @@
                             </svg>
                         </button>
                     </div>
-                    <button id="insertBibBtn" class="i18n">Insert Bibliography</button>
-                    <button id="refreshBtn" class="i18n">Refresh</button>
+                    <div class="buttonsWrapper flex">
+                        <button id="insertBibBtn" class="i18n">Insert Bibliography</button>
+                        <button id="refreshBtn" class="i18n" title="Refresh citations and bibliography">
+                            <svg width="14" height="14" viewBox="0 0 14 14" fill="none"
+                                xmlns="http://www.w3.org/2000/svg">
+                                <path d="M12 7a5 5 0 1 1-1.6-3.7M12 1.2v3H9" stroke="currentcolor"
+                                    stroke-opacity="0.8" />
+                            </svg>
+                        </button>
+                    </div>
                 </div>
             </div>
             <div id="settingsState" class="hidden flexCol flexSize">

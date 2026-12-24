@@ -55,6 +55,7 @@ import { SearchFilterComponents, MY_LIBRARY, PUBLIC_CATALOG } from "./ui";
 import { Button, Loader } from "@shared/components";
 import { EditCitationMenuItem } from "@shared/ui/edit-citation-menu-item";
 import { CitationShortcut } from "@shared/ui/citation-shortcut";
+import { InsertCitationButton } from "@shared/ui/insert-citation-button";
 import { focusPanel } from "@shared/ui/focus-panel";
 
 import "@shared/components.css";
@@ -138,7 +139,7 @@ const DESKTOP_SIGN_IN_ENABLED = true;
     let selectCitation;
     /** @type {Button} */
     let saveAsTextBtn;
-    /** @type {Button} */
+    /** @type {InsertCitationButton} */
     let insertLinkBtn;
     /** @type {Button} */
     let openSettingsBtn;
@@ -169,9 +170,7 @@ const DESKTOP_SIGN_IN_ENABLED = true;
         saveAsTextBtn = new Button("saveAsTextBtn", {
             variant: "secondary"
         });
-        insertLinkBtn = new Button("insertLinkBtn", {
-            disabled: true,
-        });
+        insertLinkBtn = new InsertCitationButton("insertLinkBtn", isCitationAtCursor);
         openSettingsBtn = new Button("settingsBtn", {
             variant: "icon-only",
             size: "small",
@@ -355,7 +354,7 @@ const DESKTOP_SIGN_IN_ENABLED = true;
     }
 
     function addEventListeners() {
-        selectCitation.subscribe(checkSelected);
+        selectCitation.subscribe((/** @type {number} */ count) => insertLinkBtn.setSelectedCount(count));
 
         /**
          * @param {string} text
@@ -564,6 +563,12 @@ const DESKTOP_SIGN_IN_ENABLED = true;
 
         insertLinkBtn.subscribe(async (event) => {
             if (event.type !== "button:click") {
+                return;
+            }
+            if (!selectCitation.count()) {
+                // The second click of a double one opens no second window.
+                insertLinkBtn.lock();
+                await editCitationAtCursor().finally(() => insertLinkBtn.unlock());
                 return;
             }
             if (!settings.getLastUsedStyleId()) {
@@ -867,7 +872,7 @@ const DESKTOP_SIGN_IN_ENABLED = true;
         bInProgress = true;
         insertBibBtn.disable();
         refreshBtn.disable();
-        insertLinkBtn.disable();
+        insertLinkBtn.lock();
 
         const editorVersion = window.Asc.scope.editorVersion;
         if (editorVersion && editorVersion < 9004000) {
@@ -896,7 +901,7 @@ const DESKTOP_SIGN_IN_ENABLED = true;
         citedItems.invalidate();
         insertBibBtn.enable();
         refreshBtn.enable();
-        checkSelected();
+        insertLinkBtn.unlock();
         
         const editorVersion = window.Asc.scope.editorVersion;
         if (editorVersion && editorVersion < 9004000) {
@@ -1117,29 +1122,6 @@ const DESKTOP_SIGN_IN_ENABLED = true;
             return Promise.resolve(citedItems.known);
         }
         return citedItems.read();
-    }
-
-    /**
-     * @param {number} [numOfSelected]
-     */
-    function checkSelected(numOfSelected) {
-        if (typeof numOfSelected === "undefined") {
-            numOfSelected = selectCitation.count();
-        }
-        if (numOfSelected <= 0) {
-            insertLinkBtn.disable();
-            insertLinkBtn.setText(translate("Insert/Edit Citation"));
-        } else {
-            !bInProgress && insertLinkBtn.enable();
-            if (numOfSelected > 1) {
-                // TODO: add translate
-                insertLinkBtn.setText(
-                    translate("Insert " + numOfSelected + " Citations"),
-                );
-            } else {
-                insertLinkBtn.setText(translate("Insert/Edit Citation"));
-            }
-        }
     }
 
     /**

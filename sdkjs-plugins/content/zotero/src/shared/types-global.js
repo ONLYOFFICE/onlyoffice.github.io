@@ -154,14 +154,6 @@ var AscSimpleRequest = window.AscSimpleRequest;
 /** ------------------------------------------------ */
 
 /**
- * Where to search in one library.
- * @typedef {Object} LibraryScope
- * @property {string|null} groupId - null for the user library
- * @property {Array<string>|null} collections - the keys of the collections
- *  to search in; null for the whole library
- */
-
-/**
  * A link that carries Zotero's data in a document Zotero converted for
  * moving it between word processors: a field code or the document
  * preferences as its text.

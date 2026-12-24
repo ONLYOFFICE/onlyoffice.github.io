@@ -212,6 +212,10 @@
     .input-field-clearable {
         padding-right: 22px;
     }
+    /* An empty field has no cross, and its placeholder may need the room. */
+    .input-field-clearable:placeholder-shown {
+        padding-right: 8px;
+    }
 
     .input-field-disabled .input-field-element {
         pointer-events: none;
@@ -463,30 +467,29 @@
     }
 }
 
-/** Tree select ************ */
-.tree-select {
-    .tree-select-option {
-        gap: 4px;
-        cursor: default;
-        .checkbox-visual {
-            margin-right: 2px;
-        }
-    }
-    /* Clickable inside a row, unlike the rest of it. */
-    .selectbox-option .tree-select-expander {
-        pointer-events: auto;
-    }
-    .tree-select-expander {
+/** Tree view ************ */
+.tree-view {
+    .tree-view-row {
         position: relative;
-        flex-shrink: 0;
-        width: 12px;
-        height: 16px;
+        display: flex;
+        align-items: center;
+        padding-right: 6px;
         border-radius: 2px;
         cursor: pointer;
+        outline: none;
+        user-select: none;
+    }
+    .tree-view-expander,
+    .tree-view-checkbox {
+        display: flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        height: 24px;
+    }
+    .tree-view-expander {
+        width: 16px;
         b {
-            position: absolute;
-            top: 6px;
-            left: 3px;
             width: 5px;
             height: 5px;
             box-sizing: border-box;
@@ -495,35 +498,43 @@
             border-width: 1px 1px 0 0;
             transform: rotate(45deg);
             transition: transform 0.2s ease;
-            pointer-events: none;
-        }
-        &:hover b {
-            opacity: 0.8;
-        }
-        &.tree-select-expander-open b {
-            transform: rotate(135deg);
-            top: 4px;
-        }
-        &.tree-select-expander-none {
-            cursor: default;
-        }
-        &::after {
-            content: "";
-            position: absolute;
-            top: -5px;
-            left: -8px;
-            width: calc(100% + 10px);
-            height: calc(100% + 10px);
         }
     }
-    .selectbox-option-text {
+    .tree-view-row-open .tree-view-expander b {
+        transform: rotate(135deg);
+    }
+    .tree-view-row-leaf .tree-view-expander {
+        visibility: hidden;
+    }
+    .tree-view-checkbox {
+        padding: 0 6px 0 4px;
+    }
+    .tree-view-label {
+        flex: 1;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
     }
-    .tree-select-loading {
-        padding-top: 5.7px;
-        padding-bottom: 5.7px;
+    /* Out of sight and out of the way, yet within reach of the Tab key. */
+    .tree-view-only {
+        position: absolute;
+        opacity: 0;
+        pointer-events: none;
+        flex-shrink: 0;
+        margin-left: 6px;
+        padding: 0 4px;
+        border-radius: 2px;
+        outline: none;
+        text-decoration: underline dotted;
+    }
+    .tree-view-row:hover .tree-view-only,
+    .tree-view-only:focus-visible {
+        position: static;
+        opacity: 1;
+        pointer-events: auto;
+    }
+    .tree-view-loading {
+        padding: 5px 0;
         opacity: 0.6;
     }
 }

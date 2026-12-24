@@ -44,6 +44,7 @@
     "The editor may respond to this combination too.": "De editor reageert mogelijk ook op deze combinatie.",
     "Use Ctrl, Alt or Cmd together with another key.": "Gebruik Ctrl, Alt of Cmd samen met een andere toets.",
     "Insert/Edit Citation": "Citaat Invoegen/Bewerken",
+    "Insert {count} Citations": "{count} citaten invoegen",
     "Cancel selection": "Selectie annuleren",
     "Refresh": "Vernieuwen",
     "Unlink citations": "Citaten ontkoppelen",

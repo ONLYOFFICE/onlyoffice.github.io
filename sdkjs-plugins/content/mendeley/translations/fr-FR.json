@@ -44,6 +44,7 @@
     "The editor may respond to this combination too.": "L'éditeur peut aussi réagir à cette combinaison.",
     "Use Ctrl, Alt or Cmd together with another key.": "Utilisez Ctrl, Alt ou Cmd avec une autre touche.",
     "Insert/Edit Citation": "Insérer/Modifier une Citation",
+    "Insert {count} Citations": "Insérer {count} citations",
     "Cancel selection": "Annuler la sélection",
     "Refresh": "Actualiser",
     "Unlink citations": "Dissocier les citations",

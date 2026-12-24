@@ -44,6 +44,7 @@
     "The editor may respond to this combination too.": "Edhe redaktori mund t'i përgjigjet këtij kombinimi.",
     "Use Ctrl, Alt or Cmd together with another key.": "Përdorni Ctrl, Alt ose Cmd bashkë me një tast tjetër.",
     "Insert/Edit Citation": "Shtoni/Modifikoni citimin",
+    "Insert {count} Citations": "Shtoni {count} citime",
     "Cancel selection": "Anuloni",
     "Refresh": "Rifresko",
     "Unlink citations": "Hiqni citimet",

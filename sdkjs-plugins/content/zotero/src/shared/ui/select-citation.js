@@ -103,6 +103,8 @@ function SelectCitationsComponent(
     }
     /** @type {LastSearch | null} */
     this._lastSearch = null;
+    /** @type {{name: string, path: string} | null} */
+    this._lastPlace = null;
     /** @type {Function[]} */
     this._subscribers = [];
     this._fShouldLoadMore = fShouldLoadMore;
@@ -154,6 +156,7 @@ SelectCitationsComponent.prototype.clearLibrary = function () {
     if (holder) holder.scrollTop = 0;
     this._priorityHolder = null;
     this._priorityEntries = [];
+    this._lastPlace = null;
     this._docsScroller.onscroll();
 };
 
@@ -176,41 +179,73 @@ SelectCitationsComponent.prototype.isNothingFoundShown = function () {
  * @returns {Promise<number>}
  */
 SelectCitationsComponent.prototype.displaySearchItems = function (res, err, lastSearch) {
-    const self = this;
-    var holder = this._docsHolder;
     this._lastSearch = lastSearch;
 
-    let numOfShown = 0;
-
     return new Promise((resolve, reject) => {
-        if (res && res.items && res.items.length > 0) {
-            const page = document.createElement("div");
-            /** @type {Array<SearchResultItem>} */
-            const usedItems = [];
-            for (let index = 0; index < res.items.length; index++) {
-                let item = res.items[index];
-                if (!item.title) {
-                    continue;
-                }
-                if (self._isUsedInDocument(item)) {
-                    usedItems.push(item);
-                } else {
-                    page.appendChild(self._buildDocElement(item));
-                }
-                numOfShown++;
-            }
-            if (holder && page.children.length) {
-                page.classList.add("page" + holder.children.length);
-                holder.appendChild(page);
-            }
-            self._addPriorityItems(usedItems);
-        } else if (err) {
+        const items = (res && res.items) || [];
+        if (items.length === 0 && err) {
             reject(err);
         }
-
-        this._docsScroller.onscroll();
-        resolve(numOfShown);
+        resolve(this.showItems(items, null));
     });
+};
+
+/**
+ * Adds a page of sources to the end of the list.
+ * @param {Array<SearchResultItem>} items
+ * @param {{name: string, path: string} | null} place - named above its
+ *  sources, once for the pages of it that follow one another; null for none.
+ *  The sources the document cites have a heading of their own then
+ * @returns {number} how many are shown
+ */
+SelectCitationsComponent.prototype.showItems = function (items, place) {
+    const self = this;
+    const holder = this._docsHolder;
+    const page = document.createElement("div");
+    /** @type {Array<SearchResultItem>} */
+    const usedItems = [];
+    let numOfShown = 0;
+    items.forEach(function (item) {
+        if (!item.title) {
+            return;
+        }
+        if (self._isUsedInDocument(item)) {
+            usedItems.push(item);
+        } else {
+            page.appendChild(self._buildDocElement(item));
+        }
+        numOfShown++;
+    });
+    if (holder && page.children.length) {
+        if (place && place !== this._lastPlace) {
+            page.insertBefore(this._buildHeading(place.name, place.path), page.firstChild);
+        }
+        this._lastPlace = place;
+        page.classList.add("page" + holder.children.length);
+        holder.appendChild(page);
+    }
+    this._addPriorityItems(usedItems, !!place);
+    this._docsScroller.onscroll();
+    return numOfShown;
+};
+
+/**
+ * @param {string} text
+ * @param {string} tooltip
+ * @returns {HTMLElement}
+ */
+SelectCitationsComponent.prototype._buildHeading = function (text, tooltip) {
+    const heading = document.createElement("div");
+    heading.className = "docs-heading truncate-text nowrap";
+    heading.textContent = text;
+    heading.title = tooltip;
+    return heading;
+};
+
+/** @returns {boolean} whether the list is on screen and not full */
+SelectCitationsComponent.prototype.hasRoom = function () {
+    const holder = this._docsHolder;
+    return !!holder && holder.clientHeight > 0 && holder.scrollHeight <= holder.clientHeight;
 };
 
 /**
@@ -271,8 +306,9 @@ SelectCitationsComponent.prototype._getAlphabeticalKey = function (item) {
  * pages keep arriving from the infinite scroll, so the block is re-sorted on
  * every addition instead of relying on insertion order.
  * @param {Array<SearchResultItem>} items
+ * @param {boolean} hasHeading - whether the block says what it is
  */
-SelectCitationsComponent.prototype._addPriorityItems = function (items) {
+SelectCitationsComponent.prototype._addPriorityItems = function (items, hasHeading) {
     const self = this;
     const holder = this._docsHolder;
     if (!items.length || !holder) {
@@ -281,6 +317,10 @@ SelectCitationsComponent.prototype._addPriorityItems = function (items) {
     if (!this._priorityHolder) {
         this._priorityHolder = document.createElement("div");
         this._priorityHolder.classList.add("docs-priority");
+        if (hasHeading) {
+            const text = translate("Cited in this document");
+            this._priorityHolder.appendChild(this._buildHeading(text, text));
+        }
     }
     const priorityHolder = this._priorityHolder;
     if (priorityHolder.parentNode !== holder) {
@@ -424,6 +464,12 @@ SelectCitationsComponent.prototype._buildDocElement = function (item) {
         }
     }
 
+    // The rest of the source works as its checkbox, which takes the focus
+    // when clicked too.
+    docInfo.onclick = function () {
+        checkInput.toggle();
+        check.focus();
+    };
     arrow.onclick = toggleItem;
     arrow.onkeydown = function (e) {
         if (e.key === "Enter" || e.key === " ") {
@@ -629,6 +675,7 @@ SelectCitationsComponent.prototype._checkDocsScroll = function (holder, thumb, b
         }
 
         if (
+            this._lastSearch &&
             !this._lastSearch.obj &&
             !this._lastSearch.text.trim() &&
             !this._lastSearch.groups.length
@@ -715,9 +762,11 @@ SelectCitationsComponent.prototype._initScrollBox = function (
         };
     };
 
-    document.body.addEventListener("resize", function () {
-        scroller.onscroll();
-    });
+    if (typeof ResizeObserver === "function") {
+        new ResizeObserver(function () {
+            scroller.onscroll();
+        }).observe(holder);
+    }
 
     return scroller;
 };

@@ -98,12 +98,185 @@ div::-moz-selection {
     padding: 10px 12px;
 }
 
+/** The categories and the sources ************ */
+#libraryBrowser {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+    height: 0;
+    /* The least its parts need: they would cover what is below otherwise. */
+    min-height: 233px;
+}
+
+#foundSources {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 145px;
+}
+
+.categories {
+    display: flex;
+    flex-direction: column;
+    /* As high as the tree needs, up to the height set by the user, which is
+       no less than the row and two lines of the tree. The default is a part of
+       the panel, not of the room left here: that shrinks when a source is
+       checked, and the list would jump under the pointer. */
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: max(76px, var(--pane-height, 27vh));
+    box-sizing: border-box;
+    .tree-view {
+        min-height: 0;
+        overflow-y: auto;
+        margin-top: 4px;
+        /* The browser's own scrollbar, with the look of .scrollThumb */
+        &::-webkit-scrollbar {
+            width: 8px;
+        }
+        &::-webkit-scrollbar-track {
+            background: none;
+        }
+        &::-webkit-scrollbar-thumb {
+            border-radius: 4px;
+            border: 2px solid transparent;
+            background: none;
+        }
+    }
+}
+
+.categories-header {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 8px;
+    user-select: none;
+}
+
+.categories-chips {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.categories-chip {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    /* Leaves the room for the number of the hidden ones. */
+    max-width: calc(100% - 34px);
+    height: 18px;
+    box-sizing: border-box;
+    padding-left: 6px;
+    border-radius: 2px;
+    & > span:first-child {
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+}
+
+.categories-chip-remove {
+    padding: 0 5px;
+    opacity: 0.6;
+    &:hover {
+        opacity: 1;
+    }
+}
+
+.pane-divider {
+    position: relative;
+    flex: 0 0 11px;
+    outline: none;
+    cursor: row-resize;
+    touch-action: none;
+    /* Three dots: tell that there is something to drag. */
+    &::before {
+        content: "";
+        position: absolute;
+        top: 4px;
+        left: calc(50% - 1.5px);
+        width: 3px;
+        height: 3px;
+        border-radius: 50%;
+        background: currentColor;
+        box-shadow:
+            -7px 0 currentColor,
+            7px 0 currentColor;
+        transition: color 0.2s ease;
+    }
+}
+
+/* Beside the sources, see below, the categories do not fold. */
+@media not all and (min-width: 520px) {
+    /* The line the tree ends with, above the dots. */
+    .categories + .pane-divider {
+        border-top-width: 1px;
+        border-top-style: solid;
+    }
+    #libraryBrowser.categories-collapsed {
+        min-height: 177px;
+        .categories {
+            flex: none;
+            margin-bottom: 8px;
+        }
+        .categories .tree-view,
+        .pane-divider {
+            display: none;
+        }
+    }
+}
+
+/* The panel is wide enough for the categories beside the sources: the tree
+   is always there and shows itself what is checked. */
+@media (min-width: 520px) {
+    #libraryBrowser {
+        flex-direction: row;
+        min-height: 145px;
+        .categories {
+            flex-basis: var(--pane-width, 210px);
+            min-width: 140px;
+            max-height: none;
+            .tree-view {
+                margin-top: 0;
+            }
+        }
+        .categories-header {
+            display: none;
+        }
+        #foundSources {
+            min-width: 240px;
+        }
+        .pane-divider {
+            cursor: col-resize;
+            &::before {
+                top: calc(50% - 1.5px);
+                left: 4px;
+                box-shadow:
+                    0 -7px currentColor,
+                    0 7px currentColor;
+            }
+        }
+    }
+}
+
+.docs-heading {
+    margin-top: 10px;
+    padding-bottom: 2px;
+    font-weight: bold;
+}
+#docsHolder > div:first-child > .docs-heading {
+    margin-top: 0;
+}
+
 #docsWrapper {
     display: flex;
     flex-direction: row;
     overflow-y: hidden;
-    margin-top: 17px;
-    min-height: 133px;
+    margin-top: 8px;
+    min-height: 113px;
 }
 
 #docsHolder {
@@ -111,19 +284,40 @@ div::-moz-selection {
     height: 100%;
     overflow-x: hidden;
 }
-#nothingFound {
+#nothingFound,
+#nothingChosen {
     margin: auto;
+    padding: 0 12px;
     text-align: center;
-    justify-content: center;
+}
+#nothingChosen {
+    display: none;
+}
+.categories-empty #nothingChosen {
+    display: block;
+}
+/* The message has the room of the list to itself. */
+#nothingFound:not(.hidden) ~ #docsHolder,
+.categories-empty #docsHolder,
+.categories-empty #nothingFound {
+    display: none;
 }
 
 #selectedWrapper:not(.hidden) {
     display: flex;
-    flex-direction: row;
+    flex-direction: column;
+    /* The divider and a line of sources. */
+    min-height: 29px;
+    overflow-y: hidden;
+}
+
+#selectedList {
+    display: flex;
+    /* As high as what is in it, up to the height set by the user. */
+    --pane-least-height: 50px;
+    max-height: max(var(--pane-least-height), min(var(--pane-height, 30vh), 30vh));
     overflow-y: hidden;
     font-size: 10px;
-    max-height: 50px;
-    margin-top: 14px;
 }
 
 #selectedHolder {
@@ -138,26 +332,9 @@ div::-moz-selection {
     margin-top: 10px;
 }
 
-#searchWrapper {
-    display: flex;
-    gap: 4px;
-    justify-content: space-between;
-    position: relative;
-    margin-top: 13px;
-    .selectbox-container {
-        position: absolute;
-    }
-    .selectbox-container .selectbox-header {
-        opacity: 0;
-    }
-}
-
 .controls-holder {
     padding-top: 4px;
     overflow-y: visible;
-    & > .custom-button-container {
-        width: 100%;
-    }
     button {
         margin-top: 8px;
     }

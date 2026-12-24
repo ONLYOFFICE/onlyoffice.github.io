@@ -44,6 +44,7 @@
     "The editor may respond to this combination too.": "И уређивач може да реагује на ову комбинацију.",
     "Use Ctrl, Alt or Cmd together with another key.": "Користите Ctrl, Alt или Cmd заједно са другим тастером.",
     "Insert/Edit Citation": "Убаци/измени цитат",
+    "Insert {count} Citations": "Убаци цитате ({count})",
     "Cancel selection": "Откажи избор",
     "Refresh": "Освежи",
     "Unlink citations": "Откажи цитате",

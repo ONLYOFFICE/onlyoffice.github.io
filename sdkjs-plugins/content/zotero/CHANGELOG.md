@@ -127,3 +127,11 @@
 * Add "Keyboard shortcut for citations" to the settings, none by default: with the cursor in a citation it opens the citation for editing, elsewhere it opens the panel with the cursor in the search field.
 * DOIs in the bibliography are links to https://doi.org/, in the document's hyperlink style, as in Word.
 * Add "Link citations to the bibliography" to the settings, off by default: each source in a citation is a link to its entry in the bibliography. The citations keep their look, and turning the option off removes the links.
+* Browse your libraries by collections: the libraries and their collections are a tree above the list of sources, in place of the filter beside the search field. Check a library or a collection, or several, to see its sources sorted by author, with no search needed; "Only" beside a name unchecks all others. The search looks in what is checked, and the cross in the search field clears it.
+* A click on the title of a source checks it, as one on its author does.
+* With several libraries or collections checked, the list names the one each part of it is from. The sources the document already cites stay first, under a heading of their own.
+* The row above the tree names what is checked, each with a cross to uncheck it; the button at its end shows and hides the tree. In a wide panel the tree stands beside the list, always there and without the row.
+* The tree and the selected sources take the room they need, up to a height that is set by dragging the three dots between the tree and the list, or those above the selected sources once these take three lines. Dragged up to the row above the tree, the dots hide the tree.
+* "Refresh" is an icon beside "Insert Bibliography", which leaves more room for the list.
+* Fix the insert button not telling how many sources are selected when there are several.
+* "Insert/Edit Citation" works with no source selected while the cursor is in a citation: it opens the citation for editing.
