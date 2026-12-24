@@ -120,7 +120,7 @@ export function makeService(options) {
         getIncludeUrlForPaperArticles: () => true,
         getLastUsedFormat: () => options.format,
         getLastUsedNotesStyle: () => "footnotes",
-        isLastUsedStyleContainBibliography: () => true,
+        isLastUsedStyleContainBibliography: () => readStyle(styleInUse).includes("<bibliography"),
         getStyle: async (/** @type {string} */ id, bSave = true) => {
             const style = options.getStyle ? await options.getStyle(id) : { content: readStyle(id) };
             if (bSave) styleInUse = id;

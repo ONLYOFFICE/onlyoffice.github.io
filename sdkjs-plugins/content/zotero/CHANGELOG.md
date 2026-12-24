@@ -140,3 +140,4 @@
 * Fix editing a copy of a citation: the changes, or the sources added, went to the original.
 * Fix documents open at the same time sharing the style: with another style chosen in one, Refresh failed in the others or gave them that style.
 * Fix sources cited with Zotero in Word: one cited again with the plugin, or in Word on another computer, was listed twice, such as 2020a and 2020b, and two different ones could turn into one.
+* Fix a style without a bibliography, such as "Chicago Manual of Style (notes without bibliography)": Refresh failed, and the citations in the text kept the old style. "{Bibliography}" now stands in its place, as with Zotero in Word, until a style with a bibliography is chosen.

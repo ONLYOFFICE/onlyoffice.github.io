@@ -215,6 +215,40 @@ describe("bibliography", () => {
     });
 });
 
+describe("a style without a bibliography", () => {
+    it("updates the citations and keeps the place of the bibliography", async () => {
+        const { service, doc } = makeService({
+            styleId: "no-bibliography",
+            format: "author-date",
+            fields: [citationField("1", "c1", [alpha], "(Alpha, 2020)"), bibliographyField("9")],
+        });
+        // Emptied by the document each time a bibliography is written.
+        window.Asc.scope.bibStyle = null;
+
+        await service.updateCslItems(true);
+
+        expect(doc.written.map((field) => [field.FieldId, field.Content])).toEqual([
+            ["1", "[First Book]"],
+            ["9", "{Bibliography}"],
+        ]);
+        // Without it the document stops halfway, the old bibliography removed.
+        expect(window.Asc.scope.bibStyle).toEqual({});
+        expect(window.__shownWindows).toHaveLength(1);
+    });
+
+    it("puts no bibliography where there was none", async () => {
+        const { service, doc } = makeService({
+            styleId: "no-bibliography",
+            format: "author-date",
+            fields: [citationField("1", "c1", [alpha])],
+        });
+
+        await expect(service.insertBibliography()).rejects.toMatch("does not describe the bibliography");
+
+        expect(doc.written).toEqual([]);
+    });
+});
+
 describe("a document whose citations cannot be read", () => {
     it("keeps its bibliography rather than emptying it", async () => {
         const { service, doc } = makeService({

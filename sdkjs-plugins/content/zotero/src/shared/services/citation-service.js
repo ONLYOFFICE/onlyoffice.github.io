@@ -72,6 +72,8 @@ import { translate } from "./translate-service";
  */
 
 const BIBLIOGRAPHY_PLACEHOLDER = "Please insert some citation into the document.";
+/** In place of the bibliography under a style without one, as Zotero in Word has it. */
+const NO_BIBLIOGRAPHY_PLACEHOLDER = "{Bibliography}";
 
 /**
  * What a reference plugin does with the citations of a document: reads them
@@ -731,11 +733,11 @@ class CitationService {
         } catch (e) {
             if (false === this.#cslStylesManager.isLastUsedStyleContainBibliography()) {
                 this.showWarningMessage("Style does not describe the bibliography");
-            } else {
-                console.error(e);
-                throw "Failed to apply this style.";
+                Asc.scope.bibStyle = {};
+                return NO_BIBLIOGRAPHY_PLACEHOLDER;
             }
-            return "";
+            console.error(e);
+            throw "Failed to apply this style.";
         }
     }
 

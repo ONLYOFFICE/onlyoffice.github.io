@@ -76,3 +76,4 @@
 * Fix a citation losing a source it names twice, such as for two pages: Refresh and the "Edit citation" window kept only the last one.
 * Fix editing a copy of a citation: the changes, or the sources added, went to the original.
 * Fix documents open at the same time sharing the style: with another style chosen in one, Refresh failed in the others or gave them that style.
+* Fix a style without a bibliography, such as "Chicago Manual of Style (notes without bibliography)": an empty bibliography was left in the document, not to be seen. "{Bibliography}" now stands in its place, as with Zotero in Word, until a style with a bibliography is chosen.
