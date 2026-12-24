@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const CONTENT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 
@@ -53,6 +53,22 @@ function fakeSection() {
 
 function fakeRouter() {
     return { openMain: vi.fn(), openSettings: vi.fn() };
+}
+
+/** Answers with the files of the plugin, and with no list of styles. */
+function serveResources() {
+    vi.stubGlobal("fetch", async (/** @type {string} */ url) => {
+        const name = String(url).split("/").pop() || "";
+        if (name === "styles.json") return new Response("[]");
+        if (/^locales-/.test(name)) return new Response(readResource("locales/" + name));
+        if (/abbreviations/.test(name)) return new Response(readResource("abbreviations/" + name));
+        return new Response(readResource("styles/" + name.replace(/\.csl$/, "") + ".csl"));
+    });
+}
+
+/** @param {string} path */
+function readResource(path) {
+    return readFileSync(resolve(CONTENT, "zotero/resources/csl", path), "utf8");
 }
 
 /** @param {string} id */
@@ -123,6 +139,67 @@ describe.each(["zotero", "mendeley"])("SettingsPage in the %s layout", (plugin) 
         const page = new SettingsPage(fakeRouter(), "display-none", KEYS);
 
         expect(page.getLastUsedStyleId()).toBe("apa");
+    });
+});
+
+describe("the preview and the options of the style", () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+        localStorage.clear();
+    });
+
+    /** @param {string} id */
+    const isShown = (id) => !button(id).classList.contains("display-none") && !button(id).classList.contains("hidden");
+
+    /** @param {string} style */
+    async function startWith(style) {
+        serveResources();
+        localStorage.setItem("testStyleId", style);
+        const SettingsPage = await loadPage("zotero");
+        const engine = vi.spyOn(/** @type {any} */ (globalThis).CSL, "Engine");
+        const page = new SettingsPage(fakeRouter(), "hidden", KEYS);
+        await page.init();
+        return { page, engine };
+    }
+
+    it("are not worked out until the page is opened", async () => {
+        // Seconds for a large style, with the editor standing still.
+        const { page, engine } = await startWith("nature");
+        await page.loadSavedSettings();
+        expect(engine).not.toHaveBeenCalled();
+
+        page.show();
+        expect(engine).toHaveBeenCalledTimes(1);
+        expect(button("previewWrapper").textContent).toContain("Giannis");
+        expect(isShown("previewWrapper")).toBe(true);
+        expect(isShown("abbreviateJournalTitlesWrapper")).toBe(true);
+        expect(isShown("includeUrlWrapper")).toBe(false);
+    });
+
+    it("follow the style chosen on the page", async () => {
+        const { page, engine } = await startWith("nature");
+        page.show();
+
+        await page._onStyleChange("american-anthropological-association", true);
+
+        expect(engine).toHaveBeenCalledTimes(2);
+        expect(isShown("abbreviateJournalTitlesWrapper")).toBe(false);
+        expect(isShown("includeUrlWrapper")).toBe(true);
+    });
+
+    it("are of the style in use when the page is opened again", async () => {
+        const { page } = await startWith("nature");
+        page.show();
+        const preview = button("previewWrapper").innerHTML;
+        localStorage.setItem("testStyleId", "ieee");
+        page.getStyleManager()._loadSettings();
+        await page.loadSavedSettings();
+
+        page.show();
+
+        expect(button("previewWrapper").textContent).toContain("Giannis");
+        expect(button("previewWrapper").innerHTML).not.toBe(preview);
     });
 });
 
