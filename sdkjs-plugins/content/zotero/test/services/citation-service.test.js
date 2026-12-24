@@ -476,6 +476,61 @@ describe("styles", () => {
     });
 });
 
+describe("sources cited with Zotero in Word", () => {
+    /**
+     * The source as Zotero in Word writes it: with an id of that computer.
+     * @param {{id: string, uris: Array<string>, itemData: Object}} source
+     * @param {number | string} id
+     */
+    const inWord = (source, id) => ({ ...source, id: id, itemData: { ...source.itemData, id: id } });
+    const bibliography = bibliographyField("9");
+    /**
+     * @param {Array<Object>} written
+     * @param {string} fieldId
+     */
+    const textOf = (written, fieldId) => {
+        const element = document.createElement("div");
+        element.innerHTML = written.find((field) => field.FieldId === fieldId).Content;
+        return element.textContent;
+    };
+
+    it.each([
+        ["with the plugin", inWord(alpha, 12), alpha],
+        ["in Word on another computer", inWord(alpha, 12), inWord(alpha, 77)],
+        ["in Word where the library does not have it", inWord(alpha, "a8zDCWkA/VRxkGzMU"), alpha],
+    ])("are one source when cited again %s", async (_where, first, second) => {
+        const { service, doc } = makeService({
+            styleId: "apa",
+            format: "author-date",
+            fields: [citationField("1", "c1", [first]), citationField("2", "c2", [second]), bibliography],
+        });
+
+        await service.updateCslItems(true);
+
+        expect(textOf(doc.written, "1")).toBe("(Alpha, 2020)");
+        expect(textOf(doc.written, "2")).toBe("(Alpha, 2020)");
+        expect(textOf(doc.written, "9").match(/First Book/g)).toHaveLength(1);
+    });
+
+    it("are two sources when two computers gave them one number", async () => {
+        const { service, doc } = makeService({
+            styleId: "apa",
+            format: "author-date",
+            fields: [
+                citationField("1", "c1", [inWord(alpha, 12)]),
+                citationField("2", "c2", [inWord(beta, 12)]),
+                bibliography,
+            ],
+        });
+
+        await service.updateCslItems(true);
+
+        expect(textOf(doc.written, "1")).toBe("(Alpha, 2020)");
+        expect(textOf(doc.written, "2")).toBe("(Beta, 2020)");
+        expect(textOf(doc.written, "9")).toMatch(/First Book.*Second Book/s);
+    });
+});
+
 describe("the style of a document from Word", () => {
     /** @param {string} styleId */
     const prefs = (styleId) =>

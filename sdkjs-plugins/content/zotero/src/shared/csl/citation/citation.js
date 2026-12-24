@@ -136,14 +136,13 @@ class CSLCitation {
             /** @type {CitationItem} */ item
         ) {
             let id = item.id;
+
+            if (typeof id === "number" || String(id).indexOf("/") !== -1) {
+                id = self.#extractIdFromWord365Citation(item);
+            }
             // Not looked up by its id: a source may be cited twice, each
             // time with a page of its own.
             const citationItem = new CitationItem(id);
-
-            if (typeof id === "number") {
-                // Word 365 or wps
-                id = self.#extractIdFromWord365Citation(item);
-            }
 
             citationItem.fillFromObject(item);
 
