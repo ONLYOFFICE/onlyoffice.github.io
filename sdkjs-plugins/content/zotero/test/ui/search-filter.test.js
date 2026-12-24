@@ -10,7 +10,8 @@ const onChange = vi.fn();
 const onSearch = vi.fn();
 
 beforeEach(() => {
-    document.body.innerHTML = "<div id='libraryBrowser'><input id='searchField'></div>";
+    localStorage.clear();
+    document.body.innerHTML = "<div id='libraryBrowser'><input id='searchField'><button id='searchTagsBtn'></button></div>";
     field = /** @type {HTMLInputElement} */ (document.getElementById("searchField"));
     filter = new SearchFilterComponents(async () => []);
     filter.addGroups([]);
@@ -53,5 +54,30 @@ describe("SearchFilterComponents", () => {
         expect(onSearch).toHaveBeenCalledTimes(1);
         expect(cross().style.display).toBe("none");
         expect(document.activeElement).toBe(field);
+    });
+
+    it("searches by tags too while the button is pressed, and remembers it", () => {
+        const button = /** @type {HTMLElement} */ (document.getElementById("searchTagsBtn"));
+        expect(filter.isTagSearchOn()).toBe(false);
+        expect(button.getAttribute("aria-pressed")).toBe("false");
+        type("study");
+        onChange.mockClear();
+
+        // Pressed, it leaves the focus in the field: one search, not two.
+        expect(button.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }))).toBe(false);
+        onSearch.mockImplementationOnce(() => expect(filter.isTagSearchOn()).toBe(true));
+        button.click();
+        expect(onSearch).toHaveBeenCalledTimes(1);
+        expect(onChange).toHaveBeenCalledTimes(1);
+        expect(button.getAttribute("aria-pressed")).toBe("true");
+        expect(field.placeholder).toBe("Search by author, title, year or tag");
+
+        button.dispatchEvent(new Event("mouseenter"));
+        expect(onSearch).toHaveBeenCalledTimes(1);
+        expect(localStorage.getItem("zoteroSearchTags")).toBe("true");
+
+        button.click();
+        expect(filter.isTagSearchOn()).toBe(false);
+        expect(field.placeholder).toBe("Search by author, title or year");
     });
 });

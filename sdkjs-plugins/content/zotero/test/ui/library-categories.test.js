@@ -147,7 +147,8 @@ describe("LibraryCategories", () => {
 
         expect(await placesOf(categories)).toEqual(["7:*"]);
         expect(onChange).toHaveBeenCalledTimes(1);
-        expect(box.classList.contains("categories-collapsed")).toBe(false);
+        // It does not open the tree.
+        expect(box.classList.contains("categories-collapsed")).toBe(true);
     });
 
     it("asks for nothing until the libraries are known", () => {
@@ -172,7 +173,7 @@ describe("LibraryCategories", () => {
         expect(box.classList.contains("categories-empty")).toBe(false);
     });
 
-    it("folds by the button, pressed while the tree is there, and stays so the next time", () => {
+    it("opens by the button, pressed while the tree is there, and stays so the next time", () => {
         const button = () => /** @type {HTMLButtonElement} */ (box.querySelector(".categories-header button"));
         const isFolded = () => {
             const bFolded = box.classList.contains("categories-collapsed");
@@ -180,14 +181,20 @@ describe("LibraryCategories", () => {
             expect(button().getAttribute("aria-pressed")).toBe(String(!bFolded));
             return bFolded;
         };
+        const reopen = () => {
+            box.className = "";
+            box.innerHTML = "";
+            return makeCategories();
+        };
         makeCategories();
+        expect(isFolded()).toBe(true);
+        button().click();
+        expect(isFolded()).toBe(false);
+
+        reopen();
         expect(isFolded()).toBe(false);
         button().click();
-        expect(isFolded()).toBe(true);
-
-        box.className = "";
-        box.innerHTML = "";
-        const categories = makeCategories();
+        const categories = reopen();
         expect(isFolded()).toBe(true);
         categories.open();
         expect(isFolded()).toBe(false);

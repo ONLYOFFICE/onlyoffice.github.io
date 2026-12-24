@@ -34,14 +34,21 @@
 
 /// <reference path="../zotero/types.js" />
 
-import { InputField } from "@shared/components";
+import { Button, InputField } from "@shared/components";
+import { translate } from "@shared/services/translate-service";
 import { LibraryCategories } from "./library-categories";
 
 /** @typedef {import("./library-categories").LibraryPlace} LibraryPlace */
 
-/** The search field and the choice of where to search. */
+const TAG_SEARCH_KEY = "zoteroSearchTags";
+
+/**
+ * The search field with the button to search by tags too, and the choice of
+ * where to search.
+ */
 class SearchFilterComponents {
     #searchField;
+    #tagsButton;
     #categories;
 
     /**
@@ -58,6 +65,15 @@ class SearchFilterComponents {
             autofocus: true,
             showClear: true,
         });
+        const tagsButton = /** @type {HTMLButtonElement} */ (document.getElementById("searchTagsBtn"));
+        this.#tagsButton = new Button(tagsButton, { variant: "secondary-icon", size: "small" });
+        // The focus stays in the field: leaving it would start a search.
+        tagsButton.addEventListener("mousedown", (e) => e.preventDefault());
+        this.#onTagsClick(() => {
+            localStorage.setItem(TAG_SEARCH_KEY, String(!this.isTagSearchOn()));
+            this.#showTagSearch();
+        });
+        this.#showTagSearch();
         this.#categories = new LibraryCategories(browser, loadCollections);
     }
 
@@ -77,6 +93,27 @@ class SearchFilterComponents {
     /** Shows the names in the language of the editor, once it is there. */
     translate() {
         this.#categories.translate();
+        this.#showTagSearch();
+    }
+
+    /** @returns {boolean} whether to look for the text among the tags too */
+    isTagSearchOn() {
+        return localStorage.getItem(TAG_SEARCH_KEY) === "true";
+    }
+
+    #showTagSearch() {
+        const isOn = this.isTagSearchOn();
+        this.#tagsButton.setPressed(isOn);
+        this.#searchField.setPlaceholder(
+            translate(isOn ? "Search by author, title, year or tag" : "Search by author, title or year"),
+        );
+    }
+
+    /** @param {() => void} callback */
+    #onTagsClick(callback) {
+        this.#tagsButton.subscribe((/** @type {{type: string}} */ e) => {
+            if (e.type === "button:click") callback();
+        });
     }
 
     /** @returns {string} */
@@ -99,6 +136,7 @@ class SearchFilterComponents {
             // The latter is sent when the field is cleared.
             if (e.type === "inputfield:input" || e.type === "inputfield:change") callback();
         });
+        this.#onTagsClick(callback);
         this.#categories.subscribe(callback);
     }
 
@@ -123,6 +161,7 @@ class SearchFilterComponents {
             }
             callback();
         });
+        this.#onTagsClick(callback);
         this.#categories.subscribe(callback);
     }
 }

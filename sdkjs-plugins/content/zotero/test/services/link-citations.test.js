@@ -64,6 +64,22 @@ describe("updateCitationLinks", () => {
         expect(parts).toEqual([[["BETA", "[1]"]], [["BETA", "[1]"], ["ALPHA", "[2]"]]]);
     });
 
+    it.each([
+        ["apa", "author-date"],
+        ["ieee", "numeric"],
+        ["chicago-notes-bibliography", "note"],
+    ])("tells a source cited twice in a citation: %s", async (styleId, format) => {
+        const { parts } = await linked(styleId, /** @type {"numeric"|"note"|"author-date"} */ (format), [
+            citationField("1", "c1", [
+                Object.assign({}, alpha, { locator: "5", label: "page" }),
+                Object.assign({}, alpha, { locator: "30", label: "page" }),
+            ]),
+        ]);
+        expect(parts[0].map((/** @type {any} */ s) => s[0])).toEqual(["ALPHA", "ALPHA"]);
+        expect(parts[0][0][1]).toContain("5");
+        expect(parts[0][1][1]).toContain("30");
+    });
+
     it("tells the sources of notes, a short form included", async () => {
         const { parts } = await linked("chicago-notes-bibliography", "note", [
             citationField("1", "c1", [alpha]),

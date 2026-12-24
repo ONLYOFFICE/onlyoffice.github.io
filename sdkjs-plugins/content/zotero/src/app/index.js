@@ -168,6 +168,7 @@ import "../styles.css";
         sdk = new ZoteroSdk();
         sourceSearch = new SourceSearch(sdk, selectCitation, {
             getUsedItemKeys: getUsedItemKeys,
+            isTagSearchOn: () => searchFilter.isTagSearchOn(),
             onLoading: (isLoading) => (isLoading ? libLoader.show() : libLoader.hide()),
             onError: (error) => showError(translate(error.message)),
         });

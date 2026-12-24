@@ -118,6 +118,28 @@ describe.each(["zotero", "mendeley"])("SelectCitationsComponent in the %s layout
         expect(lines()).toEqual(["-", "-"]);
     });
 
+    it("keeps a block above the rest, below what the document cites", () => {
+        loadLayout(plugin);
+        const list = new SelectCitationsComponent("display-none", () => {}, () => false);
+        const place = { name: "Beta", path: "My Library / Beta" };
+        const lines = () => Array.from(document.querySelectorAll("#docsHolder .docs-heading, #docsHolder .doc")).map((el) =>
+            el.classList.contains("doc") ? "-" : el.textContent,
+        );
+        list.setUsedItemKeys(new Set(["B2"]));
+
+        list.showItems([item("A1", "Adams", "Alpha")], place);
+        expect(list.showItemsOnTop([], "Tagged")).toBe(0);
+        expect(lines()).toEqual(["Beta", "-"]);
+
+        expect(list.showItemsOnTop([item("B2", "Brown", "Beta"), item("C3", "Clark", "Gamma")], "Tagged")).toBe(2);
+        list.showItemsOnTop([item("D4", "Davis", "Delta")], "Tagged");
+        expect(lines()).toEqual(["Cited in this document", "-", "Tagged", "-", "-", "Beta", "-"]);
+
+        list.clearLibrary();
+        list.showItemsOnTop([item("C3", "Clark", "Gamma")], "Tagged");
+        expect(lines()).toEqual(["Tagged", "-"]);
+    });
+
     it("tells whether it says that nothing was found", async () => {
         loadLayout(plugin);
         // The class both plugins hide elements with, as the layout starts.

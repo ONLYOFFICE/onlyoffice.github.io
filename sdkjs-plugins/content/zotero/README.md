@@ -6,7 +6,7 @@ The plugin is pre-installed in ONLYOFFICE Workspace (both Enterprise and Communi
 
 ## How to use
 
-1. Search references by author, title or year.
+1. Search references by author, title or year. To find them by tags too, press the button with a tag beside the search field.
 
 2. Among search results, choose ones you want to add to your document.
 

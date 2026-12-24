@@ -332,7 +332,7 @@ ZoteroSdk.prototype._parseResponse = function (promise, id, signal) {
  * plugin without headers, so there is no Link to follow: a full page stands
  * for "there may be more"
  * @param {string} path - of the items to search, see _getListPath
- * @param {{format: "csljson"|"json", q?: string, itemKey?: string, itemType?: string, sort?: string}} queryParams
+ * @param {{format: "csljson"|"json", q?: string, tag?: string, include?: string, itemKey?: string, itemType?: string, sort?: string}} queryParams
  * @param {number|string} id
  * @param {number} start
  * @returns {Promise<SearchResult>}
@@ -348,6 +348,8 @@ ZoteroSdk.prototype._getDesktopSearchPage = function (path, queryParams, id, sta
         start: String(start),
     };
     if (queryParams.q) pageParams.q = queryParams.q;
+    if (queryParams.tag) pageParams.tag = queryParams.tag;
+    if (queryParams.include) pageParams.include = queryParams.include;
     if (queryParams.itemType) pageParams.itemType = queryParams.itemType;
     if (queryParams.sort) pageParams.sort = queryParams.sort;
     if (withCsl) {
@@ -591,6 +593,68 @@ ZoteroSdk.prototype.browseItems = function (
     search,
     signal
 ) {
+    return this._browse(groupId, collectionKey, search ? { q: search } : {}, signal);
+};
+
+/**
+ * What has a tag in a library, or in some collections of it, sorted by the
+ * author. Zotero compares the whole tag, in any letter case.
+ * @param {number|string|null} groupId - null for the user library
+ * @param {Array<string>} collectionKeys - empty for the whole library
+ * @param {string} tag
+ * @param {AbortSignal} [signal] - cancels the request and its further pages
+ * @returns {Promise<SearchResult>}
+ */
+ZoteroSdk.prototype.browseTaggedItems = function (
+    groupId,
+    collectionKeys,
+    tag,
+    signal
+) {
+    // A hyphen in front would ask for the items without the tag.
+    const exactTag = tag.replace(/^-/, "\\-");
+    if (collectionKeys.length < 2) {
+        return this._browse(groupId, collectionKeys[0] || null, { tag: exactTag }, signal);
+    }
+    // A request is for one collection: those of several are picked here, out
+    // of the whole library, instead of asking for each.
+    return this._browse(
+        groupId,
+        null,
+        { tag: exactTag, format: "json", include: "csljson,data", limit: "100" },
+        signal
+    ).then((/** @type {SearchResult} */ page) => this._pickFromCollections(page, collectionKeys));
+};
+
+/**
+ * @param {SearchResult} page - of API items with their CSL and data
+ * @param {Array<string>} collectionKeys
+ * @returns {Promise<SearchResult>} the CSL items of these collections; a page
+ *  without any gives way to the next one
+ */
+ZoteroSdk.prototype._pickFromCollections = async function (page, collectionKeys) {
+    const openNext = page.next;
+    const next = openNext && (async () => this._pickFromCollections(await openNext(), collectionKeys));
+    const items = page.items
+        .filter((/** @type {any} */ item) =>
+            // Notes come without the field.
+            (item.data.collections || []).some((/** @type {string} */ key) => collectionKeys.includes(key))
+        )
+        .map((/** @type {any} */ item) =>
+            this._parseIncludedCsl(item.csljson) || this._convertJsonToCsl(item)
+        );
+    return !items.length && next ? next() : { ...page, items: items, next: next };
+};
+
+/**
+ * @param {number|string|null} groupId
+ * @param {string|null} collectionKey
+ * @param {{q?: string, tag?: string, format?: "csljson"|"json", include?: string, limit?: string}} params - which
+ *  items to ask for, and in what form
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<SearchResult>}
+ */
+ZoteroSdk.prototype._browse = function (groupId, collectionKey, params, signal) {
     const id = groupId || this._userId;
     const place = collectionKey
         ? "/" + this.API_PATHS.COLLECTIONS + "/" + collectionKey
@@ -598,15 +662,12 @@ ZoteroSdk.prototype.browseItems = function (
     const path = this._getListPath(
         this._getLibraryPath(groupId) + place + "/" + this.API_PATHS.ITEMS
     );
-    /** @type {{format: "csljson"|"json", q?: string, itemType?: string, sort?: string}} */
     const queryParams = {
         format: this.DEFAULT_FORMAT,
         itemType: "-attachment", // as in getItems
         sort: "creator",
+        ...params,
     };
-    if (search) {
-        queryParams.q = search;
-    }
     if (!this._isOnlineAvailable) {
         return this._getDesktopSearchPage(path, queryParams, id, 0);
     }

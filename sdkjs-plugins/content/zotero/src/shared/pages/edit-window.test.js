@@ -124,6 +124,50 @@ describe("the citation editing window", () => {
         expect(save().properties.unsorted).toBe(true);
     });
 
+    describe("with a source cited twice", () => {
+        beforeEach(() =>
+            open({
+                citationID: "c1",
+                citationItems: ["5", "30"].map((locator) => ({
+                    id: "A1",
+                    itemData: { title: "Alpha", type: "book" },
+                    label: "page",
+                    locator: locator,
+                })),
+                properties: { noteIndex: 0 },
+            }),
+        );
+        const forms = () => Array.from(document.querySelectorAll(".container form"));
+        const savedLocators = () => save()?.citationItems.map((/** @type {any} */ item) => item.locator);
+
+        it("reports no change when saved as it was", () => {
+            expect(save()).toBeNull();
+        });
+
+        it("saves the locator of each", () => {
+            const input = /** @type {HTMLInputElement} */ (forms()[1].querySelector("input[type=text]"));
+            input.value = "31";
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+
+            expect(savedLocators()).toEqual(["5", "31"]);
+        });
+
+        it("removes the one asked to", () => {
+            /** @type {HTMLElement} */ (forms()[1].querySelector(".message-close")).click();
+
+            expect(savedLocators()).toEqual(["5"]);
+        });
+
+        it("saves the order they are dragged into", () => {
+            const second = /** @type {HTMLElement} */ (forms()[1].querySelector(".form-header"));
+            second.dispatchEvent(new MouseEvent("mousedown", { button: 0, clientY: 150, bubbles: true }));
+            document.dispatchEvent(new MouseEvent("mousemove", { buttons: 1, clientY: 60 }));
+            document.dispatchEvent(new MouseEvent("mouseup"));
+
+            expect(savedLocators()).toEqual(["30", "5"]);
+        });
+    });
+
     it("reports a new locator, keeping the label the window showed out of the data", async () => {
         await open(citation());
         const input = /** @type {HTMLInputElement} */ (

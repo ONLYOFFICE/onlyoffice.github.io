@@ -72,6 +72,8 @@ function SelectCitationsComponent(
     this._priorityHolder = null;
     /** @type {Array<{key: string, element: HTMLElement}>} */
     this._priorityEntries = [];
+    /** @type {HTMLElement|null} see showItemsOnTop */
+    this._topHolder = null;
 
     this._cancelSelectBtn = document.getElementById("cancelSelectBtn");
 
@@ -156,6 +158,7 @@ SelectCitationsComponent.prototype.clearLibrary = function () {
     if (holder) holder.scrollTop = 0;
     this._priorityHolder = null;
     this._priorityEntries = [];
+    this._topHolder = null;
     this._lastPlace = null;
     this._docsScroller.onscroll();
 };
@@ -199,9 +202,54 @@ SelectCitationsComponent.prototype.displaySearchItems = function (res, err, last
  * @returns {number} how many are shown
  */
 SelectCitationsComponent.prototype.showItems = function (items, place) {
-    const self = this;
     const holder = this._docsHolder;
     const page = document.createElement("div");
+    const numOfShown = this._fillBlock(page, items, !!place);
+    if (holder && page.children.length) {
+        if (place && place !== this._lastPlace) {
+            page.insertBefore(this._buildHeading(place.name, place.path), page.firstChild);
+        }
+        this._lastPlace = place;
+        page.classList.add("page" + holder.children.length);
+        holder.appendChild(page);
+    }
+    this._docsScroller.onscroll();
+    return numOfShown;
+};
+
+/**
+ * Adds sources to a block of their own above the rest of the list, only
+ * those the document cites are higher.
+ * @param {Array<SearchResultItem>} items
+ * @param {string} heading - of the block
+ * @returns {number} how many are shown
+ */
+SelectCitationsComponent.prototype.showItemsOnTop = function (items, heading) {
+    const holder = this._docsHolder;
+    const block = this._topHolder || document.createElement("div");
+    const numOfShown = this._fillBlock(block, items, true);
+    if (holder && !this._topHolder && block.children.length) {
+        block.insertBefore(this._buildHeading(heading, heading), block.firstChild);
+        holder.insertBefore(
+            block,
+            this._priorityHolder ? this._priorityHolder.nextSibling : holder.firstChild
+        );
+        this._topHolder = block;
+    }
+    this._docsScroller.onscroll();
+    return numOfShown;
+};
+
+/**
+ * Adds sources to a block of the list, but those the document cites to
+ * theirs.
+ * @param {HTMLElement} block
+ * @param {Array<SearchResultItem>} items
+ * @param {boolean} hasHeadings - whether the blocks say what they are
+ * @returns {number} how many are added
+ */
+SelectCitationsComponent.prototype._fillBlock = function (block, items, hasHeadings) {
+    const self = this;
     /** @type {Array<SearchResultItem>} */
     const usedItems = [];
     let numOfShown = 0;
@@ -212,20 +260,11 @@ SelectCitationsComponent.prototype.showItems = function (items, place) {
         if (self._isUsedInDocument(item)) {
             usedItems.push(item);
         } else {
-            page.appendChild(self._buildDocElement(item));
+            block.appendChild(self._buildDocElement(item));
         }
         numOfShown++;
     });
-    if (holder && page.children.length) {
-        if (place && place !== this._lastPlace) {
-            page.insertBefore(this._buildHeading(place.name, place.path), page.firstChild);
-        }
-        this._lastPlace = place;
-        page.classList.add("page" + holder.children.length);
-        holder.appendChild(page);
-    }
-    this._addPriorityItems(usedItems, !!place);
-    this._docsScroller.onscroll();
+    this._addPriorityItems(usedItems, hasHeadings);
     return numOfShown;
 };
 

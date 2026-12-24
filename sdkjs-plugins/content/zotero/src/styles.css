@@ -114,6 +114,12 @@ div::-moz-selection {
     min-height: 145px;
 }
 
+#searchRow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
 .categories {
     display: flex;
     flex-direction: column;

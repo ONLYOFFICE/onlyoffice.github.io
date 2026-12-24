@@ -168,7 +168,7 @@ var AscSimpleRequest = window.AscSimpleRequest;
  * @typedef {Object} SearchResult
  * @property {Array<SearchResultItem>} items
  * @property {number|string} [id] - the library or group searched
- * @property {function(): Promise<SearchResult>} [next]
+ * @property {() => Promise<SearchResult>} [next]
  */
 
 /**

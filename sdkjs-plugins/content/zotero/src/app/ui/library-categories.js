@@ -66,9 +66,10 @@ const ALONE = "=";
 const COLLAPSED_KEY = "zoteroCategoriesCollapsed";
 const SIZE_KEY = "zoteroCategories-";
 
-const FILTER_ICON =
-    '<svg width="12" height="11" viewBox="0 0 12 11" fill="currentcolor" xmlns="http://www.w3.org/2000/svg">' +
-    '<path d="M5 9L7 11V5L12 0H0L5 5V9Z" fill="currentcolor" fill-opacity="0.8" /></svg>';
+/** A folder, as Zotero shows collections. */
+const COLLECTIONS_ICON =
+    '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+    '<path d="M1.5 11.5V2.5H5.5L7 4.5H12.5V11.5H1.5Z" stroke="currentcolor" stroke-opacity="0.8" stroke-linejoin="round" /></svg>';
 
 /**
  * The libraries of the user and their collections, to choose what sources
@@ -123,7 +124,8 @@ class LibraryCategories {
 
         container.prepend(pane);
         new PaneDivider(pane, SIZE_KEY, "after").onCollapse(() => this.#setCollapsed(true));
-        this.#setCollapsed(localStorage.getItem(COLLAPSED_KEY) === "true");
+        // Hidden until the user opens it.
+        this.#setCollapsed(localStorage.getItem(COLLAPSED_KEY) !== "false");
         this.#showNames();
         if (typeof ResizeObserver === "function") {
             new ResizeObserver(() => this.#fitChips()).observe(this.#chips);
@@ -291,7 +293,7 @@ class LibraryCategories {
         header.className = "categories-header";
         this.#chips.className = "categories-chips";
         header.appendChild(this.#chips);
-        this.#button.innerHTML = FILTER_ICON;
+        this.#button.innerHTML = COLLECTIONS_ICON;
         header.appendChild(this.#button);
         return header;
     }

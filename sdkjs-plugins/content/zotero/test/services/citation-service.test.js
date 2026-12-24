@@ -337,6 +337,28 @@ describe("field data", () => {
         );
     });
 
+    it.each([
+        ["apa", "author-date"],
+        ["ieee", "numeric"],
+        ["chicago-notes-bibliography", "note"],
+    ])("keeps a source cited twice for two pages: %s", async (styleId, format) => {
+        const pages = [{ locator: "5", label: "page" }, { locator: "30", label: "page" }];
+        const { service, doc } = makeService({
+            styleId: styleId,
+            format: /** @type {"numeric"|"note"|"author-date"} */ (format),
+            fields: [citationField("1", "c1", pages.map((page) => Object.assign({}, alpha, page)))],
+        });
+
+        await service.updateCslItems(true);
+
+        const [written] = doc.written;
+        expect(written.Content).toMatch(/\b5\b.*\b30\b/);
+        expect(citationOf(written).citationItems.map((/** @type {any} */ i) => [i.id, i.locator])).toEqual([
+            ["ALPHA", "5"],
+            ["ALPHA", "30"],
+        ]);
+    });
+
     it("keeps the version and the abstract a style does not print", async () => {
         const program = item("PROG", {
             type: "software",

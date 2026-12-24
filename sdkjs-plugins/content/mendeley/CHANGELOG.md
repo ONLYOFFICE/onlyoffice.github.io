@@ -73,3 +73,4 @@
 * Add "Link citations to the bibliography" to the settings, off by default: each source in a citation is a link to its entry in the bibliography. The citations keep their look, and turning the option off removes the links.
 * Fix the insert button not telling how many sources are selected when there are several.
 * "Insert/Edit Citation" works with no source selected while the cursor is in a citation: it opens the citation for editing.
+* Fix a citation losing a source it names twice, such as for two pages: Refresh and the "Edit citation" window kept only the last one.
