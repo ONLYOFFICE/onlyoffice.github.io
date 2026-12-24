@@ -45,16 +45,95 @@
       return null;
     }
 
+    // GetTextPr() on a run gives only its direct formatting, so a size or font set in a
+    // style reads as empty (#56). Every getter below may be missing or throw in some editor
+    // versions; a missing one simply ends that branch of the lookup.
+    function call(object, method, arg) {
+      try {
+        if (!object || typeof object[method] !== "function") return null;
+        var value = arg === undefined ? object[method]() : object[method](arg);
+        return value === undefined ? null : value;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function sameStyle(a, b) {
+      if (!a || !b) return false;
+      if (a === b) return true;
+      var name = call(a, "GetName");
+      return name !== null && name === call(b, "GetName");
+    }
+
+    // Text properties of a style and the styles it is based on, nearest first. `complete` says
+    // whether the chain is known to end there, so the next source (paragraph style, document
+    // defaults) may fill what it leaves unset. ONLYOFFICE 10 has no ApiStyle.GetBasedOn: then
+    // only the default paragraph style is known to have no base; for any other style what its
+    // base would add stays unknown, and unknown is skipped rather than guessed (a guess from the
+    // document defaults reported a wrong font for a style based on a Times New Roman style).
+    function styleChain(style, isDefault) {
+      var textPrs = [];
+      for (var depth = 0; style && depth < 10; depth++) {
+        var textPr = call(style, "GetTextPr");
+        if (textPr) textPrs.push(textPr);
+        if (typeof style.GetBasedOn !== "function") return { textPrs: textPrs, complete: isDefault === true };
+        style = call(style, "GetBasedOn");
+        isDefault = false;
+      }
+      return { textPrs: textPrs, complete: !style };
+    }
+
+    // Where a run's formatting can come from after the run itself and its character style:
+    // the paragraph's style (or the default paragraph style), then the document defaults.
+    function paragraphTextPrs(paragraph) {
+      var defaultStyle = call(doc, "GetDefaultStyle", "paragraph");
+      var own = call(call(paragraph, "GetParaPr"), "GetStyle");
+      var style = own || defaultStyle;
+      var chain = styleChain(style, !own || sameStyle(own, defaultStyle));
+      var out = chain.textPrs;
+      if (chain.complete || !style) {
+        var defaults = call(doc, "GetDefaultTextPr");
+        if (defaults) out.push(defaults);
+      }
+      return out;
+    }
+
+    function firstSize(textPrs) {
+      for (var k = 0; k < textPrs.length; k++) {
+        var size = call(textPrs[k], "GetFontSize");
+        if (typeof size === "number" && isFinite(size) && size > 0) return size;
+      }
+      return null;
+    }
+
+    function firstFont(textPrs) {
+      for (var k = 0; k < textPrs.length; k++) {
+        var font = call(textPrs[k], "GetFontFamily");
+        if (typeof font === "string" && font !== "") return font;
+      }
+      return null;
+    }
+
     function readParagraph(paragraph) {
       var runs = [];
+      var inherited = paragraphTextPrs(paragraph);
       for (var i = 0; i < paragraph.GetElementsCount(); i++) {
         var element = paragraph.GetElement(i);
         if (!element || element.GetClassType() !== "run") continue;
         var props = element.GetTextPr();
+        var runStyle = call(props, "GetStyle") || call(element, "GetStyle");
+        var chain = [props];
+        if (runStyle) {
+          var own = styleChain(runStyle, false);
+          chain = chain.concat(own.textPrs);
+          if (own.complete) chain = chain.concat(inherited);
+        } else {
+          chain = chain.concat(inherited);
+        }
         runs.push({
           text: element.GetText({}) || "",
-          fontFamily: props.GetFontFamily() || null,
-          sizeHp: props.GetFontSize() || null,
+          fontFamily: firstFont(chain),
+          sizeHp: firstSize(chain),
           bold: props.GetBold() === true,
           color: readColor(props)
         });

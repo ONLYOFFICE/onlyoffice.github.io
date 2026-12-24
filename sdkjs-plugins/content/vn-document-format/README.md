@@ -43,15 +43,21 @@ If the national title and motto are absent, the header checks are skipped with a
   does not read them yet.
 - Per-element sizes beyond the national title and motto (for example the "Nơi nhận" block
   at 11-12 pt). Only the 10-14 pt range and the body rule are enforced.
-- Text whose font or size comes from a paragraph style is reported as a note ("font
-  inherited"), not guessed. A document whose font is set only in styles will show that
-  note instead of a font error.
+- Font and size set in a style are resolved through the run's character style, the
+  paragraph style and its base styles, the default paragraph style and the document
+  defaults. If none of them gives a value (or the editor lacks those getters), the run is
+  counted in a note and not checked; it is never treated as 0 pt or as a wrong font.
+  ONLYOFFICE 10 has no `ApiStyle.GetBasedOn`, so what a style inherits from its base style
+  is unknown there and is skipped (the document defaults apply only below the default
+  paragraph style).
+- Bold set in a style is not resolved yet: only direct bold counts, so a national title made
+  bold through its style is still reported as "must be bold".
 - Documents other than *văn bản hành chính* (the decree has separate rules for copies,
   and other document types follow other regulations).
 
 ## What has and has not been verified
 
-Verified (`npm test`, Node 22, 29 tests):
+Verified (`npm test`, Node 22, 36 tests):
 - Every rule above against boundary values and violations, including wording with
   different dash characters, and that Verdana is not mistaken for a legacy font.
 - The ONLYOFFICE glue against a **fake** editor API: it builds the model the checker
@@ -72,10 +78,21 @@ Verified by hand in ONLYOFFICE Document Server 8.3.3 (Docker image `onlyoffice/d
   is shown as an error.
 It was run once, on two small documents, in one editor version.
 
+Style lookup (0.1.1), in Document Server 10.0.0.1 through its `docbuilder` (the same Office JS
+API the editor runs), on 29/11/2026: a document whose national title (13 pt, Times New Roman,
+bold) and motto (14 pt, a style based on the title's style) are set only by paragraph styles.
+- 0.1.0 reported "Quốc hiệu cỡ 0", "Tiêu ngữ cỡ 0" and a mismatched 0/0 pair (the #56 bug).
+- 0.1.1 read 13 pt and 14 pt and Times New Roman for the title; for the motto the font from
+  the base style is unknown (no `GetBasedOn`) and is counted in a note, not reported.
+- `ApiParaPr.GetStyle`, `ApiStyle.GetTextPr`, `ApiDocument.GetDefaultStyle`,
+  `ApiDocument.GetDefaultTextPr`, `ApiTextPr.GetStyle`, `ApiRun.GetStyle` exist;
+  `ApiStyle.GetBasedOn` does not. `ApiParaPr.GetStyle` returns null for a paragraph in the
+  default style. The margin getters exist in 10.0.0.1, so margins are checked there.
+
 Not verified:
 - **Other editor versions, other browsers, and real-world documents** (Word files with styles,
-  tables, headers). Text whose font comes only from a style is reported as a note, not
-  checked.
+  tables, headers). The style lookup ran in 10.0.0.1's docbuilder, not yet in the editor
+  window with a document saved from Word.
 - **Margins need a newer editor than 8.3.3.** In a real ONLYOFFICE 8.3.3 the section
   object has no margin getters (only page width and height), so the plugin reports one note
   ("margins were not checked") instead of guessing. The margin check works only where
