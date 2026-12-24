@@ -19,6 +19,7 @@ node .agents/skills/doceditor-plugins/scripts/validate-plugin.mjs sdkjs-plugins/
 
 - Keep a change inside the plugin it is about. Every plugin in `content/` has its own maintainer; findings in plugins you were not asked about go to the person who asked, not into the diff.
 - A release of a plugin raises `version` in its `config.json` and adds an entry to its `CHANGELOG.md`; the Plugin Manager's updates depend on both.
+- A plugin's folder name does not contain `onlyoffice`: it would pass for an official plugin.
 - A new plugin is also added to `store/config.json`.
 - Third-party code in a plugin brings its license into the plugin's `licenses/` folder and a line in its `3rd-Party.txt`.
 

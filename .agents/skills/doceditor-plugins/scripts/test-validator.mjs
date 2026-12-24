@@ -68,9 +68,9 @@ window.Asc.plugin.attachEvent("onContextMenuShow", function (options) {
 window.Asc.plugin.attachContextMenuClickEvent("sign", function () {});
 `;
 
-/** Writes a plugin folder; `change` edits the config, the page or the code before writing. */
+/** Writes a plugin folder; `change` edits its name, the config, the page or the code before writing. */
 function plugin(change = {}) {
-  const dir = mkdtempSync(path.join(tmpdir(), "docs-plugin-"));
+  const dir = mkdtempSync(path.join(tmpdir(), change.folder ?? "docs-plugin-"));
   const config = goodConfig();
   change.config?.(config);
   const files = {
@@ -223,6 +223,7 @@ const CASES = [
     exit: 0,
     codes: [],
   },
+  { name: "a folder named after onlyoffice", change: { folder: "OnlyOffice-signature-" }, exit: 0, codes: ["folder-name"] },
   { name: "relative plugins.js", change: { html: GOOD_HTML.replace(RUNTIME, "../v1/plugins.js") }, exit: 1, codes: ["relative-runtime"] },
   { name: "relative plugins.js in a window the plugin opens", change: { files: { "viewer.html": '<script src="../v1/plugins.js"></script>' } }, exit: 1, codes: ["relative-runtime"] },
   { name: "a window page with the absolute plugins.js is fine", change: { files: { "viewer.html": `<script src="${RUNTIME}"></script>` } }, exit: 0, codes: [] },
@@ -232,6 +233,22 @@ const CASES = [
   {
     name: "attachEditorEvent replaces the click router",
     change: { code: `${GOOD_CODE}\nwindow.Asc.plugin.init = function () {\n  window.Asc.plugin.attachEditorEvent("onContextMenuClick", function (id) {});\n};` },
+    exit: 1,
+    codes: ["router-replaced"],
+  },
+  {
+    name: "attachEditorEvent on the click router is fine with no per-item handler",
+    change: { code: `${GOOD_CODE.replace(/window\.Asc\.plugin\.attachContextMenuClickEvent.*/, "")}\nwindow.Asc.plugin.init = function () {\n  window.Asc.plugin.attachEditorEvent("onContextMenuClick", function (id) {});\n};` },
+    exit: 0,
+    codes: [],
+  },
+  {
+    name: "attachEditorEvent replaces the router a button in another script needs",
+    change: {
+      html: GOOD_HTML.replace("</head>", '<script src="scripts/button.js"></script></head>'),
+      code: 'window.Asc.plugin.init = function () {\n  window.Asc.plugin.attachEditorEvent("onToolbarMenuClick", function (id) {});\n};',
+      files: { "scripts/button.js": "function addButton(onClick) {\n  const button = new Asc.ButtonToolbar(null);\n  button.attachOnClick(onClick);\n}" },
+    },
     exit: 1,
     codes: ["router-replaced"],
   },

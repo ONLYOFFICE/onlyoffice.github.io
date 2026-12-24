@@ -1,0 +1,37 @@
+name: Check Plugins
+
+# Runs the validator of the doceditor-plugins skill on every plugin the pull request changes.
+# An "error" finding fails the check; the rest is only shown in the log.
+on:
+  pull_request:
+    paths:
+      - 'sdkjs-plugins/content/**'
+
+permissions:
+  contents: read
+
+jobs:
+  check-plugins:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2 # the merge commit and its first parent, the base branch
+          persist-credentials: false
+
+      - name: Validate changed plugins
+        run: |
+          git diff --name-only -z HEAD^1 HEAD -- sdkjs-plugins/content > "$RUNNER_TEMP/changed"
+          validator=.agents/skills/doceditor-plugins/scripts/validate-plugin.mjs
+          status=0
+          while IFS= read -r -d '' plugin; do
+            [ -d "$plugin" ] || continue # removed by the pull request
+            echo "== $plugin"
+            node "$validator" "$plugin" && continue
+            status=1
+            echo "To repeat this check on your machine, run from the root of the repository:"
+            echo "  node $validator \"$plugin\""
+          done < <(cut -z -d/ -f1-3 "$RUNNER_TEMP/changed" | sort -zu)
+          exit $status

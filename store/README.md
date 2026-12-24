@@ -54,6 +54,8 @@ Please note: When you are working on your plugin, it's important to open the Plu
 
 **7. When you have finished creating the plugin**, make a pull request from your fork to the [https://github.com/ONLYOFFICE/onlyoffice.github.io](https://github.com/ONLYOFFICE/onlyoffice.github.io) repository.
 
+Before that, check the plugin: run `node .agents/skills/doceditor-plugins/scripts/validate-plugin.mjs sdkjs-plugins/content/<your-plugin>` from the root of your fork (it only needs [Node.js](https://nodejs.org/)). The same check runs on the pull request and fails if there is an `error`.
+
 Please note: If your plugin is supposed to use any API key, leave your contacts so that we can reach you and ask for the key for testing of your plugin.
 
 **8. If everything is OK and it works properly**, we will approve the PR and the plugin will appear in the marketplace.

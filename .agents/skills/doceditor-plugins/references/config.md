@@ -122,6 +122,8 @@ Next to it, files the plugin manager shows:
 - **A third-party service the plugin embeds or calls** (a hosted app, an API) - its terms in the README: who may use it free, what attribution it requires, and that the user's data goes to it. Keep any attribution it requires visible in the plugin.
 - **Third-party code** - for every bundled library, its license text (`licenses/<Package>.license`) and a `3rd-Party.txt` listing name, purpose, homepage and license; a plugin's own license must not conflict with the repository's AGPLv3.
 
-In the marketplace repository itself, a new plugin also gets a line in `store/config.json`: that list is what the Plugin Manager shows, and a plugin folder missing from it is never offered. The validator does not read that file.
+The plugin's folder name does not contain `onlyoffice`: it would pass for an official plugin.
+
+In the marketplace repository itself, a new plugin also gets a line in `store/config.json`, under its folder name: that list is what the Plugin Manager shows, and a plugin folder missing from it is never offered. The validator does not read that file.
 
 The editor also runs in the desktop app: a browser-only API (a service worker, some storage and clipboard paths) can work on the web and fail in desktop.

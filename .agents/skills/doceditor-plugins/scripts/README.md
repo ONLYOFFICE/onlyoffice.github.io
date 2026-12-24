@@ -14,6 +14,7 @@ is in the skill's [README](../README.md); this page is for whoever maintains the
   `KNOWN_VARIATION`: the schema of `@onlyoffice/doceditor-plugin-types` plus what sdkjs
   `apiCommon.js` and web-apps' Plugins controller read, so a real field the schema lacks - such as
   `groupName` - is not reported), and the marketplace fields as `marketplace` findings.
+- The folder's name (`marketplace`): no `onlyoffice` in it.
 - What the plugin manager shows (`marketplace`): `translations/langs.json` present and an array -
   not that it lists `en-EN`, since the store's plugin card adds English itself
   (`store/scripts/card/plugin-card.js`, `_loadAndShowLanguages`) and almost no published plugin
@@ -26,7 +27,8 @@ is in the skill's [README](../README.md); this page is for whoever maintains the
 - Each variation's page: that it loads `plugins.js`. Every page in the folder, the windows a plugin
   opens itself included: that `plugins.js`, where it is loaded, comes from the absolute address.
 - The plugin's own scripts (the local `<script src>` of its pages, libraries skipped): click
-  handlers whose event is not in `"events"`, `attachEditorEvent` on the two click routers,
+  handlers whose event is not in `"events"`, `attachEditorEvent` on a click router the
+  plugin's per-item handlers or `Asc.Button*` helpers need,
   `Asc.plugin.attachEvent` for an editor event that is neither declared nor registered (main
   pages only, and only for the names in `EDITOR_EVENTS` - anything else is the plugin's own
   message from a window), the context-menu and toolbar methods called with an array of
@@ -87,7 +89,8 @@ is in the skill's [README](../README.md); this page is for whoever maintains the
   A service's own loader (YouTube `iframe_api`, Google Translate, a video-call SDK) is reported
   too: it cannot be pinned, and the review decides ([audit.md](../references/audit.md#review-discipline)).
 
-Exit code 1 when there is an `error`. `--json` prints the findings with a stable `code` each.
+Exit code 1 when there is an `error`: the `check-plugins` workflow fails a pull request on it, for
+every plugin the pull request changes. `--json` prints the findings with a stable `code` each.
 
 **`test-validator.mjs`** writes a known-good plugin and one broken variant per rule into a
 temporary directory and asserts the exit code and the finding codes; it also checks the template

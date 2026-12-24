@@ -66,6 +66,12 @@ const EVENT_EDITOR = Object.fromEntries([
   ...["onChangeCurrentSlide", "onSlideShowBegin", "onSlideShowEnd", "onSlideShowNextSlide", "onSlideShowSlideChanged"].map((e) => [e, "slide"]),
   ...["onSelectionEnd", "onSelectionCancel"].map((e) => [e, "pdf"]),
 ]);
+// What waits for the runtime's click router: per-item handlers, and the Asc.Button* helpers, whose
+// attachOnClick registers one (sdkjs-plugins/v1/plugins.js).
+const ROUTED_CLICKS = {
+  onContextMenuClick: /\battachContextMenuClickEvent\s*\(|\bButtonContextMenu\b/,
+  onToolbarMenuClick: /\battachToolbarMenuClickEvent\s*\(|\bButtonToolbar\b/,
+};
 // Code that leaves the plugin API: the frames around the plugin's iframe, read through a global or
 // through an alias a bundler gave `window` (`r.parent.Asc`); and the editor's internals. postMessage
 // is left out: it works across origins, and a page nested in the plugin's own iframe uses it to talk
@@ -186,6 +192,10 @@ export function validatePlugin(dir) {
     if (!MEDIA_FEATURES.includes(feature)) add("warning", "media-access", "mediaAccess", `${JSON.stringify(feature)} is not one of ${MEDIA_FEATURES.join(", ")}; the editor delegates nothing else to the plugin's frame`);
   }
   const media = new Set(Array.isArray(config.mediaAccess) ? config.mediaAccess : []);
+
+  if (/onlyoffice/i.test(path.basename(path.resolve(dir)))) {
+    add("marketplace", "folder-name", path.basename(path.resolve(dir)), 'the folder name contains "onlyoffice", so the plugin passes for an official one; rename the folder, and its "name" in store/config.json');
+  }
 
   // What the plugin manager shows besides config.json.
   const langsPath = path.join(dir, "translations", "langs.json");
@@ -340,8 +350,8 @@ export function validatePlugin(dir) {
   // What the plugin's own scripts listen for. A page a variation names is the plugin; any other page
   // is a window the plugin opens, whose Asc.plugin.attachEvent hears the plugin, not the editor.
   const mainPages = new Set(variations.map((v) => v?.url).filter((u) => typeof u === "string").map((u) => path.posix.normalize(filePart(u))));
-  for (const { file, main } of pluginScripts(dir, mainPages)) {
-    const code = readFileSync(path.join(dir, file), "utf8");
+  const scripts = pluginScripts(dir, mainPages).map((s) => ({ ...s, code: readFileSync(path.join(dir, s.file), "utf8") }));
+  for (const { file, main, code } of scripts) {
     const line = (index) => code.slice(0, index).split("\n").length;
     const at = (index) => `${file}:${line(index)}`;
 
@@ -361,7 +371,9 @@ export function validatePlugin(dir) {
       if (deferred(m.index)) continue;
       add("warning", "event-at-load", at(m.index), `attachEditorEvent("${m[1]}") runs while the script loads, before plugins.js has read config.json: it goes out with an empty Asc.plugin.guid and the editor drops it, so the event never arrives. Call it in Asc.plugin.init`);
     }
+    // A plugin that reads the clicked id itself loses nothing with the router.
     for (const m of code.matchAll(/attachEditorEvent\(\s*["'](onContextMenuClick|onToolbarMenuClick)["']/g)) {
+      if (!scripts.some((s) => ROUTED_CLICKS[m[1]].test(s.code))) continue;
       add("error", "router-replaced", at(m.index), `attachEditorEvent("${m[1]}") replaces the runtime's click router; per-item handlers never run again. List "${m[1]}" in "events" and use attach${m[1] === "onContextMenuClick" ? "ContextMenu" : "ToolbarMenu"}ClickEvent only`);
     }
     for (const [method, event] of [["attachContextMenuClickEvent", "onContextMenuClick"], ["attachToolbarMenuClickEvent", "onToolbarMenuClick"]]) {
