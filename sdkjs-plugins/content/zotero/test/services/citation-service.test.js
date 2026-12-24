@@ -31,6 +31,21 @@ function editedByHand(fieldId, citationID, items) {
     return field;
 }
 
+/**
+ * A citation field as the document tells of the one at the cursor.
+ * @param {{FieldId: string, Content: string, Value: string}} field
+ */
+function docCitation(field) {
+    return /** @type {const} */ ({
+        kind: "citation",
+        id: field.FieldId,
+        data: citationOf(field),
+        text: field.Content,
+        noteIndex: null,
+        legacy: false,
+    });
+}
+
 describe("bibliography", () => {
     it("keeps a URL a style puts in angle brackets", async () => {
         // As ISO-690 (numeric, Slovenčina) does: "Dostupné na internete: <URL>."
@@ -674,11 +689,54 @@ describe("the citation edit window", () => {
         const edited = citationOf(field);
         edited.citationItems.push(beta);
 
-        await service.updateItem(edited);
+        await service.updateItem(docCitation(field), edited);
 
         expect(doc.written).toHaveLength(1);
         expect(doc.written[0].Content).toContain("Beta");
         expect(citationOf(doc.written[0]).properties).not.toHaveProperty("dontUpdate");
+    });
+});
+
+describe("a citation copied in the document", () => {
+    // The editor copies the data with the citation, its citationID too.
+    const original = citationField("1", "c1", [alpha], "(Alpha, 2020)");
+    const copied = citationField("2", "c1", [alpha], "(Alpha, 2020)");
+
+    it("is written when it is edited, not the original", async () => {
+        const { service, doc } = makeService({ styleId: "apa", format: "author-date", fields: [original, copied] });
+        const edited = citationOf(copied);
+        Object.assign(edited.citationItems[0], { locator: "15", label: "page" });
+
+        await service.updateItem(docCitation(copied), edited);
+
+        expect(doc.written.map((field) => field.FieldId)).toEqual(["2"]);
+        expect(doc.written[0].Content).toContain("p. 15");
+        expect(citationOf(doc.written[0]).citationID).not.toBe("c1");
+    });
+
+    it("leaves the original its citationID when that is edited", async () => {
+        const { service, doc } = makeService({ styleId: "apa", format: "author-date", fields: [original, copied] });
+        const edited = citationOf(original);
+        Object.assign(edited.citationItems[0], { locator: "15", label: "page" });
+
+        await service.updateItem(docCitation(original), edited);
+
+        expect(doc.written.map((field) => field.FieldId)).toEqual(["1"]);
+        expect(citationOf(doc.written[0]).citationID).toBe("c1");
+    });
+
+    it("takes the sources added to it", async () => {
+        // The copy was edited since: it has a page of its own.
+        const copy = citationField("2", "c1", [{ ...alpha, locator: "15", label: "page" }], "(Alpha, 2020, p. 15)");
+        const { service, doc } = makeService({ styleId: "apa", format: "author-date", fields: [original, copy] });
+        const current = docCitation(copy);
+
+        const data = await service.insertSelectedCitationsToCurrent({ BETA: beta }, current);
+        await service.updateItem(current, data);
+
+        expect(doc.written.map((field) => field.FieldId)).toEqual(["2"]);
+        expect(doc.written[0].Content).toContain("p. 15");
+        expect(doc.written[0].Content).toContain("Beta");
     });
 });
 

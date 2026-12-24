@@ -1248,6 +1248,7 @@ const DESKTOP_SIGN_IN_ENABLED = true;
 
         let updateFn = citationService.updateItem.bind(
             citationService,
+            current,
             updatedObject
         );
 
@@ -1258,6 +1259,7 @@ const DESKTOP_SIGN_IN_ENABLED = true;
             // this way, because "SelectAddinField" does not work with notes
             updateFn = citationService.updateItem.bind(
                 citationService,
+                current,
                 updatedObject,
                 notesStyle
             );

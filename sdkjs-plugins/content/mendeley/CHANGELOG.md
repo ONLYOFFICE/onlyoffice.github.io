@@ -74,3 +74,4 @@
 * Fix the insert button not telling how many sources are selected when there are several.
 * "Insert/Edit Citation" works with no source selected while the cursor is in a citation: it opens the citation for editing.
 * Fix a citation losing a source it names twice, such as for two pages: Refresh and the "Edit citation" window kept only the last one.
+* Fix editing a copy of a citation: the changes, or the sources added, went to the original.

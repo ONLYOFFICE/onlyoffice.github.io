@@ -213,7 +213,6 @@ class CitationService {
         if (!citationObject || !citationObject.citationID) {
             return citationObject;
         }
-        const citationID = citationObject.citationID;
 
         const tempCitation = new CSLCitation("");
         tempCitation.fillFromObject(citationObject);
@@ -225,10 +224,10 @@ class CitationService {
             tempCitation.fillFromObject(item);
         });
 
-        const { entries } = await this.#readDocument(undefined, tempCitation.toJSON(), citationID);
+        const { entries } = await this.#readDocument(undefined, tempCitation.toJSON(), current.id);
         await this.#prepareStorage();
 
-        const entry = entries.find((e) => e.cslCitation.citationID === citationID);
+        const entry = entries.find((e) => e.citation.id === current.id);
         if (!entry) {
             throw new Error("Citation not found");
         }
@@ -358,18 +357,20 @@ class CitationService {
     }
 
     /**
-     * Writes a citation the user edited.
-     * @param {Object & {citationID: string}} updatedData
+     * Writes a citation the user edited. It is told by its place in the
+     * document: a copy of a citation has the same citationID.
+     * @param {DocCitation} current
+     * @param {CitationData} updatedData
      * @param {NoteStyle} [notesStyle] - where it stands in a note style
      * @returns {Promise<Array<string>>}
      */
-    async updateItem(updatedData, notesStyle) {
-        let { entries } = await this.#readDocument(notesStyle, updatedData, updatedData.citationID);
+    async updateItem(current, updatedData, notesStyle) {
+        let { entries } = await this.#readDocument(notesStyle, updatedData, current.id);
 
         await this.#prepareStorage();
 
         entries = entries.filter(function (entry) {
-            return entry.cslCitation.citationID === updatedData.citationID;
+            return entry.citation.id === current.id;
         });
         // Editing a citation gives up its manual edit, as in Zotero: the
         // user was told so before the edit window opened.
@@ -615,7 +616,8 @@ class CitationService {
      *  text in notes
      * @param {CitationData} [updatedData] - a citation's new data, to take for its
      *  stored one
-     * @param {string} [updatedCitationId] - the citation it is for
+     * @param {string} [updatedCitationId] - the id in the document of the
+     *  citation it is for
      * @returns {Promise<{entries: Array<StoredCitation>, bibliography: DocBibliography | null, bUnreadable: boolean}>}
      *  bUnreadable: the document has citations, none of which can be read;
      *  its bibliography is then left as it is, not emptied
@@ -642,7 +644,8 @@ class CitationService {
      * @param {DocBibliography | null} bibliography
      * @param {CitationData} [updatedData] - a citation's new data, to take for its
      *  stored one
-     * @param {string} [updatedCitationId] - the citation it is for
+     * @param {string} [updatedCitationId] - the id in the document of the
+     *  citation it is for
      * @returns {Array<StoredCitation>} without those that cannot be read
      */
     #storeCitations(citations, bibliography, updatedData, updatedCitationId) {
@@ -658,7 +661,7 @@ class CitationService {
             // An old citation's id was not kept apart from others'.
             const citationID = citation.legacy ? "" : data.citationID || "";
             const cslCitation = new CSLCitation(citationID);
-            if (updatedData && updatedCitationId === citationID) {
+            if (updatedData && updatedCitationId === citation.id) {
                 cslCitation.fillFromObject(updatedData);
             } else {
                 cslCitation.fillFromObject(data);

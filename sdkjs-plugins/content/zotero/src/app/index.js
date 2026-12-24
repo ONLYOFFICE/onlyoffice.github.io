@@ -1056,6 +1056,7 @@ import "../styles.css";
 
         let updateFn = citationService.updateItem.bind(
             citationService,
+            current,
             updatedField
         );
 
@@ -1065,6 +1066,7 @@ import "../styles.css";
             // this way, because "SelectAddinField" does not work with notes
             updateFn = citationService.updateItem.bind(
                 citationService,
+                current,
                 updatedField,
                 styleManager.getLastUsedNotesStyle()
             );
