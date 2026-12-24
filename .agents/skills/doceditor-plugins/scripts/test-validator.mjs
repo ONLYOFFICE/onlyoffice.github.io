@@ -68,9 +68,9 @@ window.Asc.plugin.attachEvent("onContextMenuShow", function (options) {
 window.Asc.plugin.attachContextMenuClickEvent("sign", function () {});
 `;
 
-/** Writes a plugin folder; `change` edits the config, the page or the code before writing. */
+/** Writes a plugin folder; `change` edits its name, the config, the page or the code before writing. */
 function plugin(change = {}) {
-  const dir = mkdtempSync(path.join(tmpdir(), "docs-plugin-"));
+  const dir = mkdtempSync(path.join(tmpdir(), change.folder ?? "docs-plugin-"));
   const config = goodConfig();
   change.config?.(config);
   const files = {
@@ -133,6 +133,18 @@ const CASES = [
     codes: ["type-without-flags"],
   },
   {
+    name: "a panel with \"type\" only is fine from 7.5.0",
+    change: { config: (c) => { const v = c.variations[0]; c.minVersion = "7.5.0"; v.type = "panel"; delete v.isVisual; delete v.isModal; delete v.isInsideMode; } },
+    exit: 0,
+    codes: [],
+  },
+  {
+    name: "a right panel with \"type\" only warns below 8.1.0",
+    change: { config: (c) => { const v = c.variations[0]; c.minVersion = "7.5.0"; v.type = "panelRight"; delete v.isVisual; delete v.isModal; delete v.isInsideMode; } },
+    exit: 0,
+    codes: ["type-needs-8.1", "type-without-flags"],
+  },
+  {
     name: "a background variation after a panel is never started",
     change: { config: (c) => { const bg = structuredClone(c.variations[0]); delete bg.store; const panel = c.variations[0]; Object.assign(panel, { type: "panel", isVisual: true, isInsideMode: true, isModal: false }); c.variations.push(bg); } },
     exit: 0,
@@ -148,6 +160,32 @@ const CASES = [
   { name: "missing listing fields are marketplace findings", change: { config: (c) => { delete c.offered; delete c.version; } }, exit: 0, codes: ["listing-field"] },
   { name: "an unknown field warns and names the field it likely meant", change: { config: (c) => { c.variations[0].isviewer = true; c.author = "x"; } }, exit: 0, codes: ["unknown-field"] },
   { name: "fields the editor reads but the schema lacks are known", change: { config: (c) => { c.variations[0].autostart = true; c.variations[0].hiddenHeaderButtons = []; c.groupName = "x"; } }, exit: 0, codes: [] },
+  {
+    name: "media the code uses and \"mediaAccess\" lists is clean",
+    change: {
+      config: (c) => { c.mediaAccess = ["camera", "microphone"]; },
+      code: `${GOOD_CODE}\nconst Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;\nconst r = new Recognition();\nnew webkitSpeechRecognition();\nnavigator.mediaDevices.getUserMedia({ video: true });\nconst f = document.createElement("iframe");\nf.setAttribute("allow", "camera https://meet.example.com; microphone https://meet.example.com");`,
+    },
+    exit: 0,
+    codes: [],
+  },
+  { name: "\"mediaAccess\" that is not an array warns", change: { config: (c) => { c.mediaAccess = "microphone"; } }, exit: 0, codes: ["media-access"] },
+  { name: "a feature the editor never delegates warns", change: { config: (c) => { c.mediaAccess = ["microphone", "geolocation"]; } }, exit: 0, codes: ["media-access"] },
+  {
+    name: "media the code uses without \"mediaAccess\" warns",
+    change: { code: `${GOOD_CODE}\nnavigator.mediaDevices.getUserMedia({ audio: true });\nnavigator.mediaDevices.getDisplayMedia();\nconst r = new window.webkitSpeechRecognition();` },
+    exit: 0,
+    codes: ["media-undeclared"],
+  },
+  {
+    name: "a nested frame allowed more than \"mediaAccess\" lists warns",
+    change: {
+      config: (c) => { c.mediaAccess = ["microphone"]; },
+      code: `${GOOD_CODE}\ndocument.body.innerHTML = '<iframe src="https://meet.example.com" allow="camera; microphone"></iframe>';`,
+    },
+    exit: 0,
+    codes: ["media-undeclared"],
+  },
   // --- what the plugin manager shows ----------------------------------------------------------
   { name: "missing langs.json", change: { files: { "translations/langs.json": null } }, exit: 0, codes: ["no-langs"] },
   { name: "langs.json without en-EN is fine - English is always listed", change: { files: { "translations/langs.json": "[]" } }, exit: 0, codes: [] },
@@ -185,13 +223,32 @@ const CASES = [
     exit: 0,
     codes: [],
   },
+  { name: "a folder named after onlyoffice", change: { folder: "OnlyOffice-signature-" }, exit: 0, codes: ["folder-name"] },
   { name: "relative plugins.js", change: { html: GOOD_HTML.replace(RUNTIME, "../v1/plugins.js") }, exit: 1, codes: ["relative-runtime"] },
+  { name: "relative plugins.js in a window the plugin opens", change: { files: { "viewer.html": '<script src="../v1/plugins.js"></script>' } }, exit: 1, codes: ["relative-runtime"] },
+  { name: "a window page with the absolute plugins.js is fine", change: { files: { "viewer.html": `<script src="${RUNTIME}"></script>` } }, exit: 0, codes: [] },
   { name: "no plugins.js at all", change: { html: '<html><head><script src="scripts/code.js"></script></head></html>' }, exit: 1, codes: ["no-runtime"] },
   // --- the scripts ------------------------------------------------------------------------------
   { name: "click handler without onContextMenuClick in events", change: { config: (c) => { c.variations[0].events = ["onContextMenuShow"]; } }, exit: 1, codes: ["click-event-undeclared"] },
   {
     name: "attachEditorEvent replaces the click router",
     change: { code: `${GOOD_CODE}\nwindow.Asc.plugin.init = function () {\n  window.Asc.plugin.attachEditorEvent("onContextMenuClick", function (id) {});\n};` },
+    exit: 1,
+    codes: ["router-replaced"],
+  },
+  {
+    name: "attachEditorEvent on the click router is fine with no per-item handler",
+    change: { code: `${GOOD_CODE.replace(/window\.Asc\.plugin\.attachContextMenuClickEvent.*/, "")}\nwindow.Asc.plugin.init = function () {\n  window.Asc.plugin.attachEditorEvent("onContextMenuClick", function (id) {});\n};` },
+    exit: 0,
+    codes: [],
+  },
+  {
+    name: "attachEditorEvent replaces the router a button in another script needs",
+    change: {
+      html: GOOD_HTML.replace("</head>", '<script src="scripts/button.js"></script></head>'),
+      code: 'window.Asc.plugin.init = function () {\n  window.Asc.plugin.attachEditorEvent("onToolbarMenuClick", function (id) {});\n};',
+      files: { "scripts/button.js": "function addButton(onClick) {\n  const button = new Asc.ButtonToolbar(null);\n  button.attachOnClick(onClick);\n}" },
+    },
     exit: 1,
     codes: ["router-replaced"],
   },
@@ -321,6 +378,114 @@ el.textContent = text;`,
   {
     name: "a GeoGebra applet with disableJavaScript: true is fine",
     change: { code: `${GOOD_CODE}\nnew GGBApplet({ appName: "graphing", disableJavaScript: true, useBrowserForJS: true }, true);` },
+    exit: 0,
+    codes: [],
+  },
+  {
+    name: "a script from another host without integrity warns",
+    change: { html: GOOD_HTML.replace("</head>", '<script src="https://example.com/app/1.2.3/app.js"></script></head>') },
+    exit: 0,
+    codes: ["remote-code-integrity"],
+  },
+  {
+    name: "a remote script pinned with integrity and crossorigin is fine",
+    change: { html: GOOD_HTML.replace("</head>", '<script src="https://example.com/app/1.2.3/app.js" integrity="sha384-abc" crossorigin="anonymous"></script><link rel="stylesheet" href="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins.css"></head>') },
+    exit: 0,
+    codes: [],
+  },
+  {
+    name: "integrity without crossorigin warns",
+    change: { html: GOOD_HTML.replace("</head>", '<script src="https://example.com/app/1.2.3/app.js" integrity="sha384-abc"></script><link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons"></head>') },
+    exit: 0,
+    codes: ["integrity-crossorigin"],
+  },
+  {
+    name: "a floating version warns even with integrity",
+    change: { html: GOOD_HTML.replace("</head>", '<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" integrity="sha384-abc" crossorigin="anonymous"></script><script src="https://cdn.jsdelivr.net/npm/@simonwep/pickr"></script><link rel="icon" href="https://example.com/favicon.ico"></head>') },
+    exit: 0,
+    codes: ["remote-code-floating"],
+  },
+  {
+    name: "remote code fetched or started from a script warns",
+    change: {
+      code: `${GOOD_CODE}\nWebAssembly.instantiateStreaming(fetch("https://example.github.io/solver/main.wasm"), {});\nfetch("https://example.github.io/solver/pinned.wasm", { integrity: "sha384-abc" });\nfetch("https://api.example.com/v1/translate");\nnew Worker("https://example.github.io/solver/worker.js");\nconst s = document.createElement("script"); s.src = "https://example.github.io/solver/extra.js";`,
+    },
+    exit: 0,
+    codes: ["remote-code-integrity", "remote-code-unpinnable"],
+  },
+  {
+    name: "jQuery insertion, createContextualFragment, a string timer, srcdoc and a javascript: URL from values warn",
+    change: {
+      code: `${GOOD_CODE}\n$("#out").html(text);\n$("#list").append("<li>" + item.title + "</li>");\nconst frag = range.createContextualFragment(html);\nsetTimeout("update(" + id + ")", 10);\nframe.srcdoc = page;\nlink.href = "javascript:" + action;`,
+    },
+    exit: 0,
+    codes: ["unsafe-sink"],
+  },
+  {
+    name: "jQuery elements, escaped values, literals, DOM append and function timers are not sinks",
+    change: {
+      code: `${GOOD_CODE}\n$header.append($title);\nthis.$wrap.prepend(item.$el);\n$("#list").append($("<li>").text(name));\n$("#log").append("<pre>" + escapeHtml(result) + "</pre>");\n$("#hint").html(tr("Select a range"));\nconst t = $("#out").html();\nlist.append(node);\nsetTimeout(() => update(id), 10);\nsetTimeout(update, 10);\nlink.href = "javascript:void(0)";`,
+    },
+    exit: 0,
+    codes: [],
+  },
+  {
+    name: "code loaded from a variable or built from a string warns",
+    change: {
+      code: `${GOOD_CODE}\nconst m = await import(MODULE_URL);\nconst w = new Worker(URL.createObjectURL(new Blob([src])));\nconst u = URL.createObjectURL(blob);\nconst v = new Worker(u);\n$.getScript(address);\nconst s = document.createElement("script");\ns.src = base + "/extra.js";\ns.textContent = code;`,
+    },
+    exit: 0,
+    codes: ["dynamic-code"],
+  },
+  {
+    name: "code loaded from the plugin's own files is fine",
+    change: {
+      code: `${GOOD_CODE}\nconst m = await import("./module.js");\nconst w = new Worker("scripts/worker.js");\nimportScripts("helpers.js");\nconst s = document.createElement("script");\ns.src = "scripts/extra.js";`,
+    },
+    exit: 0,
+    codes: [],
+  },
+  {
+    name: "a command built from a string, executeCommand with a variable and a remote callModule warn",
+    change: {
+      code: `${GOOD_CODE}\nwindow.Asc.plugin.callCommand("Api.GetDocument().InsertContent([" + text + "])");\nwindow.Asc.plugin.executeCommand("command", sScript);\nwindow.Asc.plugin.callModule("https://example.com/insert.js");`,
+    },
+    exit: 0,
+    codes: ["command-string"],
+  },
+  {
+    name: "commands as functions, a literal command and a local callModule are fine",
+    change: {
+      code: `${GOOD_CODE}\nwindow.Asc.plugin.callCommand(function () { Api.GetDocument().AddElement(0, Api.CreateParagraph()); });\nAsc.plugin.callCommand(() => { const s = "a" + Asc.scope.text; });\nwindow.Asc.plugin.callCommand(insertParagraph);\nwindow.Asc.plugin.executeCommand("close", "");\nwindow.Asc.plugin.callModule("./scripts/insert.js");\nwindow.Asc.plugin.loadModule(address, show);`,
+    },
+    exit: 0,
+    codes: [],
+  },
+  {
+    name: "an old jQuery, by file name, by license header or from a CDN, warns",
+    change: {
+      html: GOOD_HTML.replace("</head>", '<script src="https://ajax.googleapis.com/ajax/libs/jquery/2.2.2/jquery.min.js"></script></head>'),
+      files: {
+        "vendor/jquery-3.4.1.min.js": "/*! jQuery v3.4.1 | (c) JS Foundation */",
+        "vendor/lib.js": "/*!\n * jQuery JavaScript Library v1.12.4\n */",
+        "vendor/bootstrap/bootstrap.min.js": "/*!\n * Bootstrap v3.4.1 (https://getbootstrap.com/)\n */",
+        "vendor/purify.min.js": "/*! @license DOMPurify 2.5.4 */",
+      },
+    },
+    exit: 0,
+    codes: ["remote-code-integrity", "vulnerable-library"],
+  },
+  {
+    name: "current libraries and unrelated names are fine",
+    change: {
+      files: {
+        "vendor/jquery/jquery-3.7.1.min.js": "/*! jQuery v3.7.1 | (c) OpenJS Foundation */",
+        "vendor/jquery-ui-1.13.2.js": "/*! jQuery UI - v1.13.2 */",
+        "vendor/bootstrap-colorpicker.js": "/* Bootstrap Colorpicker v2.5.1 */",
+        "vendor/purify.js": "/*! @license DOMPurify 3.5.0 */",
+        "vendor/bootstrap.bundle.js": "/*!\n * Bootstrap v5.3.3 (https://getbootstrap.com/)\n */",
+      },
+    },
     exit: 0,
     codes: [],
   },

@@ -105,3 +105,13 @@ panel.attachEvent("ourRun", (msg) => runCommand(commands[msg.name], msg.args)
 
   Name the messages yourself (`ourRun`, not `on...`): the window's `Asc.plugin.attachEvent` hears the plugin, and nothing has to be listed in `"events"` for it.
 - `executeMethod("ResizeWindow", [windowId, [width, height], [minWidth, minHeight], [maxWidth, maxHeight]])` resizes a modal window opened with `Asc.PluginWindow` (`windowId` is its `id`); with the third and fourth arguments the user can resize it too, `0` in the maximum meaning no limit. The size is the inner size, the limits are the outer size.
+
+## The plugin's frame
+
+The editor that reads `"mediaAccess"` ([config.md](config.md#fields-that-change-behaviour-quietly)) also sandboxes the frame of a panel or window plugin and of each window opened with `Asc.PluginWindow`: `sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads allow-modals"`. A background plugin's frame comes from sdkjs and is not sandboxed; it is not given camera, microphone or screen either (`allow="autoplay"` only). In a sandboxed frame:
+
+- **Whatever the frame opens inherits the sandbox.** There is no `allow-popups-to-escape-sandbox`, so a page from `window.open` or `<a target="_blank">` runs under the same flags, and so does every frame the plugin nests. A sign-in or payment page opened in a popup must work under them: test it in that editor.
+- **The editor's tab cannot be navigated.** `top.location = ...` and links with `target="_top"` or `"_parent"` are blocked (no `allow-top-navigation`); the console says the frame is sandboxed. Open a new window instead.
+- **`document.requestStorageAccess()` rejects** (no `allow-storage-access-by-user-activation`): a service in a nested frame that needs its own cookies where third-party cookies are blocked cannot ask for them. Sign in through a popup, or pass a token.
+- **Pointer lock and the Presentation API fail** (`requestPointerLock` in a 3D viewer or a game).
+- Still allowed: scripts, the plugin's own origin and its storage, forms, popups, downloads, `alert`/`confirm`/`prompt` and `print()`.

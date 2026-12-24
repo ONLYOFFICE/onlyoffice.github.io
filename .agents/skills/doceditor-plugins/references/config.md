@@ -15,7 +15,7 @@ The editor reads `config.json` field by field and ignores `$schema`.
 
 ## Where the plugin appears: the kind
 
-A variation's kind is `"type"` ([Types](https://api.onlyoffice.com/docs/plugins/configuration/types.md)) on 8.1.0 and later. Older editors ignore `"type"` and derive the kind from three flags, so write both:
+A variation's kind is `"type"` ([Types](https://api.onlyoffice.com/docs/plugins/configuration/types.md)): read from 7.5.0 for `"panel"`, `"window"` and `"system"`, from 8.1.0 for `"panelRight"` and `"background"`. Older editors ignore `"type"` and derive the kind from three flags, so write both:
 
 | Kind | `"type"` | `isVisual` | `isInsideMode` | `isModal` | Lowest editor |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -60,6 +60,7 @@ with `"events": ["onContextMenuShow", "onContextMenuClick", "onToolbarMenuClick"
 - **`buttons`** of a `"window"` variation are numbered by position: `Asc.plugin.button(id)` receives `0`, `1`, ... A panel has no buttons; closing it calls `button(-1, windowId)`. Closing the window itself calls nothing from 9.5.0 - see [runtime.md](runtime.md#windows-panels-and-buttons).
 - **`isViewer: true`** offers the variation in read-only documents; it is opt-in. The same name on a button (`buttons[].isViewer`) is opt-out.
 - **`size`** is the window's initial size; there are no minimum or maximum fields - those go through `ResizeWindow`.
+- **`mediaAccess`** (root level) lists what the plugin's frames may use: `"camera"`, `"microphone"`, `"display-capture"` (screen sharing), for example `"mediaAccess": ["microphone"]`. An editor that reads the field delegates only these to the plugin's iframe and its windows, so without it `getUserMedia`, `getDisplayMedia` and speech recognition fail with `NotAllowedError`, and a frame the plugin nests (a video-call service) gets nothing either. List only what the plugin uses: the browser's prompt names the editor's site, not the plugin, and an earlier grant to that site reaches the plugin without a prompt. An editor that does not know the field ignores it. The editor that reads it also sandboxes the plugin's frame: [runtime.md](runtime.md#the-plugins-frame).
 
 ## Icons
 
@@ -67,7 +68,7 @@ with `"events": ["onContextMenuShow", "onContextMenuClick", "onToolbarMenuClick"
 
 ## The page
 
-`url` is the plugin's page, relative to the folder. It must load the plugin runtime from its absolute address:
+`url` is the plugin's page, relative to the folder. It must load the plugin runtime from its absolute address, and so must every page the plugin opens with `Asc.PluginWindow`:
 
 ```html
 <script type="text/javascript" src="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins.js"></script>
@@ -76,6 +77,30 @@ with `"events": ["onContextMenuShow", "onContextMenuClick", "onToolbarMenuClick"
 ```
 
 Do not write a relative path: the plugin's folder is one level deeper in the marketplace repository (`sdkjs-plugins/content/<name>/`) than in an installed editor (`sdkjs-plugins/<name>/`), so `../v1/plugins.js` works only installed and `../../v1/plugins.js` only in the marketplace. The marketplace's packer (`packer/pack.py`) rewrites the absolute address to `../v1/` when it builds the `.plugin` archives, which is how Desktop gets the runtime without a network.
+
+## Code from other hosts
+
+Everything the plugin executes ships in its folder: its own scripts, libraries, WebAssembly, workers. An author who keeps the sources private ships the build - minified, bundled - and the review reads that build. Code fetched from the author's site or a CDN at run time changes without review, and Desktop without a network does not load it.
+
+When a file must stay on its host - too large for the repository, or its license forbids redistributing it - pin it to the bytes that were reviewed:
+
+```html
+<script src="https://cdn.example.com/lib/2.4.1/lib.min.js"
+        integrity="sha384-..." crossorigin="anonymous"></script>
+```
+
+```js
+const wasm = await WebAssembly.instantiateStreaming(
+  fetch("https://example.github.io/solver/1.3.0/main.wasm", { integrity: "sha384-..." }), imports);
+```
+
+- **An exact version in the address.** `latest`, `@3` or `@3.2`, or an npm CDN path with no version, serves a different file after a release, and its hash then fails.
+- **`crossorigin="anonymous"` beside `integrity`.** Without it a file from another host is fetched without CORS, its hash cannot be checked, and the browser refuses it. The host must send `Access-Control-Allow-Origin` (GitHub Pages and the large CDNs do).
+- **The hash of the exact file:** `openssl dgst -sha384 -binary lib.min.js | openssl base64 -A`, prefixed with `sha384-`. Every update of that file is then a pull request with a new hash - the same work as shipping it.
+- **What takes no hash ships:** `new Worker(url)`, `importScripts`, `import()`, jQuery's `$.getScript` and a script element created in code without `.integrity` set before `src`.
+- **A service's loader is not pinned.** YouTube's `iframe_api`, a translation widget or a video-call SDK is the service itself and changes with it. Keep it, name the service and what it receives in the README (below), and expect the review to ask about it.
+
+Stylesheets and fonts from another host are outside this rule: they hold no plugin API. Network requests for data - an API the plugin calls - are not code either.
 
 ## What the marketplace adds
 
@@ -97,6 +122,8 @@ Next to it, files the plugin manager shows:
 - **A third-party service the plugin embeds or calls** (a hosted app, an API) - its terms in the README: who may use it free, what attribution it requires, and that the user's data goes to it. Keep any attribution it requires visible in the plugin.
 - **Third-party code** - for every bundled library, its license text (`licenses/<Package>.license`) and a `3rd-Party.txt` listing name, purpose, homepage and license; a plugin's own license must not conflict with the repository's AGPLv3.
 
-In the marketplace repository itself, a new plugin also gets a line in `store/config.json`: that list is what the Plugin Manager shows, and a plugin folder missing from it is never offered. The validator does not read that file.
+The plugin's folder name does not contain `onlyoffice`: it would pass for an official plugin.
+
+In the marketplace repository itself, a new plugin also gets a line in `store/config.json`, under its folder name: that list is what the Plugin Manager shows, and a plugin folder missing from it is never offered. The validator does not read that file.
 
 The editor also runs in the desktop app: a browser-only API (a service worker, some storage and clipboard paths) can work on the web and fail in desktop.
