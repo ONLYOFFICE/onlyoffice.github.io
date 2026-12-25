@@ -19,7 +19,12 @@ beforeEach(async () => {
         onThemeChangedBase: () => {},
     });
     vi.resetModules();
+    // Every test makes a window of its own on the same page.
+    const listen = vi.spyOn(window, "addEventListener");
     await import("./edit-window.js");
+    const listeners = listen.mock.calls.slice();
+    listen.mockRestore();
+    return () => listeners.forEach(([type, listener]) => window.removeEventListener(type, listener));
 });
 
 /** @param {Object} citation */
@@ -47,6 +52,40 @@ describe("the citation editing window", () => {
         await open(citation());
 
         expect(save()).toBeNull();
+    });
+
+    it("puts the focus in the locator of the first source once the editor activated the window", async () => {
+        await open({
+            citationID: "c1",
+            citationItems: [
+                { id: "A1", itemData: { title: "Alpha", type: "book" }, locator: "12" },
+                { id: "B2", itemData: { title: "Beta", type: "book" }, locator: "34" },
+            ],
+            properties: { noteIndex: 0 },
+        });
+        expect(sent.map((s) => s[0])).toContain("onFieldsReady");
+
+        events.onWindowActivated();
+
+        expect(/** @type {HTMLInputElement} */ (document.activeElement).value).toBe("12");
+    });
+
+    it("leaves the field with Escape and closes with the next one", async () => {
+        await open(citation({ locator: "12" }));
+        events.onWindowActivated();
+        const field = /** @type {HTMLInputElement} */ (document.activeElement);
+        const isCancelled = () => sent.some((s) => s[0] === "onCancel");
+        const press = (/** @type {Element} */ target, /** @type {string} */ key) =>
+            target.dispatchEvent(new KeyboardEvent("keydown", { key: key, bubbles: true }));
+
+        press(field, "Escape");
+        expect(document.activeElement).toBe(document.body);
+        expect(isCancelled()).toBe(false);
+
+        press(document.body, "a");
+        expect(isCancelled()).toBe(false);
+        press(document.body, "Escape");
+        expect(isCancelled()).toBe(true);
     });
 
     it("keeps the label a source has", async () => {
@@ -83,6 +122,50 @@ describe("the citation editing window", () => {
         /** @type {HTMLElement} */ (document.querySelector(".keep-sorted .checkbox-container")).click();
 
         expect(save().properties.unsorted).toBe(true);
+    });
+
+    describe("with a source cited twice", () => {
+        beforeEach(() =>
+            open({
+                citationID: "c1",
+                citationItems: ["5", "30"].map((locator) => ({
+                    id: "A1",
+                    itemData: { title: "Alpha", type: "book" },
+                    label: "page",
+                    locator: locator,
+                })),
+                properties: { noteIndex: 0 },
+            }),
+        );
+        const forms = () => Array.from(document.querySelectorAll(".container form"));
+        const savedLocators = () => save()?.citationItems.map((/** @type {any} */ item) => item.locator);
+
+        it("reports no change when saved as it was", () => {
+            expect(save()).toBeNull();
+        });
+
+        it("saves the locator of each", () => {
+            const input = /** @type {HTMLInputElement} */ (forms()[1].querySelector("input[type=text]"));
+            input.value = "31";
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+
+            expect(savedLocators()).toEqual(["5", "31"]);
+        });
+
+        it("removes the one asked to", () => {
+            /** @type {HTMLElement} */ (forms()[1].querySelector(".message-close")).click();
+
+            expect(savedLocators()).toEqual(["5"]);
+        });
+
+        it("saves the order they are dragged into", () => {
+            const second = /** @type {HTMLElement} */ (forms()[1].querySelector(".form-header"));
+            second.dispatchEvent(new MouseEvent("mousedown", { button: 0, clientY: 150, bubbles: true }));
+            document.dispatchEvent(new MouseEvent("mousemove", { buttons: 1, clientY: 60 }));
+            document.dispatchEvent(new MouseEvent("mouseup"));
+
+            expect(savedLocators()).toEqual(["30", "5"]);
+        });
     });
 
     it("reports a new locator, keeping the label the window showed out of the data", async () => {

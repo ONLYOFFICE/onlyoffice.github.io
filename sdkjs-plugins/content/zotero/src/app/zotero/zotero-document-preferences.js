@@ -134,14 +134,12 @@ class ZoteroDocumentPreferences {
                 if (styleUrl) {
                     const styleId = styleUrl.replace(/^.*\/styles\//, "");
                     const isAvailable = !!styleId && await styleManager
-                        .getStyle(styleId, false)
+                        .getStyle(styleId)
                         .then(
                             (style) => !!style.content,
                             () => false,
                         );
-                    if (isAvailable) {
-                        localStorage.setItem("zoteroStyleId", styleId);
-                    } else if (styleId !== styleManager.getLastUsedStyleId()) {
+                    if (!isAvailable && styleId !== styleManager.getLastUsedStyleId()) {
                         unavailableStyle = true;
                     }
                 }

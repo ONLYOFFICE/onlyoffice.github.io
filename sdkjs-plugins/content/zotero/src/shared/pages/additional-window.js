@@ -112,6 +112,24 @@ class AdditionalWindow {
             isInsideMode: false,
         };
 
+        // The editor leaves the focus in the document, and what the user types
+        // would go into the citation there. A browser does not let a frame of
+        // another origin take the focus itself, so the editor gives it.
+        this.#window.attachEvent("onFieldsReady", () => {
+            window.Asc.plugin.executeMethod(
+                // @ts-ignore missing from the types
+                "ActivateWindow",
+                [this.#window?.id, true],
+                () => this.#window?.command("onWindowActivated"),
+            );
+        });
+        // Escape pressed in the window closes it as its close button does. The
+        // focus would be lost with the window, so it goes back to the document.
+        this.#window.attachEvent("onCancel", () => {
+            // @ts-ignore missing from the types
+            window.Asc.plugin.executeMethod("FocusEditor", []);
+            window.Asc.plugin.button(-1, this.#window?.id || "");
+        });
         this.#onShow(variation, content, "default", EDIT_WINDOW_SIZE_LIMITS);
         this.#window.show(variation);
 

@@ -272,6 +272,11 @@ InputField.prototype = {
                 "click",
                 this._boundHandles.clear
             );
+            // The focus stays in the field: leaving it would tell the
+            // subscribers that the text about to be cleared is final.
+            this._clearButton.addEventListener("mousedown", function (e) {
+                e.preventDefault();
+            });
         }
 
         if (this._options.showSearchIcon && this._boundHandles.search) {

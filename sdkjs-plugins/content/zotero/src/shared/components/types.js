@@ -92,13 +92,19 @@
  */
 
 /**
+ * @typedef {Object} ButtonEventType
+ * @property {string} type
+ * @property {{button: import("./button.js").Button, originalEvent?: Event, key?: string | number}} detail
+ */
+
+/**
  * @typedef {Object} ButtonBoundHandlesType
- * @property {function(Event): void} click
- * @property {function(): void} mouseenter
- * @property {function(): void} mouseleave
- * @property {function(): void} focus
- * @property {function(): void} blur
- * @property {function(KeyboardEvent): void} keydown
+ * @property {(event: Event) => void} click
+ * @property {() => void} mouseenter
+ * @property {() => void} mouseleave
+ * @property {() => void} focus
+ * @property {() => void} blur
+ * @property {(event: KeyboardEvent) => void} keydown
  */
 
 /** ********************** */
@@ -147,9 +153,17 @@
  */
 
 /**
+ * What a node of a CheckTree holds: things of its own, next to its children;
+ * all that is in its children too, so that it is not checked without one of
+ * them; or its children only, so that it is checked when all of them are.
+ * @typedef {"own"|"all"|"children"} CheckTreeNodeContent
+ */
+
+/**
  * @typedef {Object} CheckTreeNodeSpec
  * @property {string} id
  * @property {string} text
+ * @property {CheckTreeNodeContent} [holds] - "own" by default
  * @property {Array<CheckTreeNodeSpec>} [children]
  * @property {boolean} [lazy] - the children are loaded when needed
  * @property {any} [data] - kept with the node for its owner
@@ -160,23 +174,23 @@
  * @property {string} id
  * @property {string} text
  * @property {any} data
+ * @property {CheckTreeNodeContent} holds
  * @property {CheckTreeNode|null} parent
  * @property {Array<CheckTreeNode>|null} children - null until loaded
- * @property {boolean} checked - the node's own mark; one with children
- *  takes its state from them
+ * @property {boolean} checked - the node's own mark; one that holds its
+ *  children only takes its state from them
  */
 
 /**
- * @typedef {Object} TreeSelectBoxOptionsType
- * @property {string} [placeholder]
- * @property {string} [description]
- * @property {string} [loadingText]
- * @property {function(string): Promise<Array<CheckTreeNodeSpec>>} [loadChildren]
+ * @typedef {Object} TreeViewOptionsType
+ * @property {() => {loading: string, only: string}} getTexts - in the
+ *  language of the page: shown while the children load, and the name of the
+ *  button that unchecks all other nodes
+ * @property {(id: string) => Promise<Array<CheckTreeNodeSpec>>} [loadChildren]
  *  - the children of a lazy node
  */
 
 /**
- * @typedef {Object} TreeSelectBoxEventType
- * @property {"treeselect:change"} type
- * @property {{ids: Array<string>, current: string, enabled: boolean}} detail
+ * @typedef {Object} TreeViewEventType
+ * @property {"treeview:change"} type
  */

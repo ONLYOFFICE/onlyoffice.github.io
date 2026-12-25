@@ -48,39 +48,9 @@ import { translate } from "../services/translate-service";
 import { CslStylesManager } from "../csl/styles";
 import { CslStylesParser } from "../csl/styles/style-parser";
 import { CslHtmlParser } from "../services/csl-html-parser";
+import { SampleBibliography } from "../services/sample-bibliography";
 import { LocalesManager } from "../csl/locales";
 import { AbbreviationsManager } from "../csl/abbreviations";
-import { CitationItemData } from "../csl/citation/citation-item-data";
-
-const PREVIEW_ITEMS = [
-    {
-        id: "preview-book",
-        type: "book",
-        title: "The Art of Scientific Writing",
-        author: [{ family: "Miller", given: "Alex" }],
-        issued: { "date-parts": [[2022]] },
-        publisher: "North Star Press",
-        "publisher-place": "New York",
-        edition: "2",
-        volume: "1",
-        URL: "https://example.com/scientific-writing",
-        accessed: { "date-parts": [[2024, 3, 15]] },
-    },
-    {
-        id: "preview-article",
-        type: "article-journal",
-        title: "Designing Better Research Workflows",
-        author: [{ family: "Giannis", given: "Dimitris" }],
-        issued: { "date-parts": [[2021, 6, 10]] },
-        "container-title": "Journal of Computational Biology",
-        volume: "14",
-        issue: "3",
-        page: "45-58",
-        DOI: "10.1234/jdr.2021.14.3.45",
-        URL: "https://example.com/research-workflows",
-        accessed: { "date-parts": [[2024, 3, 15]] },
-    },
-];
 
 /**
  * @typedef {Object} Settings
@@ -90,7 +60,37 @@ const PREVIEW_ITEMS = [
  * @property {StyleFormat} styleFormat
  * @property {boolean} includeUrlForPaperArticles
  * @property {boolean} abbreviateJournalTitles
+ * @property {boolean} linkCitations - whether the citations are links to
+ *  their entries in the bibliography
  */
+
+/**
+ * Whether the citations and the bibliography are to be formatted anew for
+ * the new settings.
+ * @param {Settings} newSettings
+ * @param {Settings} oldSettings
+ * @returns {boolean}
+ */
+function isReformattingNeeded(newSettings, oldSettings) {
+    return (
+        newSettings.language !== oldSettings.language ||
+        newSettings.style !== oldSettings.style ||
+        newSettings.notesStyle !== oldSettings.notesStyle ||
+        newSettings.styleFormat !== oldSettings.styleFormat ||
+        newSettings.includeUrlForPaperArticles !== oldSettings.includeUrlForPaperArticles ||
+        newSettings.abbreviateJournalTitles !== oldSettings.abbreviateJournalTitles
+    );
+}
+
+/**
+ * Whether two bibliographies of citeproc read the same.
+ * @param {any} one - as SampleBibliography.format() gives it
+ * @param {any} other
+ * @returns {boolean}
+ */
+function haveSameEntries(one, other) {
+    return String(one && one[1]) === String(other && other[1]);
+}
 
 /**
  * Settings a plugin adds to the page, saved and cancelled with the others.
@@ -108,15 +108,17 @@ const PREVIEW_ITEMS = [
  * the notes, with a preview of the style.
  * @param {Router} router
  * @param {string} displayNoneClass
- * @param {{styleKey: string, styleCopyKey: string, sections?: Array<SettingsSection>}} options -
- *  where the style chosen and its offline copy are kept, and the settings
- *  the plugin adds
+ * @param {{styleKey: string, styleCopyKey: string, linkCitationsKey: string, sections?: Array<SettingsSection>}} options -
+ *  where the style chosen, its offline copy and the choice to link the
+ *  citations are kept, and the settings the plugin adds
  */
 function SettingsPage(router, displayNoneClass, options) {
     this._router = router;
     this._displayNoneClass = displayNoneClass;
     /** @type {Array<SettingsSection>} */
     this._sections = options.sections || [];
+    this._hasUnsavedChanges = false;
+    this._linkCitationsKey = options.linkCitationsKey;
 
     this._saveBtn = new Button("saveSettingsBtn", {
         variant: "primary",
@@ -169,6 +171,10 @@ function SettingsPage(router, displayNoneClass, options) {
         }
     );
 
+    this._linkCitationsCheckbox = new Checkbox("linkCitations", {
+        label: "Link citations to the bibliography",
+    });
+
     this._cslFileInput = document.getElementById("cslFileInput");
     if (!this._cslFileInput) {
         throw new Error("cslFileInput not found");
@@ -186,6 +192,10 @@ function SettingsPage(router, displayNoneClass, options) {
     this._cslStylesManager = new CslStylesManager(options.styleKey, options.styleCopyKey);
     this._localesManager = new LocalesManager();
     this._abbreviationsManager = new AbbreviationsManager();
+    this._sampleBibliography = new SampleBibliography(
+        this._localesManager,
+        this._abbreviationsManager
+    );
 
     /** @type {HTMLElement[]} */
     this._selectLists = [];
@@ -268,12 +278,6 @@ function SettingsPage(router, displayNoneClass, options) {
 
     /** @type {string|null} */
     this._currentStyleContent = null;
-    /**
-     * The language the options that depend on the style were worked out
-     * for, so that they are worked out again for another one.
-     * @type {string|null}
-     */
-    this._optionsLanguage = null;
     /** Whether the list of styles is still on its way. */
     this._isLoadingStyles = false;
 
@@ -284,6 +288,7 @@ function SettingsPage(router, displayNoneClass, options) {
         styleFormat: "numeric",
         includeUrlForPaperArticles: false,
         abbreviateJournalTitles: false,
+        linkCitations: false,
     };
 }
 
@@ -323,6 +328,15 @@ SettingsPage.prototype.getLastUsedStyleId = function () {
 };
 
 /**
+ * Whether the citations are to be links to their entries in the
+ * bibliography. Off until the user turns it on.
+ * @returns {boolean}
+ */
+SettingsPage.prototype.shouldLinkCitations = function () {
+    return localStorage.getItem(this._linkCitationsKey) === "true";
+};
+
+/**
  * @returns
  */
 SettingsPage.prototype.init = function () {
@@ -338,7 +352,7 @@ SettingsPage.prototype.init = function () {
     }
     this._languageSelect.addItems(languages, savedLang);
 
-    const previewPromise = Promise.all([
+    const stylePromise = Promise.all([
         this._localesManager.loadLocale(savedLang),
         this._abbreviationsManager.load(),
     ]).then(function () {
@@ -349,7 +363,7 @@ SettingsPage.prototype.init = function () {
     // the Zotero site, so the plugin does not wait for it.
     this._loadStyles();
 
-    return previewPromise;
+    return stylePromise;
 };
 
 /**
@@ -478,6 +492,16 @@ SettingsPage.prototype._addEventListeners = function () {
             promises.push(Promise.resolve());
         }
 
+        const linkCitationsChecked =
+            self._linkCitationsCheckbox.getState().checked;
+        if (self._stateSettings.linkCitations !== linkCitationsChecked) {
+            localStorage.setItem(
+                self._linkCitationsKey,
+                String(linkCitationsChecked)
+            );
+            promises.push(Promise.resolve());
+        }
+
         self._sections.forEach(function (/** @type {SettingsSection} */ section) {
             if (section.isChanged()) {
                 section.save();
@@ -499,6 +523,7 @@ SettingsPage.prototype._addEventListeners = function () {
                         styleFormat: self._cslStylesManager.getLastUsedFormat(),
                         includeUrlForPaperArticles: includeUrlChecked,
                         abbreviateJournalTitles: abbreviateJournalTitlesChecked,
+                        linkCitations: linkCitationsChecked,
                     };
 
                     self._onChangeState(newState, oldState);
@@ -618,8 +643,7 @@ SettingsPage.prototype._addEventListeners = function () {
                     self._currentStyleContent &&
                     self._getPreviewLanguage() === language
                 ) {
-                    self._showPreview(self._currentStyleContent, language);
-                    self._updateStyleOptions(language);
+                    self._showStyle(language);
                 }
             })
             .catch(function (err) {
@@ -634,6 +658,9 @@ SettingsPage.prototype._addEventListeners = function () {
         self._somethingWasChanged();
     });
     this._endNotes.subscribe(function (event) {
+        self._somethingWasChanged();
+    });
+    this._linkCitationsCheckbox.subscribe(function (event) {
         self._somethingWasChanged();
     });
     this._sections.forEach(function (/** @type {SettingsSection} */ section) {
@@ -670,6 +697,11 @@ SettingsPage.prototype._hide = function () {
     this._router.openMain();
 };
 
+/** Goes to the main page, unless there are changes the user has not saved. */
+SettingsPage.prototype.closeIfUnchanged = function () {
+    if (!this._hasUnsavedChanges) this._hide();
+};
+
 SettingsPage.prototype.show = function () {
     this._stateSettings = {
         language: this._localesManager.getLastUsedLanguage(),
@@ -680,7 +712,9 @@ SettingsPage.prototype.show = function () {
             this._cslStylesManager.getIncludeUrlForPaperArticles(),
         abbreviateJournalTitles:
             this._cslStylesManager.getAbbreviateJournalTitles(),
+        linkCitations: this.shouldLinkCitations(),
     };
+    this._hasUnsavedChanges = false;
     this._saveBtn.disable();
     this._router.openSettings();
     if (this._stateSettings.notesStyle === this._endNotes.getState().value) {
@@ -698,20 +732,18 @@ SettingsPage.prototype.show = function () {
     } else {
         this._abbreviateJournalTitlesCheckbox.uncheck(true);
     }
+    if (this._stateSettings.linkCitations) {
+        this._linkCitationsCheckbox.check(true);
+    } else {
+        this._linkCitationsCheckbox.uncheck(true);
+    }
     this._sections.forEach(function (/** @type {SettingsSection} */ section) {
         section.show();
     });
-    if (this._currentStyleContent) {
-        const language =
-            this._stateSettings.language ||
-            this._localesManager.getLastUsedLanguage();
-        // Worked out for a language chosen meanwhile and then cancelled,
-        // or for the one saved before.
-        if (this._optionsLanguage !== language) {
-            this._updateStyleOptions(language);
-        }
-        this._showPreview(this._currentStyleContent, language);
-    }
+    this._showStyle(
+        this._stateSettings.language ||
+            this._localesManager.getLastUsedLanguage()
+    );
 };
 
 /** @returns {Promise<void>} */
@@ -766,7 +798,19 @@ SettingsPage.prototype._addStylesToList = function (stylesInfo) {
 };
 
 SettingsPage.prototype._somethingWasChanged = function () {
+    this._hasUnsavedChanges = true;
     this._saveBtn.enable();
+};
+
+/**
+ * Shows the preview of the current style and the options it has in the given
+ * language. A style takes up to a second to work out: this is done only for
+ * the page to be seen, and not when the plugin starts.
+ * @param {string} language
+ */
+SettingsPage.prototype._showStyle = function (language) {
+    this._showPreview(this._currentStyleContent, language);
+    this._updateStyleOptions(this._currentStyleContent, language);
 };
 
 /**
@@ -781,42 +825,15 @@ SettingsPage.prototype._showPreview = function (styleContent, language) {
     }
 
     try {
-        const skipUrlForPaperArticles =
-            !this._includeUrlCheckbox.getState().checked;
-
-        const previewItems = Object.fromEntries(
-            PREVIEW_ITEMS.map(function (item) {
-                return [item.id, item];
-            })
+        const bibliography = this._sampleBibliography.format(
+            styleContent,
+            language,
+            {
+                includeUrls: this._includeUrlCheckbox.getState().checked,
+                abbreviateJournalTitles:
+                    this._abbreviateJournalTitlesCheckbox.getState().checked,
+            }
         );
-        const localesManager = this._localesManager;
-        /** @type {Object<string, any>} */
-        const sys = {
-            retrieveLocale: function (/** @type {string} */ id) {
-                return (
-                    localesManager.getLocale(id) ||
-                    localesManager.getLocale(language) ||
-                    localesManager.getLocale()
-                );
-            },
-            retrieveItem: function (/** @type {string} */ id) {
-                const raw = previewItems[id];
-                if (!raw) return null;
-                const itemData = new CitationItemData(id);
-                itemData.fillFromObject(raw);
-                return itemData.toJSON(skipUrlForPaperArticles);
-            },
-        };
-        if (
-            this._abbreviationsManager.isLoaded() &&
-            this._abbreviateJournalTitlesCheckbox.getState().checked
-        ) {
-            sys.getAbbreviation = this._abbreviationsManager.createCiteprocHook();
-        }
-        // @ts-ignore citeproc does not expose an Engine constructor declaration.
-        const formatter = new CSL.Engine(sys, styleContent, language, true);
-        formatter.updateItems(PREVIEW_ITEMS.map((item) => item.id));
-        const bibliography = formatter.makeBibliography();
         const bibMeta = bibliography && bibliography[0];
         const entries = bibliography && bibliography[1];
 
@@ -906,50 +923,15 @@ SettingsPage.prototype._styleRespondsToIncludeUrlToggle = function (
     styleContent,
     language
 ) {
-    const localesManager = this._localesManager;
-    const previewItems = Object.fromEntries(
-        PREVIEW_ITEMS.map(function (item) {
-            return [item.id, item];
-        })
-    );
-
-    /**
-     * @param {boolean} skipUrlForPaperArticles
-     * @returns {string}
-     */
-    function render(skipUrlForPaperArticles) {
-        // @ts-ignore citeproc does not expose an Engine constructor declaration.
-        const formatter = new CSL.Engine(
-            {
-                retrieveLocale: function (/** @type {string} */ id) {
-                    return (
-                        localesManager.getLocale(id) ||
-                        localesManager.getLocale(language) ||
-                        localesManager.getLocale()
-                    );
-                },
-                retrieveItem: function (/** @type {string} */ id) {
-                    const raw = previewItems[id];
-                    if (!raw) return null;
-                    const itemData = new CitationItemData(id);
-                    itemData.fillFromObject(raw);
-                    return itemData.toJSON(skipUrlForPaperArticles);
-                },
-            },
-            styleContent,
-            language,
-            true
-        );
-        formatter.updateItems(PREVIEW_ITEMS.map((item) => item.id));
-        const bibliography = formatter.makeBibliography();
-        const entries = bibliography && bibliography[1];
-        return entries ? entries.join("") : "";
-    }
+    /** @param {boolean} includeUrls */
+    const format = (includeUrls) =>
+        this._sampleBibliography.format(styleContent, language, {
+            includeUrls: includeUrls,
+            abbreviateJournalTitles: false,
+        });
 
     try {
-        const withUrl = render(false);
-        const withoutUrl = render(true);
-        return withoutUrl !== withUrl;
+        return !haveSameEntries(format(true), format(false));
     } catch (error) {
         console.error("Failed to probe include-URL toggle:", error);
         return true;
@@ -979,52 +961,16 @@ SettingsPage.prototype._styleRespondsToAbbreviateJournalTitles = function (
         return true;
     }
 
-    const abbreviationsManager = this._abbreviationsManager;
-    const localesManager = this._localesManager;
-    const skipUrlForPaperArticles = !this._includeUrlCheckbox.getState().checked;
-    const previewItems = Object.fromEntries(
-        PREVIEW_ITEMS.map(function (item) {
-            return [item.id, item];
-        })
-    );
-
-    /**
-     * @param {boolean} withAbbreviations
-     * @returns {string}
-     */
-    function render(withAbbreviations) {
-        /** @type {Object<string, any>} */
-        const sys = {
-            retrieveLocale: function (/** @type {string} */ id) {
-                return (
-                    localesManager.getLocale(id) ||
-                    localesManager.getLocale(language) ||
-                    localesManager.getLocale()
-                );
-            },
-            retrieveItem: function (/** @type {string} */ id) {
-                const raw = previewItems[id];
-                if (!raw) return null;
-                const itemData = new CitationItemData(id);
-                itemData.fillFromObject(raw);
-                return itemData.toJSON(skipUrlForPaperArticles);
-            },
-        };
-        if (withAbbreviations) {
-            sys.getAbbreviation = abbreviationsManager.createCiteprocHook();
-        }
-        // @ts-ignore citeproc does not expose an Engine constructor declaration.
-        const formatter = new CSL.Engine(sys, styleContent, language, true);
-        formatter.updateItems(PREVIEW_ITEMS.map((item) => item.id));
-        const bibliography = formatter.makeBibliography();
-        const entries = bibliography && bibliography[1];
-        return entries ? entries.join("") : "";
-    }
+    const includeUrls = this._includeUrlCheckbox.getState().checked;
+    /** @param {boolean} abbreviateJournalTitles */
+    const format = (abbreviateJournalTitles) =>
+        this._sampleBibliography.format(styleContent, language, {
+            includeUrls: includeUrls,
+            abbreviateJournalTitles: abbreviateJournalTitles,
+        });
 
     try {
-        const withoutAbbreviations = render(false);
-        const withAbbreviations = render(true);
-        return withoutAbbreviations !== withAbbreviations;
+        return !haveSameEntries(format(false), format(true));
     } catch (error) {
         console.error(
             "Failed to probe abbreviate-journal-titles toggle:",
@@ -1058,10 +1004,10 @@ SettingsPage.prototype._onStyleChange = function (styleName, isClick) {
 
             self._currentStyleContent = styleInfo.content;
 
-            self._showPreview(styleInfo.content, self._getPreviewLanguage());
-            self._updateStyleOptions(self._getPreviewLanguage());
-
-            isClick && self._hideLoader();
+            if (isClick) {
+                self._showStyle(self._getPreviewLanguage());
+                self._hideLoader();
+            }
         })
         .catch(function (err) {
             console.error(err);
@@ -1074,16 +1020,15 @@ SettingsPage.prototype._onStyleChange = function (styleName, isClick) {
 };
 
 /**
- * Shows the options that change the bibliography of the current style in
- * the given language and hides the others.
+ * Shows the options that change the bibliography of a style in the given
+ * language and hides the others.
+ * @param {string|null} styleContent
  * @param {string} language
  */
-SettingsPage.prototype._updateStyleOptions = function (language) {
-    const content = this._currentStyleContent;
-    this._optionsLanguage = language;
-
+SettingsPage.prototype._updateStyleOptions = function (styleContent, language) {
     const canUseIncludeUrl = Boolean(
-        content && this._styleRespondsToIncludeUrlToggle(content, language)
+        styleContent &&
+            this._styleRespondsToIncludeUrlToggle(styleContent, language)
     );
     if (canUseIncludeUrl) {
         this._includeUrlWrapper.classList.remove(this._displayNoneClass);
@@ -1092,8 +1037,8 @@ SettingsPage.prototype._updateStyleOptions = function (language) {
     }
 
     const canAbbreviateJournalTitles = Boolean(
-        content &&
-            this._styleRespondsToAbbreviateJournalTitles(content, language)
+        styleContent &&
+            this._styleRespondsToAbbreviateJournalTitles(styleContent, language)
     );
     if (canAbbreviateJournalTitles) {
         this._abbreviateJournalTitlesWrapper.classList.remove(
@@ -1157,4 +1102,4 @@ SettingsPage.prototype._hideLoader = function () {
     Loader.hide();
 };
 
-export { SettingsPage };
+export { SettingsPage, isReformattingNeeded };

@@ -58,3 +58,24 @@
 * Show the sources the document already cites first in the search results.
 * Fix results of an earlier search appearing in the list after a new search was started.
 * Settings: the preview follows the language chosen before it is saved, the plugin opens without waiting for the list of styles, and more citation languages are offered, such as Armenian, Galician, Hindi and Malay.
+
+## 2.1.0
+
+* Sign in to Mendeley in Desktop Editors: the sign-in runs in the system browser, which then opens the editors again. The secret is required there.
+* Add an optional secret to the sign-in: with it, the plugin renews access by itself instead of asking to sign in again every hour.
+* Add "Public catalog only": search the public Mendeley catalog without signing in to a Mendeley account, with the application ID and secret.
+* Fix the search results not loading more when scrolled to the end, and show a loader while they load.
+* Fix a citation in a footnote or an endnote of the user: in a note style, inserting or updating it put one more number into the note.
+* Close the "Edit citation" window with Escape; in a field, the first press leaves the field.
+* Fix the "Edit citation" window opening without the focus: what was typed went into the citation in the document.
+* Add "Keyboard shortcut for citations" to the settings, none by default: with the cursor in a citation it opens the citation for editing, elsewhere it opens the panel with the cursor in the search field.
+* DOIs in the bibliography are links to https://doi.org/, in the document's hyperlink style, as in Word.
+* Add "Link citations to the bibliography" to the settings, off by default: each source in a citation is a link to its entry in the bibliography. The citations keep their look, and turning the option off removes the links.
+* Fix the insert button not telling how many sources are selected when there are several.
+* "Insert/Edit Citation" works with no source selected while the cursor is in a citation: it opens the citation for editing.
+* Fix a citation losing a source it names twice, such as for two pages: Refresh and the "Edit citation" window kept only the last one.
+* Fix editing a copy of a citation: the changes, or the sources added, went to the original.
+* Fix documents open at the same time sharing the style: with another style chosen in one, Refresh failed in the others or gave them that style.
+* Fix a style without a bibliography, such as "Chicago Manual of Style (notes without bibliography)": an empty bibliography was left in the document, not to be seen. "{Bibliography}" now stands in its place, as with Zotero in Word, until a style with a bibliography is chosen.
+* Start faster, without the editor standing still for seconds with a large style, such as Chicago or APA: the preview and the options of the style are worked out when the settings are opened.
+* Insert and edit citations faster, above all in footnotes and endnotes: the other citations are formatted again only when their text changes, and the document is read fewer times.

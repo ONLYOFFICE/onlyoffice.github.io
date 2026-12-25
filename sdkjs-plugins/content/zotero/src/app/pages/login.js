@@ -49,7 +49,6 @@ function LoginPage(router, sdk) {
     this._router = router;
     this._sdk = sdk;
     this._apiKeyLoginField = new InputField("apiKeyField", {
-        autofocus: true,
         autocomplete: "on",
     });
     this._saveApiKeyBtn = new Button("saveApiKeyBtn", {

@@ -42,12 +42,21 @@ import { CitationLibrary } from "./citation-library";
 import { BibliographyEditor } from "./bibliography-editor";
 import { bibliographyHtml } from "./bibliography-html";
 import { CslHtmlParser } from "./csl-html-parser";
+import { locateSources } from "./cited-sources";
 import { translate } from "./translate-service";
 
 /**
  * @typedef {Object} DiscardOptions
  * @property {boolean} [discardManualEdits] - the citations edited by hand
  *  are formatted as the others again
+ */
+
+/**
+ * @typedef {Object} FormattingOptions
+ * @property {boolean} [keepFormatting] - a citation whose text stays the same
+ *  keeps its formatting too, and only its data is written. Not for a new
+ *  style or new data of the sources: with the same text, they may ask for
+ *  other formatting.
  */
 
 /**
@@ -60,6 +69,7 @@ import { translate } from "./translate-service";
  * @typedef {import("../document/citation-document").CitationChange} CitationChange
  * @typedef {import("../document/citation-document").BibliographyChange} BibliographyChange
  * @typedef {import("../document/citation-document").NoteStyle} NoteStyle
+ * @typedef {import("../document/citation-links").BibliographyEntry} BibliographyEntry
  * @typedef {import("./citation-library").PrepareOptions} PrepareOptions
  * @typedef {import("./citation-library").RefreshProgressCallback} RefreshProgressCallback
  */
@@ -70,6 +80,8 @@ import { translate } from "./translate-service";
  */
 
 const BIBLIOGRAPHY_PLACEHOLDER = "Please insert some citation into the document.";
+/** In place of the bibliography under a style without one, as Zotero in Word has it. */
+const NO_BIBLIOGRAPHY_PLACEHOLDER = "{Bibliography}";
 
 /**
  * What a reference plugin does with the citations of a document: reads them
@@ -87,6 +99,8 @@ class CitationService {
     #bibliographyEditor;
     /** @type {CslStylesManager} */
     #cslStylesManager;
+    /** @type {() => boolean} */
+    #shouldLinkCitations;
     /** @type {CSLCitationStorage} */
     #storage = new CSLCitationStorage();
     /** @type {CitationFormatter} */
@@ -101,6 +115,8 @@ class CitationService {
      * @param {LocalesManager} options.localesManager
      * @param {CslStylesManager} options.cslStylesManager
      * @param {AbbreviationsManager} options.abbreviationsManager
+     * @param {() => boolean} options.shouldLinkCitations - whether the user
+     *  wants the citations to be links to the bibliography
      * @param {CitationLibrary} [options.library]
      * @param {BibliographyEditor} [options.bibliographyEditor]
      */
@@ -110,6 +126,7 @@ class CitationService {
         this.#library = options.library || new CitationLibrary();
         this.#bibliographyEditor = options.bibliographyEditor || new BibliographyEditor();
         this.#cslStylesManager = options.cslStylesManager;
+        this.#shouldLinkCitations = options.shouldLinkCitations;
         const bibliographyEditor = this.#bibliographyEditor;
         this.#formatter = new CitationFormatter({
             storage: this.#storage,
@@ -129,8 +146,15 @@ class CitationService {
      * @returns {Promise<void>}
      */
     async prefetchCitedItems(onProgress) {
-        await this.#readDocument();
-        await this.#library.prefetch(this.#storage, onProgress);
+        // Where the citations stand is not needed, and reading it moves the
+        // cursor, and the view with it, outside of an action.
+        const storage = new CSLCitationStorage();
+        (await this.#document.readCitationData()).forEach((data) => {
+            const cslCitation = new CSLCitation("");
+            cslCitation.fillFromObject(data);
+            storage.addCslCitation(cslCitation);
+        });
+        await this.#library.prefetch(storage, onProgress);
     }
 
     /** @returns {Promise<DocCitation | DocBibliography | null>} */
@@ -152,13 +176,17 @@ class CitationService {
     }
 
     /**
+     * Inserts a citation at the cursor. An update has to follow: the text is
+     * made of the citations as they were last read, and the update, which
+     * reads the document, corrects it.
      * @param {Object<string, SearchResultItem>} items
      * @returns {Promise<{hasNotes: boolean, citationID: string, id: string | null}>}
      *  whether a note was made for the citation, its id in the storage and
      *  its id in the document, null when the editor does not tell it
      */
     async insertSelectedCitations(items) {
-        await this.#readDocument();
+        // Reading a long document takes seconds.
+        if (!this.#storage.size) await this.#readDocument();
         await this.#prepareStorage();
 
         const cslCitation = new CSLCitation("");
@@ -206,7 +234,6 @@ class CitationService {
         if (!citationObject || !citationObject.citationID) {
             return citationObject;
         }
-        const citationID = citationObject.citationID;
 
         const tempCitation = new CSLCitation("");
         tempCitation.fillFromObject(citationObject);
@@ -218,10 +245,10 @@ class CitationService {
             tempCitation.fillFromObject(item);
         });
 
-        const { entries } = await this.#readDocument(undefined, tempCitation.toJSON(), citationID);
+        const { entries } = await this.#readDocument(undefined, tempCitation.toJSON(), current.id);
         await this.#prepareStorage();
 
-        const entry = entries.find((e) => e.cslCitation.citationID === citationID);
+        const entry = entries.find((e) => e.citation.id === current.id);
         if (!entry) {
             throw new Error("Citation not found");
         }
@@ -278,10 +305,10 @@ class CitationService {
      * cited items anew.
      * A citation just inserted is given as insertedCitationID: it was
      * formatted as the last one of the document, its place there unknown,
-     * so it is updated even when the other citations are skipped.
+     * so it is updated even when the other citations are left be.
      * @param {boolean} [bOverwriteManualEdits] - without it, a numeric style
      *  overwrites manual edits and another style leaves the citations be
-     * @param {PrepareOptions & DiscardOptions & {skipCitations?: boolean, skipBibliography?: boolean, insertedCitationID?: string}} [options]
+     * @param {PrepareOptions & DiscardOptions & FormattingOptions & {skipCitations?: boolean, skipBibliography?: boolean, insertedCitationID?: string}} [options]
      * @returns {Promise<Array<string>>}
      */
     async updateCslItems(bOverwriteManualEdits, options) {
@@ -299,18 +326,23 @@ class CitationService {
                 bOverwriteManualEdits = true;
             }
         }
-        const bSkipCitations = !!(options && options.skipCitations);
+        const bLeaveCitations = typeof bOverwriteManualEdits === "undefined";
+        const bSkipCitations = bLeaveCitations || !!(options && options.skipCitations);
         const bSkipBibliography = !!(options && options.skipBibliography);
 
-        if (typeof bOverwriteManualEdits === "boolean") {
-            const insertedCitationID = options && options.insertedCitationID;
-            const toUpdate = bSkipCitations
-                ? entries.filter(function (entry) {
-                    return !!insertedCitationID && entry.cslCitation.citationID === insertedCitationID;
-                })
-                : entries;
-            if (toUpdate.length) {
-                changes = await this.#getChanges(toUpdate, bOverwriteManualEdits);
+        const insertedCitationID = options && options.insertedCitationID;
+        const toUpdate = bSkipCitations
+            ? entries.filter(function (entry) {
+                return !!insertedCitationID && entry.cslCitation.citationID === insertedCitationID;
+            })
+            : entries;
+        if (toUpdate.length) {
+            // Nobody has edited the one just inserted.
+            changes = await this.#getChanges(toUpdate, bSkipCitations || !!bOverwriteManualEdits, options);
+            if (bLeaveCitations) {
+                // The number of its place alone is not worth one more step
+                // to undo, with nothing to see in it.
+                changes = changes.filter(({ html }) => html !== null);
             }
         }
 
@@ -330,7 +362,7 @@ class CitationService {
      * Rewrites the citations of a note style where they stand, in notes of
      * the given kind.
      * @param {NoteStyle} notesStyle
-     * @param {PrepareOptions & DiscardOptions} [options]
+     * @param {PrepareOptions & DiscardOptions & FormattingOptions} [options]
      * @returns {Promise<void>}
      */
     async updateCslItemsInNotes(notesStyle, options) {
@@ -341,7 +373,7 @@ class CitationService {
 
         await this.#prepareStorage(options);
 
-        const changes = await this.#getChanges(entries, false);
+        const changes = await this.#getChanges(entries, false, options);
         if (changes.length) {
             await this.#document.convertNotesStyle(changes, notesStyle);
         }
@@ -351,18 +383,20 @@ class CitationService {
     }
 
     /**
-     * Writes a citation the user edited.
-     * @param {Object & {citationID: string}} updatedData
+     * Writes a citation the user edited. It is told by its place in the
+     * document: a copy of a citation has the same citationID.
+     * @param {DocCitation} current
+     * @param {CitationData} updatedData
      * @param {NoteStyle} [notesStyle] - where it stands in a note style
      * @returns {Promise<Array<string>>}
      */
-    async updateItem(updatedData, notesStyle) {
-        let { entries } = await this.#readDocument(notesStyle, updatedData, updatedData.citationID);
+    async updateItem(current, updatedData, notesStyle) {
+        let { entries } = await this.#readDocument(notesStyle, updatedData, current.id);
 
         await this.#prepareStorage();
 
         entries = entries.filter(function (entry) {
-            return entry.cslCitation.citationID === updatedData.citationID;
+            return entry.citation.id === current.id;
         });
         // Editing a citation gives up its manual edit, as in Zotero: the
         // user was told so before the edit window opened.
@@ -433,10 +467,69 @@ class CitationService {
 
         await this.#prepareStorage();
 
-        const changes = await this.#getChanges(entries, false, true);
+        const changes = await this.#getChanges(entries, false, { bChangePosition: true });
         if (!changes.length) return;
 
         await this.#document.convertNotesStyle(changes, notesStyle);
+    }
+
+    /**
+     * Links the citations to the bibliography once the document is written,
+     * if the user wants it. A document that has such links keeps them
+     * whatever the setting is: a co-author may have made them, and the
+     * bibliography written anew would leave them leading nowhere.
+     * @returns {Promise<void>}
+     */
+    async updateCitationLinks() {
+        try {
+            if (this.#shouldLinkCitations() || (await this.#document.hasCitationLinks())) {
+                await this.#linkCitations();
+            }
+        } catch (e) {
+            // The citations are written by now, only without links.
+            console.error("Failed to link the citations:", e);
+        }
+    }
+
+    /**
+     * Makes the sources named in the citations links to their entries in the
+     * bibliography, as the document stands.
+     * @returns {Promise<void>}
+     */
+    async #linkCitations() {
+        const isNoteStyle = "note" === this.#cslStylesManager.getLastUsedFormat();
+        const { citations, bibliography } = await this.#document.readCitations(
+            isNoteStyle ? this.#cslStylesManager.getLastUsedNotesStyle() : null,
+        );
+        const entries = this.#storeCitations(citations, bibliography);
+        // As the citations were numbered when they were written: a source
+        // reads differently where it is named first.
+        if (isNoteStyle) this.#numberAsInNotes(entries);
+        await this.#prepareStorage();
+
+        const sourcesById = this.#formatter.citedSources();
+        await this.#document.linkCitations(
+            entries.map(({ citation, cslCitation }) => ({
+                id: citation.id,
+                text: citation.text,
+                sources: locateSources(citation.text, sourcesById.get(cslCitation.citationID) || []),
+            })),
+            bibliography,
+            bibliography && entries.length ? this.#bibliographyEntries() : [],
+        );
+    }
+
+    /**
+     * Turns the links from the citations to the bibliography into plain text.
+     * @returns {Promise<void>}
+     */
+    async unlinkCitations() {
+        try {
+            await this.#document.unlinkCitations();
+        } catch (e) {
+            // The citations only stay links: no reason not to update them.
+            console.error("Failed to unlink the citations:", e);
+        }
     }
 
     /**
@@ -549,40 +642,16 @@ class CitationService {
      *  text in notes
      * @param {CitationData} [updatedData] - a citation's new data, to take for its
      *  stored one
-     * @param {string} [updatedCitationId] - the citation it is for
+     * @param {string} [updatedCitationId] - the id in the document of the
+     *  citation it is for
      * @returns {Promise<{entries: Array<StoredCitation>, bibliography: DocBibliography | null, bUnreadable: boolean}>}
      *  bUnreadable: the document has citations, none of which can be read;
      *  its bibliography is then left as it is, not emptied
      */
     async #readDocument(notesStyle, updatedData, updatedCitationId) {
-        this.#storage.clear();
-        CSLCitation.resetUsedIDs();
         const { citations, bibliography } = await this.#document.readCitations(notesStyle);
-        this.#bibliographyEditor.read(bibliography ? bibliography.data : null);
-
-        /** @type {Array<StoredCitation>} */
-        const entries = [];
-        let bCorrupted = false;
-        citations.forEach((citation, index) => {
-            const data = citation.data;
-            if (!data) {
-                bCorrupted = true;
-                return;
-            }
-            // An old citation's id was not kept apart from others'.
-            const citationID = citation.legacy ? "" : data.citationID || "";
-            const cslCitation = new CSLCitation(citationID);
-            if (updatedData && updatedCitationId === citationID) {
-                cslCitation.fillFromObject(updatedData);
-            } else {
-                cslCitation.fillFromObject(data);
-            }
-            // Where the document cannot tell the note, the citations are
-            // numbered as they follow each other.
-            cslCitation.setNoteIndex(citation.noteIndex !== null ? citation.noteIndex : index + 1);
-            this.#storage.addCslCitation(cslCitation);
-            entries.push({ citation: citation, cslCitation: cslCitation });
-        });
+        const entries = this.#storeCitations(citations, bibliography, updatedData, updatedCitationId);
+        const bCorrupted = entries.length < citations.length;
         if (bCorrupted) {
             this.showWarningMessage(
                 "A citation in this document is corrupted and cannot be processed. Please remove or replace it.",
@@ -593,6 +662,43 @@ class CitationService {
             bibliography: bibliography,
             bUnreadable: bCorrupted && entries.length === 0,
         };
+    }
+
+    /**
+     * Puts the document's citations into the storage in place of those in it.
+     * @param {Array<DocCitation>} citations - in document order
+     * @param {DocBibliography | null} bibliography
+     * @param {CitationData} [updatedData] - a citation's new data, to take for its
+     *  stored one
+     * @param {string} [updatedCitationId] - the id in the document of the
+     *  citation it is for
+     * @returns {Array<StoredCitation>} without those that cannot be read
+     */
+    #storeCitations(citations, bibliography, updatedData, updatedCitationId) {
+        this.#storage.clear();
+        CSLCitation.resetUsedIDs();
+        this.#bibliographyEditor.read(bibliography ? bibliography.data : null);
+
+        /** @type {Array<StoredCitation>} */
+        const entries = [];
+        citations.forEach((citation, index) => {
+            const data = citation.data;
+            if (!data) return;
+            // An old citation's id was not kept apart from others'.
+            const citationID = citation.legacy ? "" : data.citationID || "";
+            const cslCitation = new CSLCitation(citationID);
+            if (updatedData && updatedCitationId === citation.id) {
+                cslCitation.fillFromObject(updatedData);
+            } else {
+                cslCitation.fillFromObject(data);
+            }
+            // Where the document cannot tell the note, the citations are
+            // numbered as they follow each other.
+            cslCitation.setNoteIndex(citation.noteIndex !== null ? citation.noteIndex : index + 1);
+            this.#storage.addCslCitation(cslCitation);
+            entries.push({ citation: citation, cslCitation: cslCitation });
+        });
+        return entries;
     }
 
     /**
@@ -644,23 +750,50 @@ class CitationService {
     /** @returns {string} */
     #makeBibliography() {
         try {
-            const bibObject = this.#formatter.makeBibliography(
-                this.#bibliographyEditor.uncitedItemIds(this.#storage),
-                !this.#cslStylesManager.getIncludeUrlForPaperArticles(),
-            );
-            this.#bibliographyEditor.apply(bibObject, this.#storage);
+            const bibObject = this.#formatBibliography();
             const html = bibliographyHtml(bibObject, window.Asc.scope.editorVersion);
             Asc.scope.bibStyle = bibObject[0];
             return html;
         } catch (e) {
             if (false === this.#cslStylesManager.isLastUsedStyleContainBibliography()) {
                 this.showWarningMessage("Style does not describe the bibliography");
-            } else {
-                console.error(e);
-                throw "Failed to apply this style.";
+                Asc.scope.bibStyle = {};
+                return NO_BIBLIOGRAPHY_PLACEHOLDER;
             }
-            return "";
+            console.error(e);
+            throw "Failed to apply this style.";
         }
+    }
+
+    /**
+     * citeproc's bibliography as the document has it, with what was changed
+     * in it by hand.
+     * @returns {any} as makeBibliography() gives it
+     */
+    #formatBibliography() {
+        const bibObject = this.#formatter.makeBibliography(
+            this.#bibliographyEditor.uncitedItemIds(this.#storage),
+            !this.#cslStylesManager.getIncludeUrlForPaperArticles(),
+        );
+        this.#bibliographyEditor.apply(bibObject, this.#storage);
+        return bibObject;
+    }
+
+    /**
+     * What the bibliography lists; nothing for a style without one.
+     * @returns {Array<BibliographyEntry>}
+     */
+    #bibliographyEntries() {
+        const bibObject = this.#formatBibliography();
+        if (!bibObject) return [];
+        const tempElement = document.createElement("div");
+        return bibObject[1].map((/** @type {string} */ html, /** @type {number} */ index) => {
+            tempElement.innerHTML = CslHtmlParser.purifyHtml(html);
+            return {
+                itemIds: (bibObject[0].entry_ids[index] || []).map(String),
+                text: tempElement.textContent || "",
+            };
+        });
     }
 
     /**
@@ -669,11 +802,11 @@ class CitationService {
      * unless manual edits are overwritten.
      * @param {Array<StoredCitation>} entries
      * @param {boolean} bOverwriteManualEdits
-     * @param {boolean} [bChangePosition] - every citation moves, so each is
-     *  written
+     * @param {FormattingOptions & {bChangePosition?: boolean}} [options]
+     *  - bChangePosition: every citation moves, so each is written
      * @returns {Promise<Array<CitationChange>>}
      */
-    async #getChanges(entries, bOverwriteManualEdits, bChangePosition) {
+    async #getChanges(entries, bOverwriteManualEdits, options) {
         const tempElement = document.createElement("div");
         document.createDocumentFragment().appendChild(tempElement);
 
@@ -686,7 +819,7 @@ class CitationService {
         const formattedById = this.#formatter.formatAll();
 
         for (let i = entries.length - 1; i >= 0; i--) {
-            let bHasChanges = !!bChangePosition;
+            let bHasChanges = !!(options && options.bChangePosition);
             const { citation, cslCitation } = entries[i];
 
             const htmlCitation = formattedById.get(cslCitation.citationID);
@@ -725,7 +858,8 @@ class CitationService {
                 if (newContent !== oldContentInDoc || oldContentInCit !== oldContentInDoc || oldContentInCit !== newContent) {
                     bHasChanges = true;
                 }
-                html = htmlCitation;
+                const bSameText = newContent === oldContentInDoc;
+                html = bSameText && options && options.keepFormatting ? null : htmlCitation;
                 this.#document.recordText(cslCitation, newContent, oldContentInCit);
             }
 

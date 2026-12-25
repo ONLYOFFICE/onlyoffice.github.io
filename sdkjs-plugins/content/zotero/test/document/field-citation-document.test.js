@@ -13,6 +13,10 @@ class FakeFields {
     constructor() {
         /** @type {Array<{FieldId: string, Value: string, Content: string}>} */
         this.fields = [];
+        /** Fields the editor does not name yet.
+         * @type {Array<{FieldId: string, Value: string, Content: string}>} */
+        this.notLaidOut = [];
+        this.layouts = 0;
         /** @type {Object<string, number>} */
         this.notes = {};
         this.nextId = 1;
@@ -35,6 +39,11 @@ class FakeFields {
     getAddinZoteroFields() {
         return Promise.resolve(this.fields.map(this.#copy));
     }
+    finishLayout() {
+        this.layouts++;
+        this.fields.push(...this.notLaidOut.splice(0));
+        return Promise.resolve();
+    }
     getNoteNumbers(/** @type {Array<any>} */ fields) {
         return Promise.resolve(fields.map((f) => this.notes[f.FieldId] || 0));
     }
@@ -47,7 +56,7 @@ class FakeFields {
         this.fields.push({ FieldId: id, Value: "ZOTERO_ITEM CSL_CITATION " + value, Content: text });
         if (notesStyle) this.notes[id] = ++this.noteCount;
         this.current = id;
-        return Promise.resolve(!!notesStyle);
+        return Promise.resolve({ id: id, inNote: !!notesStyle });
     }
     addBibliography(/** @type {string} */ text, /** @type {string} */ value) {
         const id = String(this.nextId++);
@@ -105,6 +114,24 @@ describe("FieldCitationDocument reading fields", () => {
         ]);
         expect(citations[2].data).toBeNull();
         expect(bibliography && bibliography.data).toEqual({ uncited: [["http://zotero.org/users/1/items/X"]] });
+    });
+
+    it("finds a bibliography the editor has not laid out to its end", async () => {
+        const fake = new FakeFields();
+        const doc = new FieldCitationDocument(/** @type {any} */ (fake));
+        await doc.insertBibliography("Bib", null);
+        expect((await doc.readCitations()).bibliography).not.toBeNull();
+        expect(fake.layouts).toBe(0);
+
+        fake.notLaidOut = fake.fields.splice(0);
+        expect((await doc.readCitations()).bibliography).not.toBeNull();
+        expect(fake.layouts).toBe(1);
+
+        // Removed by the user: looked for once, not at every reading.
+        fake.fields = [];
+        expect((await doc.readCitations()).bibliography).toBeNull();
+        expect((await doc.readCitations()).bibliography).toBeNull();
+        expect(fake.layouts).toBe(2);
     });
 
     it("gives a bibliography that stores nothing no data, and inserts it with an empty code", async () => {

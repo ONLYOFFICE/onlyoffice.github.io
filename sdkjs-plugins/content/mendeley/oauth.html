@@ -63,7 +63,7 @@
             color: var(--text);
             font: 14px/1.5 Arial, Helvetica, sans-serif;
         }
-        #codeState {
+        #notice {
             max-width: 480px;
             margin: 48px auto;
             padding: 24px;
@@ -76,21 +76,11 @@
             font-size: 18px;
         }
         p {
-            margin: 0 0 16px;
+            margin: 0;
             color: var(--muted);
         }
-        #code {
-            box-sizing: border-box;
-            width: 100%;
-            padding: 8px;
-            border: 1px solid var(--border);
-            border-radius: 2px;
-            background: var(--bg);
-            color: var(--text);
-            font: 13px/1.4 Consolas, "Courier New", monospace;
-        }
-        #copyBtn {
-            margin-top: 12px;
+        #openEditorsBtn {
+            margin-top: 16px;
             width: 100%;
             padding: 8px;
             border: 0;
@@ -106,14 +96,29 @@
     </style>
 </head>
 <body spellcheck="false">
-    <div id="codeState" class="hidden">
-        <h1 id="title">Mendeley authorization code</h1>
-        <p id="hint">Copy the code and paste it into the Mendeley plugin in ONLYOFFICE Desktop Editors. You can then close this page.</p>
-        <input id="code" type="text" readonly />
-        <button id="copyBtn" type="button">Copy</button>
+    <div id="notice" class="hidden">
+        <h1 id="title">Mendeley sign-in</h1>
+        <p id="hint">This page finishes a sign-in started in the Mendeley plugin. Start the sign-in from the plugin again.</p>
+        <button id="openEditorsBtn" type="button" class="hidden">Open ONLYOFFICE Desktop Editors</button>
     </div>
     <script>
+        // Mendeley returns here after the sign-in.
+        // On the web this is the window the plugin opened: it hands the
+        // plugin what the sign-in returned and closes.
+        // For Desktop Editors this is the system browser: the page opens the
+        // editors with an oo-office: link, they show it in a tab, and there
+        // it goes on to the plugin's own copy, which sends the plugin the code.
         (function () {
+            // The state of a Desktop Editors sign-in carries the address of the
+            // plugin's own copy of this page after "_". No other page is let through.
+            var PLUGIN_PAGE = /^onlyoffice:\/\/plugin\/file:\/\/\/[^?#]*(%7B|\{)BE5CBF95-C0AD-4842-B157-AC40FEDD9441(%7D|\})\/oauth\.html$/i;
+
+            function getPluginPage(state) {
+                var index = state.indexOf("_");
+                var page = state.slice(index + 1);
+                return index > 0 && PLUGIN_PAGE.test(page) ? page : "";
+            }
+
             function getOpener() {
                 try {
                     if (window.opener && typeof window.opener.OAuthCallback === "function") {
@@ -125,58 +130,90 @@
                 return null;
             }
 
-            function parseLocation(opener) {
-                try {
-                    var matches = document.location.hash.match(new RegExp("access_token=([^&]*)&state=([^&]*)"));
-
-                    if (matches && matches[1] && matches[2]) {
-                        opener.OAuthCallback(matches[1], matches[2]);
-                    } else {
-                        opener.OAuthError("No token or state");
-                    }
-                } finally {
-                    window.close();
+            // Without the secret the sign-in returns a token after "#";
+            // with it, a code to exchange in the query.
+            function handOver(opener, params) {
+                var matches = document.location.hash.match(new RegExp("access_token=([^&]*)&state=([^&]*)"));
+                if (matches && matches[1] && matches[2]) {
+                    opener.OAuthCallback(matches[1], matches[2]);
+                } else if (params.get("code")) {
+                    opener.OAuthCallback(params.get("code"), params.get("state") || "");
+                } else {
+                    opener.OAuthError(getError(params) || "No token or state");
                 }
             }
 
-            // The page was opened without the plugin window (Desktop Editors open it
-            // in the system browser): show the authorization code for manual input.
-            function showCode() {
-                var params = new URLSearchParams(document.location.search);
-                var code = params.get("code");
-                var codeField = document.getElementById("code");
-                var copyBtn = document.getElementById("copyBtn");
+            // Only pages of the plugin's own origin hear the channel.
+            function sendCode(params) {
+                var channel = new BroadcastChannel("mendeley-auth");
+                channel.postMessage({
+                    code: params.get("code"),
+                    state: params.get("state") || ""
+                });
+                channel.close();
+            }
 
-                if (code) {
-                    codeField.value = code;
-                    copyBtn.onclick = function () {
-                        codeField.select();
-                        var copied = navigator.clipboard ?
-                            navigator.clipboard.writeText(code) :
-                            Promise.reject();
-                        copied.catch(function () {
-                            document.execCommand("copy");
-                        }).then(function () {
-                            copyBtn.textContent = "Copied";
-                        });
-                    };
-                } else {
-                    document.getElementById("title").textContent = "Authorization failed";
-                    document.getElementById("hint").textContent =
-                        params.get("error_description") || params.get("error") || "No authorization code.";
-                    codeField.classList.add("hidden");
-                    copyBtn.classList.add("hidden");
-                }
-                document.getElementById("codeState").classList.remove("hidden");
+            // Without "//" after the scheme: browsers read "oo-office://https://"
+            // as the host "https" and drop its colon.
+            function openEditors() {
+                document.location.href = "oo-office:" + document.location.href;
+            }
+
+            function isInDesktopEditors() {
+                return navigator.userAgent.indexOf("AscDesktopEditor") !== -1;
+            }
+
+            function getError(params) {
+                return params.get("error_description") || params.get("error") || "";
+            }
+
+            function showNotice(title, hint) {
+                if (title) document.getElementById("title").textContent = title;
+                if (hint) document.getElementById("hint").textContent = hint;
+                document.getElementById("notice").classList.remove("hidden");
             }
 
             window.onload = function () {
+                var params = new URLSearchParams(document.location.search);
+                var hasCode = !!params.get("code");
+                var pluginPage = getPluginPage(params.get("state") || "");
+
+                if (hasCode && document.location.protocol === "onlyoffice:") {
+                    sendCode(params);
+                    showNotice("Signed in to Mendeley", "You can close this tab.");
+                    window.close();
+                    return;
+                }
+                if (hasCode && pluginPage && isInDesktopEditors()) {
+                    document.location.replace(pluginPage + document.location.search);
+                    return;
+                }
+                if (hasCode && pluginPage) {
+                    var openBtn = document.getElementById("openEditorsBtn");
+                    openBtn.onclick = openEditors;
+                    openBtn.classList.remove("hidden");
+                    showNotice(
+                        "Continue in ONLYOFFICE Desktop Editors",
+                        "Let the browser open ONLYOFFICE Desktop Editors to finish the sign-in. You can then close this page."
+                    );
+                    openEditors();
+                    return;
+                }
+
                 var opener = getOpener();
                 if (opener) {
-                    parseLocation(opener);
-                } else {
-                    showCode();
+                    try {
+                        handOver(opener, params);
+                    } finally {
+                        window.close();
+                    }
+                    return;
                 }
+                if (getError(params)) {
+                    showNotice("Mendeley sign-in failed", getError(params));
+                    return;
+                }
+                showNotice();
             };
         })();
     </script>

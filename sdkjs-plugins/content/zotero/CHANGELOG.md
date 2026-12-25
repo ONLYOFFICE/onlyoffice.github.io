@@ -119,3 +119,31 @@
 * Fix Refresh leaving parts of the old bibliography in the document: they could not be seen in the editor, but co-authors saw them and they were saved into the file.
 * Fix inserting the bibliography on an empty line adding an empty paragraph above it.
 * Add Indonesian translation.
+
+## 2.1.0
+
+* Close the "Edit citation" window with Escape; in a field, the first press leaves the field.
+* Fix the "Edit citation" window opening without the focus: what was typed went into the citation in the document.
+* Add "Keyboard shortcut for citations" to the settings, none by default: with the cursor in a citation it opens the citation for editing, elsewhere it opens the panel with the cursor in the search field.
+* DOIs in the bibliography are links to https://doi.org/, in the document's hyperlink style, as in Word.
+* Add "Link citations to the bibliography" to the settings, off by default: each source in a citation is a link to its entry in the bibliography. The citations keep their look, and turning the option off removes the links.
+* Browse your libraries by collections: the libraries and their collections are a tree above the list of sources, in place of the filter beside the search field. Check a library or a collection, or several, to see its sources sorted by author, with no search needed; "Only" beside a name unchecks all others. The search looks in what is checked, and the cross in the search field clears it.
+* A click on the title of a source checks it, as one on its author does.
+* Search by tags too with the tag button beside the search field, off by default: the sources tagged with exactly the text you enter are shown first, under a heading of their own.
+* With several libraries or collections checked, the list names the one each part of it is from. The sources the document already cites stay first, under a heading of their own.
+* The row above the tree names what is checked, each with a cross to uncheck it; the button with a folder at its end shows and hides the tree, hidden at first. In a wide panel the tree stands beside the list, always there and without the row.
+* The tree and the selected sources take the room they need, up to a height that is set by dragging the three dots between the tree and the list, or those above the selected sources once these take three lines. Dragged up to the row above the tree, the dots hide the tree.
+* "Refresh" is an icon beside "Insert Bibliography", which leaves more room for the list.
+* Fix the insert button not telling how many sources are selected when there are several.
+* "Insert/Edit Citation" works with no source selected while the cursor is in a citation: it opens the citation for editing.
+* Fix a citation losing a source it names twice, such as for two pages: Refresh and the "Edit citation" window kept only the last one.
+* Fix editing a copy of a citation: the changes, or the sources added, went to the original.
+* Fix documents open at the same time sharing the style: with another style chosen in one, Refresh failed in the others or gave them that style.
+* Fix sources cited with Zotero in Word: one cited again with the plugin, or in Word on another computer, was listed twice, such as 2020a and 2020b, and two different ones could turn into one.
+* Fix a style without a bibliography, such as "Chicago Manual of Style (notes without bibliography)": Refresh failed, and the citations in the text kept the old style. "{Bibliography}" now stands in its place, as with Zotero in Word, until a style with a bibliography is chosen.
+* Fix the note numbers of citations in footnotes and endnotes: with a citation inserted before another one, or footnotes switched to endnotes, Refresh gave them wrong numbers, and styles that refer to an earlier note, such as "(n 1)", named a wrong one. A citation in the text is no longer numbered as in a note where the same words are typed.
+* Fix a citation losing its formatting now and then, such as the italics of a title, when the citations of a long document were updated.
+* Fix a title in italics with a subscript or a superscript in it, such as "The H2O book": the words after it were not in italics.
+* Fix a picture beside a citation in its note being lost when another style, or the other kind of notes, was chosen. The note now stays as it is, as one with your words does.
+* Start faster, without the editor standing still for seconds with a large style, such as Chicago or APA: the preview and the options of the style are worked out when the settings are opened.
+* Insert and edit citations faster, above all in footnotes and endnotes: the other citations are formatted again only when their text changes, and the document is read fewer times.

@@ -7,7 +7,7 @@
         "vitest.config.mjs",
         "jsconfig.json",
         "vendor/citeproc/citeproc_commonjs.js",
-        "*.es5.js.map",
+        "*.js.map",
         "*.es5.js",
         ".browserslistrc",
         ".gitignore",

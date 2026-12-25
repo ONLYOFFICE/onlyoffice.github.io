@@ -68,6 +68,78 @@ describe.each(["zotero", "mendeley"])("SelectCitationsComponent in the %s layout
         expect(counts[counts.length - 1]).toBe(0);
     });
 
+    it("selects a source by a click on its title too", async () => {
+        loadLayout(plugin);
+        const list = new SelectCitationsComponent("display-none", () => {}, () => false);
+        await list.displaySearchItems({ id: 1, items: [item("A1", "Adams", "Alpha")] }, null, LAST_SEARCH);
+        const title = /** @type {HTMLElement} */ (document.querySelector("#docsHolder .docInfo > div"));
+
+        title.click();
+        expect(Object.keys(list.getSelectedItems())).toEqual(["A1"]);
+        expect(document.querySelector("#docsHolder .checkbox--checked")).not.toBeNull();
+        expect(document.activeElement?.closest(".doc")).not.toBeNull();
+
+        title.click();
+        expect(Object.keys(list.getSelectedItems())).toEqual([]);
+    });
+
+    it("names a place once above the pages of it", () => {
+        loadLayout(plugin);
+        const list = new SelectCitationsComponent("display-none", () => {}, () => false);
+        const place = { name: "Beta", path: "My Library / Beta" };
+        const headings = () => Array.from(document.querySelectorAll(".docs-heading")).map((h) => h.textContent);
+
+        expect(list.showItems([item("A1", "Adams", "Alpha")], place)).toBe(1);
+        list.showItems([item("B2", "Brown", "Beta")], place);
+        list.showItems([], { name: "Empty", path: "" });
+        expect(headings()).toEqual(["Beta"]);
+
+        list.clearLibrary();
+        list.showItems([item("A1", "Adams", "Alpha")], place);
+        list.showItems([item("C3", "Clark", "Gamma")], null);
+        expect(headings()).toEqual(["Beta"]);
+    });
+
+    it("names the block of what the document cites when the places are named", () => {
+        loadLayout(plugin);
+        const list = new SelectCitationsComponent("display-none", () => {}, () => false);
+        const place = { name: "Beta", path: "My Library / Beta" };
+        const lines = () => Array.from(document.querySelectorAll("#docsHolder .docs-heading, #docsHolder .doc")).map((el) =>
+            el.classList.contains("doc") ? "-" : el.textContent,
+        );
+        list.setUsedItemKeys(new Set(["B2", "D4"]));
+
+        list.showItems([item("A1", "Adams", "Alpha"), item("D4", "Davis", "Delta")], place);
+        list.showItems([item("B2", "Brown", "Beta")], place);
+        expect(lines()).toEqual(["Cited in this document", "-", "-", "Beta", "-"]);
+
+        list.clearLibrary();
+        list.showItems([item("A1", "Adams", "Alpha"), item("B2", "Brown", "Beta")], null);
+        expect(lines()).toEqual(["-", "-"]);
+    });
+
+    it("keeps a block above the rest, below what the document cites", () => {
+        loadLayout(plugin);
+        const list = new SelectCitationsComponent("display-none", () => {}, () => false);
+        const place = { name: "Beta", path: "My Library / Beta" };
+        const lines = () => Array.from(document.querySelectorAll("#docsHolder .docs-heading, #docsHolder .doc")).map((el) =>
+            el.classList.contains("doc") ? "-" : el.textContent,
+        );
+        list.setUsedItemKeys(new Set(["B2"]));
+
+        list.showItems([item("A1", "Adams", "Alpha")], place);
+        expect(list.showItemsOnTop([], "Tagged")).toBe(0);
+        expect(lines()).toEqual(["Beta", "-"]);
+
+        expect(list.showItemsOnTop([item("B2", "Brown", "Beta"), item("C3", "Clark", "Gamma")], "Tagged")).toBe(2);
+        list.showItemsOnTop([item("D4", "Davis", "Delta")], "Tagged");
+        expect(lines()).toEqual(["Cited in this document", "-", "Tagged", "-", "-", "Beta", "-"]);
+
+        list.clearLibrary();
+        list.showItemsOnTop([item("C3", "Clark", "Gamma")], "Tagged");
+        expect(lines()).toEqual(["Tagged", "-"]);
+    });
+
     it("tells whether it says that nothing was found", async () => {
         loadLayout(plugin);
         // The class both plugins hide elements with, as the layout starts.

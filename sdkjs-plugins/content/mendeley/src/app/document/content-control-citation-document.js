@@ -35,6 +35,7 @@
 /// <reference path="../../../../zotero/src/shared/types-global.js" />
 
 import { CitationDocument } from "@shared/document/citation-document";
+import { CitationLinks } from "@shared/document/citation-links";
 import { CitationDocService } from "../services/citation-doc-service";
 
 /** @typedef {import("@shared/document/citation-document").DocCitation} DocCitation */
@@ -42,6 +43,8 @@ import { CitationDocService } from "../services/citation-doc-service";
 /** @typedef {import("@shared/document/citation-document").CitationChange} CitationChange */
 /** @typedef {import("@shared/document/citation-document").BibliographyChange} BibliographyChange */
 /** @typedef {import("@shared/document/citation-document").NoteStyle} NoteStyle */
+/** @typedef {import("@shared/document/citation-links").CitationSources} CitationSources */
+/** @typedef {import("@shared/document/citation-links").BibliographyEntry} BibliographyEntry */
 /** @typedef {import("@shared/csl/citation").CSLCitation} CSLCitation */
 
 // The tags of Mendeley Cite for Word.
@@ -62,12 +65,21 @@ class ContentControlCitationDocument extends CitationDocument {
      * @type {WeakMap<DocCitation | DocBibliography, ContentControlProperties>}
      */
     #source = new WeakMap();
+    /** @type {CitationLinks} */
+    #links;
+    /**
+     * The paragraphs of the notes by their controls, read when first needed
+     * while the citations are linked.
+     * @type {Object<string, string> | null}
+     */
+    #noteParagraphIds = null;
 
     /** @param {CitationDocService} [controls] - the editor's controls */
     constructor(controls) {
         super();
         this.#controls =
             controls || new CitationDocService(CITATION_PREFIX, BIBLIOGRAPHY_PREFIX);
+        this.#links = new CitationLinks("Mendeley", (id) => this.#selectText(id));
     }
 
     /** The tags tell no notes; the citations are numbered by their order. */
@@ -130,6 +142,7 @@ class ContentControlCitationDocument extends CitationDocument {
      */
     async insertCitation(html, data, notesStyle) {
         const id = await this.#controls.addCitation(html, encodeTag(data), notesStyle);
+        // In a note of the user's as well: the rest is to be updated in notes.
         return { id: id || null, inNote: !!notesStyle };
     }
 
@@ -187,6 +200,24 @@ class ContentControlCitationDocument extends CitationDocument {
     }
 
     /**
+     * @param {Array<CitationSources>} citations
+     * @param {DocBibliography | null} bibliography
+     * @param {Array<BibliographyEntry>} entries
+     */
+    linkCitations(citations, bibliography, entries) {
+        this.#noteParagraphIds = null;
+        return this.#links.update(citations, bibliography ? bibliography.id : null, entries);
+    }
+
+    unlinkCitations() {
+        return this.#links.remove();
+    }
+
+    hasCitationLinks() {
+        return this.#links.exist();
+    }
+
+    /**
      * @param {string} id
      * @param {boolean} [isBefore] - unused: the cursor goes after the control
      */
@@ -231,6 +262,22 @@ class ContentControlCitationDocument extends CitationDocument {
     discardManualEdit(cslCitation, text) {
         cslCitation.clearDoNotUpdate();
         this.recordText(cslCitation, text, null);
+    }
+
+    /**
+     * Selects the text of a citation or the bibliography: a citation in a
+     * note has it in the note, its control holds only the reference.
+     * @param {string} id
+     * @returns {Promise<boolean>}
+     */
+    async #selectText(id) {
+        if (!this.#noteParagraphIds) {
+            this.#noteParagraphIds = await this.#controls.getNoteParagraphIds();
+        }
+        const paragraphId = this.#noteParagraphIds[id];
+        return paragraphId
+            ? this.#controls.selectParagraph(paragraphId)
+            : this.#controls.selectControl(id);
     }
 
     /**

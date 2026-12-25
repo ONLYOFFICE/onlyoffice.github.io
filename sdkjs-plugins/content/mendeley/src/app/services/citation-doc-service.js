@@ -39,7 +39,11 @@
 /// <reference path="../../../../zotero/src/shared/csl/styles/types.js" />
 
 import { CslHtmlParser } from "@shared/services/csl-html-parser";
+import { isInNote } from "@shared/document/is-in-note";
 import { pasteHtml } from "@shared/document/paste-html";
+
+/** @typedef {import("@onlyoffice/doceditor-plugin-types/word").Word.ApiHyperlink} ApiHyperlink */
+/** @typedef {import("@onlyoffice/doceditor-plugin-types/word").Word.ApiParagraph} ApiParagraph */
 
 class CitationDocService {
     #citPrefix;
@@ -85,7 +89,8 @@ class CitationDocService {
         };
         await this.#addContentControl(control);
         const bAddNote = notesStyle &&
-            ["footnotes", "endnotes"].indexOf(notesStyle) !== -1;
+            ["footnotes", "endnotes"].indexOf(notesStyle) !== -1 &&
+            !(await isInNote());
 
         const internalId = await new Promise((resolve) => {
             Asc.scope.bAddNote = bAddNote;
@@ -258,6 +263,55 @@ class CitationDocService {
         });
     }
 
+    /**
+     * The paragraphs of the notes whose reference is in a content control.
+     * @returns {Promise<Object<string, string>>} their internal ids by the
+     *  control's
+     */
+    getNoteParagraphIds() {
+        return new Promise((resolve) => {
+            Asc.plugin.callCommand(
+                () => {
+                    /** @type {Object<string, string>} */
+                    const ids = {};
+                    const doc = Api.GetDocument();
+                    doc.GetFootnotesFirstParagraphs()
+                        .concat(doc.GetEndNotesFirstParagraphs())
+                        .forEach((paragraph) => {
+                            paragraph.Select();
+                            const note = doc.GetCurrentFootEndnote();
+                            if (!note || !note.SelectNoteReference()) return;
+                            const control = doc.GetCurrentContentControl();
+                            if (control) ids[control.GetInternalId()] = paragraph.GetInternalId();
+                        });
+                    return ids;
+                },
+                false,
+                false,
+                resolve,
+            );
+        });
+    }
+
+    /**
+     * @param {string} internalId
+     * @returns {Promise<boolean>}
+     */
+    selectParagraph(internalId) {
+        return new Promise((resolve) => {
+            Asc.scope.id = internalId;
+            Asc.plugin.callCommand(
+                () => {
+                    const paragraph = /** @type {ApiParagraph | null} */ (Api.GetByInternalId(Asc.scope.id));
+                    return !!paragraph && paragraph.Select();
+                },
+                false,
+                false,
+                resolve,
+            );
+        });
+    }
+
     /** @returns {Promise<boolean>} */
     saveAsText() {
         return new Promise((resolve) => {
@@ -393,7 +447,7 @@ class CitationDocService {
                 continue;
             }
 
-            const selectControlResult = await this.#selectControl(
+            const selectControlResult = await this.selectControl(
                 control.InternalId,
             );
             if (!selectControlResult) {
@@ -436,7 +490,7 @@ class CitationDocService {
             const control = controls[i];
             if (!control.InternalId) continue;
 
-            const selectControlResult = await this.#selectControl(
+            const selectControlResult = await this.selectControl(
                 control.InternalId,
             );
             if (!selectControlResult) continue;
@@ -471,6 +525,8 @@ class CitationDocService {
      * @returns {Promise<void>}
      */
     async convertNotesStyle(controls, notesStyle) {
+        /** @type {Array<ContentControlProperties>} */
+        const controlsInNotes = [];
         for (let i = 0; i < controls.length; i++) {
             const control = controls[i];
             if (!control.InternalId) {
@@ -478,11 +534,16 @@ class CitationDocService {
                 continue;
             }
 
-            const selectControlResult = await this.#selectControl(
+            const selectControlResult = await this.selectControl(
                 control.InternalId,
             );
             if (!selectControlResult) {
                 console.error("Can not select content control with id: " + control.InternalId);
+                continue;
+            }
+            if (await isInNote()) {
+                // Written by the user into a note of their own: it stays there.
+                controlsInNotes.push(control);
                 continue;
             }
             await new Promise((resolve) => {
@@ -508,6 +569,9 @@ class CitationDocService {
                 await this.#pasteHtml(control.PlaceHolderText);
             }
             
+        }
+        if (controlsInNotes.length) {
+            await this.updateContentControls(controlsInNotes);
         }
     }
 
@@ -655,7 +719,7 @@ class CitationDocService {
      * @param {string} internalId
      * @returns {Promise<boolean>}
      */
-    #selectControl(internalId) {
+    selectControl(internalId) {
         return new Promise((resolve) => {
             Asc.scope.id = internalId;
             Asc.plugin.callCommand(
@@ -700,7 +764,7 @@ class CitationDocService {
      * @returns {Promise<string>}
      */
     async #pasteContentControlHtml(html) {
-        html = CslHtmlParser.purifyHtml(html);
+        html = CslHtmlParser.purifyHtml(html, { keepDoiLinks: true });
         const parser = new DOMParser();
         const doc = parser.parseFromString(html, "text/html");
         const paragraphs = doc.querySelectorAll(".csl-entry");
@@ -746,6 +810,14 @@ class CitationDocService {
                         if (text === '') {
                             return;
                         }
+                        // The document's hyperlink style, as in Word: PasteHtml
+                        // gives a link the colour of the editor's theme.
+                        for (let i = 0; i < paragraph.GetElementsCount(); i++) {
+                            const element = paragraph.GetElement(i);
+                            if (element && element.GetClassType() === "hyperlink") {
+                                /** @type {ApiHyperlink} */ (element).SetDefaultStyle();
+                            }
+                        }
                         if (typeof style.linespacing === "number") {
                             paragraph.SetSpacingLine(240 * style.linespacing, "exact");
                         }
@@ -775,7 +847,7 @@ class CitationDocService {
             Asc.scope.bibStyle = null;
             return internalId;
         });
-        
+
 
     }
 }

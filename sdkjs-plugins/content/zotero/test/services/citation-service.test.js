@@ -31,6 +31,21 @@ function editedByHand(fieldId, citationID, items) {
     return field;
 }
 
+/**
+ * A citation field as the document tells of the one at the cursor.
+ * @param {{FieldId: string, Content: string, Value: string}} field
+ */
+function docCitation(field) {
+    return /** @type {const} */ ({
+        kind: "citation",
+        id: field.FieldId,
+        data: citationOf(field),
+        text: field.Content,
+        noteIndex: null,
+        legacy: false,
+    });
+}
+
 describe("bibliography", () => {
     it("keeps a URL a style puts in angle brackets", async () => {
         // As ISO-690 (numeric, Slovenčina) does: "Dostupné na internete: <URL>."
@@ -54,6 +69,72 @@ describe("bibliography", () => {
         expect(element.textContent).toContain(
             "Available at: <https://academic.oup.com/bib/article-lookup/doi/10.1093/bib/bbs064>.",
         );
+    });
+
+    // A DOI with the characters citeproc encodes for an address.
+    const sici = item("SICI", {
+        type: "article-journal",
+        author: [{ family: "Wiley", given: "A." }],
+        title: "Old style DOI",
+        DOI: "10.1002/(SICI)1097-4679(199901)55:1<1::AID-JCLP1>3.0.CO;2-Q",
+    });
+    const siciAddress = "https://doi.org/10.1002/(SICI)1097-4679(199901)55:1%3C1::AID-JCLP1%3E3.0.CO;2-Q";
+    // citeproc escapes "&" for HTML before it builds the link.
+    const ampersand = item("AMP", {
+        type: "article-journal",
+        author: [{ family: "Amp", given: "B." }],
+        title: "DOI with an ampersand",
+        DOI: "10.1000/a&b",
+    });
+
+    /**
+     * The links of the bibliography the service writes.
+     * @param {string} styleId
+     * @param {string} format
+     * @param {any} [cited] - the item cited, the SICI one if not given
+     */
+    async function bibliographyLinks(styleId, format, cited = sici) {
+        const { service, doc } = makeService({
+            styleId: styleId,
+            format: format,
+            fields: [citationField("1", "c1", [cited]), bibliographyField("9")],
+        });
+        await service.insertBibliography();
+        const element = document.createElement("div");
+        element.innerHTML = doc.written.find((field) => field.FieldId === "9").Content;
+        const citation = doc.written.find((field) => field.FieldId === "1");
+        return {
+            links: Array.from(element.querySelectorAll("a")).map((link) => ({
+                href: link.getAttribute("href"),
+                text: link.textContent,
+            })),
+            citation: citation ? citation.Content : "",
+        };
+    }
+
+    it("links a DOI written without its address once encoded, shown as it is", async () => {
+        // IEEE: "doi: 10.1002/...". citeproc links it encoded twice.
+        const { links } = await bibliographyLinks("ieee", "numeric");
+        expect(links).toEqual([{ href: siciAddress, text: sici.itemData.DOI }]);
+    });
+
+    it("links a DOI written as an address by that address", async () => {
+        // APA: "https://doi.org/10.1002/...".
+        const { links } = await bibliographyLinks("apa", "author-date");
+        expect(links).toEqual([{ href: siciAddress, text: siciAddress }]);
+    });
+
+    it("links a DOI with an ampersand by that DOI", async () => {
+        const address = "https://doi.org/10.1000/a&b";
+        const ieee = await bibliographyLinks("ieee", "numeric", ampersand);
+        expect(ieee.links).toEqual([{ href: address, text: ampersand.itemData.DOI }]);
+        const apa = await bibliographyLinks("apa", "author-date", ampersand);
+        expect(apa.links).toEqual([{ href: address, text: address }]);
+    });
+
+    it("leaves the citations without links", async () => {
+        const { citation } = await bibliographyLinks("ieee", "numeric");
+        expect(citation).not.toContain("<a");
     });
 
     it("lists a citation that came into the document since the last action", async () => {
@@ -131,6 +212,40 @@ describe("bibliography", () => {
         expect(bibliography).toContain("CUSTOM <b>bold</b> end");
         expect(bibliography).not.toContain("First Book");
         expect(bibliography).not.toContain("Beta");
+    });
+});
+
+describe("a style without a bibliography", () => {
+    it("updates the citations and keeps the place of the bibliography", async () => {
+        const { service, doc } = makeService({
+            styleId: "no-bibliography",
+            format: "author-date",
+            fields: [citationField("1", "c1", [alpha], "(Alpha, 2020)"), bibliographyField("9")],
+        });
+        // Emptied by the document each time a bibliography is written.
+        window.Asc.scope.bibStyle = null;
+
+        await service.updateCslItems(true);
+
+        expect(doc.written.map((field) => [field.FieldId, field.Content])).toEqual([
+            ["1", "[First Book]"],
+            ["9", "{Bibliography}"],
+        ]);
+        // Without it the document stops halfway, the old bibliography removed.
+        expect(window.Asc.scope.bibStyle).toEqual({});
+        expect(window.__shownWindows).toHaveLength(1);
+    });
+
+    it("puts no bibliography where there was none", async () => {
+        const { service, doc } = makeService({
+            styleId: "no-bibliography",
+            format: "author-date",
+            fields: [citationField("1", "c1", [alpha])],
+        });
+
+        await expect(service.insertBibliography()).rejects.toMatch("does not describe the bibliography");
+
+        expect(doc.written).toEqual([]);
     });
 });
 
@@ -224,6 +339,138 @@ describe("note styles", () => {
     });
 });
 
+describe("inserting a citation", () => {
+    /**
+     * Puts into the document what was written to it.
+     * @param {ReturnType<typeof makeService>["doc"]} doc
+     */
+    function applyWritten(doc) {
+        doc.fields = doc.fields.map((/** @type {any} */ field) =>
+            Object.assign({}, field, doc.written.find((written) => written.FieldId === field.FieldId)),
+        );
+        doc.written = [];
+    }
+
+    it("reads the document once, after the citation is in it", async () => {
+        const { service, doc } = makeService({
+            styleId: "ieee",
+            format: "numeric",
+            fields: [citationField("1", "c1", [alpha], "[1]"), citationField("2", "c2", [beta], "[2]")],
+        });
+        await service.updateCslItems(false);
+        applyWritten(doc);
+        doc.readings = 0;
+
+        const { citationID } = await service.insertSelectedCitations({ GAMMA: gamma });
+        expect(doc.readings).toBe(0);
+        expect(doc.fields[2].Content).toBe("[3]");
+        await service.updateCslItems(undefined, { insertedCitationID: citationID, keepFormatting: true });
+
+        expect(doc.readings).toBe(1);
+        expect(doc.written).toEqual([]);
+    });
+
+    it.each([
+        ["author-date", undefined],
+        ["note", false],
+    ])("corrects the text made of a document changed since it was read, for %s", async (format, bOverwrite) => {
+        const { service, doc } = makeService({
+            styleId: "apa",
+            format: /** @type {any} */ (format),
+            fields: [citationField("1", "c1", [alpha]), citationField("2", "c2", [beta])],
+        });
+        await service.updateCslItems(false);
+        // Taken out by the user, with nothing to tell the plugin so.
+        doc.fields = [doc.fields[1]];
+        doc.written = [];
+
+        const alphaToo = item("ALPHA2", { author: [{ family: "Alpha", given: "A." }], title: "Another Book" });
+        const { citationID } = await service.insertSelectedCitations({ ALPHA2: alphaToo });
+        expect(doc.fields[1].Content).toBe("(Alpha, 2020a)");
+        await service.updateCslItems(bOverwrite, { skipCitations: true, insertedCitationID: citationID });
+
+        expect(doc.written.map((field) => field.Content)).toEqual(["(Alpha, 2020)"]);
+    });
+
+    it("writes only the data of the citations whose text stays", async () => {
+        const { service, doc } = makeService({
+            styleId: "supra-test",
+            format: "note",
+            fields: [
+                citationField("1", "c1", [alpha]),
+                citationField("2", "c2", [beta]),
+                citationField("3", "c3", [alpha]),
+                citationField("4", "c4", [beta]),
+            ],
+            noteNumbers: [1, 2, 3, 4],
+        });
+        await service.updateCslItems(false);
+        applyWritten(doc);
+
+        doc.cursor = 1;
+        const { citationID } = await service.insertSelectedCitations({ GAMMA: gamma });
+        doc.noteNumbers = [1, 2, 3, 4, 5];
+        await service.updateCslItems(false, { insertedCitationID: citationID, keepFormatting: true });
+
+        const written = Object.fromEntries(doc.written.map((field) => [field.FieldId, field]));
+        expect(Object.keys(written).sort()).toEqual(["2", "3", "4", "inserted-4"]);
+        // Only their notes have other numbers.
+        ["2", "3", "inserted-4"].forEach((id) => expect(written[id]).not.toHaveProperty("Content"));
+        expect(citationOf(written["2"]).properties.noteIndex).toBe(3);
+        expect(citationOf(written["inserted-4"]).properties.noteIndex).toBe(2);
+        // It refers to the note of the first one.
+        expect(written["4"].Content).toBe("Beta (n 3)");
+    });
+
+    it("changes nothing in the citations after it in the text", async () => {
+        const { service, doc } = makeService({
+            styleId: "apa",
+            format: "author-date",
+            fields: [citationField("1", "c1", [alpha]), citationField("2", "c2", [beta])],
+        });
+        await service.updateCslItems(false);
+        applyWritten(doc);
+
+        doc.cursor = 0;
+        const { citationID } = await service.insertSelectedCitations({ GAMMA: gamma });
+        await service.updateCslItems(undefined, { insertedCitationID: citationID, keepFormatting: true });
+        expect(doc.written).toEqual([]);
+
+        // citeproc wrote their places into their data, and a refresh wrote
+        // each of them again.
+        await service.updateCslItems(false);
+        expect(doc.written).toEqual([]);
+    });
+
+    it("does not write it again for the number of its place alone", async () => {
+        const { service, doc } = makeService({ styleId: "apa", format: "author-date", fields: [] });
+
+        const { citationID } = await service.insertSelectedCitations({ ALPHA: alpha });
+        // Put into a note of the user's.
+        doc.noteNumbers = [1];
+        await service.updateCslItems(undefined, { insertedCitationID: citationID, keepFormatting: true });
+
+        expect(doc.written).toEqual([]);
+    });
+
+    it("leaves a refresh to write the text again, for its formatting", async () => {
+        const { service, doc } = makeService({
+            styleId: "supra-test",
+            format: "note",
+            fields: [citationField("1", "c1", [alpha])],
+            noteNumbers: [1],
+        });
+        await service.updateCslItems(false);
+        applyWritten(doc);
+
+        // A note put before it by the user.
+        doc.noteNumbers = [2];
+        await service.updateCslItems(false);
+
+        expect(doc.written.map((field) => field.Content)).toEqual([doc.fields[0].Content]);
+    });
+});
+
 describe("inserting with the other citations not updated", () => {
     it("formats the new citation where it is in the document", async () => {
         // [1] and [2] are in the text; the new citation went between them.
@@ -269,6 +516,28 @@ describe("field data", () => {
         expect(written.citationItems.map((/** @type {any} */ i) => [i.locator, i.label, i.prefix, i.suffix, i["suppress-author"], i.uris])).toEqual(
             word.citationItems.map((i) => [i.locator, i.label, i.prefix, i.suffix, i["suppress-author"], i.uris]),
         );
+    });
+
+    it.each([
+        ["apa", "author-date"],
+        ["ieee", "numeric"],
+        ["chicago-notes-bibliography", "note"],
+    ])("keeps a source cited twice for two pages: %s", async (styleId, format) => {
+        const pages = [{ locator: "5", label: "page" }, { locator: "30", label: "page" }];
+        const { service, doc } = makeService({
+            styleId: styleId,
+            format: /** @type {"numeric"|"note"|"author-date"} */ (format),
+            fields: [citationField("1", "c1", pages.map((page) => Object.assign({}, alpha, page)))],
+        });
+
+        await service.updateCslItems(true);
+
+        const [written] = doc.written;
+        expect(written.Content).toMatch(/\b5\b.*\b30\b/);
+        expect(citationOf(written).citationItems.map((/** @type {any} */ i) => [i.id, i.locator])).toEqual([
+            ["ALPHA", "5"],
+            ["ALPHA", "30"],
+        ]);
     });
 
     it("keeps the version and the abstract a style does not print", async () => {
@@ -338,6 +607,27 @@ describe("refresh", () => {
         const citation = citationOf(doc.written.find((field) => field.FieldId === "1"));
         expect(citation.citationItems[0].uris).toContain("http://zotero.org/users/1/items/ALPHA");
     });
+
+    it("takes the sources fetched ahead of it, their notes not asked for then", async () => {
+        // To tell the notes the cursor is moved: outside of an action, the
+        // view would go with it.
+        const zoteroItems = {
+            ALPHA: Object.assign({}, alpha.itemData, { title: "Renamed in Zotero" }),
+        };
+        const { service, doc } = makeService({
+            styleId: "apa",
+            format: "author-date",
+            fields: [citationField("1", "c1", [alpha]), bibliographyField("9")],
+            zoteroItems: zoteroItems,
+        });
+
+        await service.prefetchCitedItems();
+        expect(doc.noteReadings).toBe(0);
+        Reflect.deleteProperty(zoteroItems, "ALPHA");
+        await service.updateCslItems(true, { refreshItems: true });
+
+        expect(doc.written.find((field) => field.FieldId === "9").Content).toContain("Renamed in Zotero");
+    });
 });
 
 describe("speed", () => {
@@ -373,6 +663,61 @@ describe("styles", () => {
     });
 });
 
+describe("sources cited with Zotero in Word", () => {
+    /**
+     * The source as Zotero in Word writes it: with an id of that computer.
+     * @param {{id: string, uris: Array<string>, itemData: Object}} source
+     * @param {number | string} id
+     */
+    const inWord = (source, id) => ({ ...source, id: id, itemData: { ...source.itemData, id: id } });
+    const bibliography = bibliographyField("9");
+    /**
+     * @param {Array<Object>} written
+     * @param {string} fieldId
+     */
+    const textOf = (written, fieldId) => {
+        const element = document.createElement("div");
+        element.innerHTML = written.find((field) => field.FieldId === fieldId).Content;
+        return element.textContent;
+    };
+
+    it.each([
+        ["with the plugin", inWord(alpha, 12), alpha],
+        ["in Word on another computer", inWord(alpha, 12), inWord(alpha, 77)],
+        ["in Word where the library does not have it", inWord(alpha, "a8zDCWkA/VRxkGzMU"), alpha],
+    ])("are one source when cited again %s", async (_where, first, second) => {
+        const { service, doc } = makeService({
+            styleId: "apa",
+            format: "author-date",
+            fields: [citationField("1", "c1", [first]), citationField("2", "c2", [second]), bibliography],
+        });
+
+        await service.updateCslItems(true);
+
+        expect(textOf(doc.written, "1")).toBe("(Alpha, 2020)");
+        expect(textOf(doc.written, "2")).toBe("(Alpha, 2020)");
+        expect(textOf(doc.written, "9").match(/First Book/g)).toHaveLength(1);
+    });
+
+    it("are two sources when two computers gave them one number", async () => {
+        const { service, doc } = makeService({
+            styleId: "apa",
+            format: "author-date",
+            fields: [
+                citationField("1", "c1", [inWord(alpha, 12)]),
+                citationField("2", "c2", [inWord(beta, 12)]),
+                bibliography,
+            ],
+        });
+
+        await service.updateCslItems(true);
+
+        expect(textOf(doc.written, "1")).toBe("(Alpha, 2020)");
+        expect(textOf(doc.written, "2")).toBe("(Beta, 2020)");
+        expect(textOf(doc.written, "9")).toMatch(/First Book.*Second Book/s);
+    });
+});
+
 describe("the style of a document from Word", () => {
     /** @param {string} styleId */
     const prefs = (styleId) =>
@@ -385,7 +730,6 @@ describe("the style of a document from Word", () => {
     };
 
     it("takes a style it can have", async () => {
-        localStorage.setItem("zoteroStyleId", "apa");
         const { preferences, stylesManager } = makeService({
             styleId: "apa",
             format: "author-date",
@@ -396,12 +740,11 @@ describe("the style of a document from Word", () => {
 
         const result = await preferences.load(/** @type {any} */ (stylesManager));
 
-        expect(localStorage.getItem("zoteroStyleId")).toBe("chicago-author-date");
+        expect(stylesManager.getLastUsedStyleId()).toBe("chicago-author-date");
         expect(result.unavailableStyle).toBe(false);
     });
 
     it("keeps the user's style, and tells it, for one it cannot have", async () => {
-        localStorage.setItem("zoteroStyleId", "apa");
         const { preferences, stylesManager } = makeService({
             styleId: "apa",
             format: "author-date",
@@ -412,7 +755,7 @@ describe("the style of a document from Word", () => {
 
         const result = await preferences.load(/** @type {any} */ (stylesManager));
 
-        expect(localStorage.getItem("zoteroStyleId")).toBe("apa");
+        expect(stylesManager.getLastUsedStyleId()).toBe("apa");
         // The caller shows the warning.
         expect(result.unavailableStyle).toBe(true);
         expect(window.__shownWindows).toHaveLength(0);
@@ -428,7 +771,6 @@ describe("the style of a document changed by Undo", () => {
     const repository = async () => ({ content: "<style/>" });
 
     it("is taken up when the document's preferences change", async () => {
-        localStorage.setItem("zoteroStyleId", "apa");
         const options = {
             styleId: "apa",
             format: /** @type {"author-date"} */ ("author-date"),
@@ -440,19 +782,18 @@ describe("the style of a document changed by Undo", () => {
         await preferences.load(/** @type {any} */ (stylesManager));
         // The user chose another style here; Undo then put back the
         // preferences the document had.
-        localStorage.setItem("zoteroStyleId", "ieee");
+        await stylesManager.getStyle("ieee");
 
         expect(await preferences.haveChanged()).toBe(false);
 
         options.documentPrefs = prefs("chicago-author-date");
         expect(await preferences.haveChanged()).toBe(true);
         await preferences.load(/** @type {any} */ (stylesManager));
-        expect(localStorage.getItem("zoteroStyleId")).toBe("chicago-author-date");
+        expect(stylesManager.getLastUsedStyleId()).toBe("chicago-author-date");
         expect(await preferences.haveChanged()).toBe(false);
     });
 
     it("is not taken up again after the plugin wrote it", async () => {
-        localStorage.setItem("zoteroStyleId", "apa");
         const options = {
             styleId: "apa",
             format: /** @type {"author-date"} */ ("author-date"),
@@ -463,7 +804,7 @@ describe("the style of a document changed by Undo", () => {
         const { preferences, stylesManager } = makeService(options);
         await preferences.load(/** @type {any} */ (stylesManager));
 
-        localStorage.setItem("zoteroStyleId", "ieee");
+        await stylesManager.getStyle("ieee");
         await preferences.save(/** @type {any} */ (stylesManager), "en-US");
 
         expect(options.documentPrefs).toContain("/styles/ieee");
@@ -471,7 +812,6 @@ describe("the style of a document changed by Undo", () => {
     });
 
     it("leaves the plugin's style for a document without preferences", async () => {
-        localStorage.setItem("zoteroStyleId", "apa");
         const options = {
             styleId: "apa",
             format: /** @type {"author-date"} */ ("author-date"),
@@ -481,13 +821,13 @@ describe("the style of a document changed by Undo", () => {
         };
         const { preferences, stylesManager } = makeService(options);
         await preferences.load(/** @type {any} */ (stylesManager));
-        localStorage.setItem("zoteroStyleId", "apa");
+        await stylesManager.getStyle("apa");
 
         // Undo took back the first preferences ever written to it.
         options.documentPrefs = "";
         expect(await preferences.haveChanged()).toBe(true);
         await preferences.load(/** @type {any} */ (stylesManager));
-        expect(localStorage.getItem("zoteroStyleId")).toBe("apa");
+        expect(stylesManager.getLastUsedStyleId()).toBe("apa");
         expect(await preferences.haveChanged()).toBe(false);
     });
 });
@@ -586,11 +926,54 @@ describe("the citation edit window", () => {
         const edited = citationOf(field);
         edited.citationItems.push(beta);
 
-        await service.updateItem(edited);
+        await service.updateItem(docCitation(field), edited);
 
         expect(doc.written).toHaveLength(1);
         expect(doc.written[0].Content).toContain("Beta");
         expect(citationOf(doc.written[0]).properties).not.toHaveProperty("dontUpdate");
+    });
+});
+
+describe("a citation copied in the document", () => {
+    // The editor copies the data with the citation, its citationID too.
+    const original = citationField("1", "c1", [alpha], "(Alpha, 2020)");
+    const copied = citationField("2", "c1", [alpha], "(Alpha, 2020)");
+
+    it("is written when it is edited, not the original", async () => {
+        const { service, doc } = makeService({ styleId: "apa", format: "author-date", fields: [original, copied] });
+        const edited = citationOf(copied);
+        Object.assign(edited.citationItems[0], { locator: "15", label: "page" });
+
+        await service.updateItem(docCitation(copied), edited);
+
+        expect(doc.written.map((field) => field.FieldId)).toEqual(["2"]);
+        expect(doc.written[0].Content).toContain("p. 15");
+        expect(citationOf(doc.written[0]).citationID).not.toBe("c1");
+    });
+
+    it("leaves the original its citationID when that is edited", async () => {
+        const { service, doc } = makeService({ styleId: "apa", format: "author-date", fields: [original, copied] });
+        const edited = citationOf(original);
+        Object.assign(edited.citationItems[0], { locator: "15", label: "page" });
+
+        await service.updateItem(docCitation(original), edited);
+
+        expect(doc.written.map((field) => field.FieldId)).toEqual(["1"]);
+        expect(citationOf(doc.written[0]).citationID).toBe("c1");
+    });
+
+    it("takes the sources added to it", async () => {
+        // The copy was edited since: it has a page of its own.
+        const copy = citationField("2", "c1", [{ ...alpha, locator: "15", label: "page" }], "(Alpha, 2020, p. 15)");
+        const { service, doc } = makeService({ styleId: "apa", format: "author-date", fields: [original, copy] });
+        const current = docCitation(copy);
+
+        const data = await service.insertSelectedCitationsToCurrent({ BETA: beta }, current);
+        await service.updateItem(current, data);
+
+        expect(doc.written.map((field) => field.FieldId)).toEqual(["2"]);
+        expect(doc.written[0].Content).toContain("p. 15");
+        expect(doc.written[0].Content).toContain("Beta");
     });
 });
 

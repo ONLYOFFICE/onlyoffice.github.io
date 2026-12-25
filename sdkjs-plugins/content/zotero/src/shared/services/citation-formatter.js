@@ -43,7 +43,14 @@ import { CslHtmlParser } from "./csl-html-parser";
  * @typedef {import("../csl/styles").CslStylesManager} CslStylesManager
  * @typedef {import("../csl/locales").LocalesManager} LocalesManager
  * @typedef {import("../csl/abbreviations").AbbreviationsManager} AbbreviationsManager
+ * @typedef {import("./cited-sources").CitedSource} CitedSource
  */
+
+// What marks a source in the text of a citation: characters of the private
+// use area, which no style and no item data has.
+const SOURCE_START = "\uE000";
+const SOURCE_ID_END = "\uE001";
+const SOURCE_END = "\uE002";
 
 /**
  * The citeproc engine of the citations in the storage: kept as long as the
@@ -173,11 +180,15 @@ class CitationFormatter {
                 if (!item) {
                     const extra = self.#extraItem(String(id));
                     return extra
-                        ? extra.toFlatJSON(0, self.#skipUrlForPaperArticles)
+                        ? withSystemId(extra.toFlatJSON(0, self.#skipUrlForPaperArticles))
                         : null;
                 }
                 const index = self.#storage.getItemIndex(id);
-                return item.toFlatJSON(index, self.#skipUrlForPaperArticles);
+                return withSystemId(item.toFlatJSON(index, self.#skipUrlForPaperArticles));
+            },
+            // Called with apply_citation_wrapper on, see citedSources().
+            wrapCitationEntry: function (/** @type {string} */ str, /** @type {string | undefined} */ id) {
+                return SOURCE_START + (id === undefined ? "" : id) + SOURCE_ID_END + str + SOURCE_END;
             },
         };
 
@@ -265,7 +276,76 @@ class CitationFormatter {
     }
 
     /**
-     * citeproc's bibliography of the stored citations.
+     * The sources each stored citation names, in the order of its text.
+     * citeproc marks them in a pass of its own: with the marks on, it
+     * leaves out the brackets around the citation.
+     * @returns {Map<string, Array<CitedSource>>} by citationID
+     */
+    citedSources() {
+        const engine = this.#engine;
+        const extensions = engine.opt.development_extensions;
+        const citations = this.#storage.getAllCitationsInJson();
+        /** @type {Map<string, Array<string>>} */
+        const itemIdsById = new Map();
+        citations.forEach(function (/** @type {any} */ citation) {
+            itemIdsById.set(
+                String(citation.citationID),
+                citation.citationItems.map((/** @type {any} */ item) => String(item.id)),
+            );
+        });
+        /** @type {Array<Array<any>>} each as [citationID, noteIndex, text] */
+        let marked;
+        extensions.apply_citation_wrapper = true;
+        try {
+            marked = engine.rebuildProcessorState(citations);
+        } catch (e) {
+            // citeproc cannot mark the sources in a few styles, and stops
+            // halfway: the next update builds the engine anew.
+            this.invalidate();
+            throw e;
+        } finally {
+            extensions.apply_citation_wrapper = false;
+        }
+
+        const items = engine.registry.registry;
+        /**
+         * citeproc does not tell the item of a citation number. A number may
+         * also be of the note an earlier citation is in, so it only tells
+         * apart the items of the citation.
+         * @param {Array<string>} itemIds - the citation's
+         * @param {string} number
+         * @returns {string | undefined}
+         */
+        const findByNumber = (itemIds, number) =>
+            itemIds.length === 1
+                ? itemIds[0]
+                : itemIds.find((id) => items[id] && String(items[id].seq) === number);
+
+        /** @type {Map<string, Array<CitedSource>>} */
+        const sourcesById = new Map();
+        marked.forEach(function (result) {
+            const text = CslHtmlParser.parseHtmlFormatting(
+                replaceNonBreakingSpaces(String(result[2])),
+            ).text;
+            const itemIds = itemIdsById.get(String(result[0])) || [];
+            /** @type {Array<CitedSource>} */
+            const sources = [];
+            text.split(SOURCE_START).slice(1).forEach(function (part) {
+                const idEnd = part.indexOf(SOURCE_ID_END);
+                const sourceText = part.slice(idEnd + 1, part.indexOf(SOURCE_END));
+                const itemId = part.slice(0, idEnd) || findByNumber(itemIds, sourceText.trim());
+                if (itemId) {
+                    sources.push({ itemId: itemId, text: sourceText });
+                }
+            });
+            sourcesById.set(String(result[0]), sources);
+        });
+        return sourcesById;
+    }
+
+    /**
+     * citeproc's bibliography of the stored citations, with its DOIs and
+     * URLs as links.
      * @param {Array<string>} uncitedIds - items listed without a citation
      * @param {boolean} skipUrlForPaperArticles
      * @returns {any} as makeBibliography() gives it
@@ -275,6 +355,10 @@ class CitationFormatter {
             this.#skipUrlForPaperArticles = true;
             this.update();
         }
+        // Only for the bibliography: citations stay without links, Mendeley
+        // pastes them into the document as HTML.
+        const extensions = this.#engine.opt.development_extensions;
+        extensions.wrap_url_and_doi = true;
         try {
             // The citations of the document as they are now: the engine may
             // still hold those of an earlier action, and updateUncitedItems
@@ -284,8 +368,14 @@ class CitationFormatter {
             // Given anew each time: citeproc keeps the uncited items of the
             // previous bibliography otherwise.
             this.#engine.updateUncitedItems(uncitedIds);
+            // After the rebuild, which gives the engine its decorations anew.
+            const doiDecorations = this.#engine.fun.decorate["@DOI"];
+            if (doiDecorations) {
+                doiDecorations["true"] = doiLinkHtml;
+            }
             return this.#engine.makeBibliography();
         } finally {
+            extensions.wrap_url_and_doi = false;
             if (skipUrlForPaperArticles) {
                 this.#skipUrlForPaperArticles = false;
                 this.update();
@@ -328,6 +418,15 @@ class CitationFormatter {
 }
 
 /**
+ * citeproc marks a source in a citation only if its item has a system_id.
+ * @param {any} item
+ */
+function withSystemId(item) {
+    item.system_id = String(item.id);
+    return item;
+}
+
+/**
  * The HTML citeproc made, its non-breaking spaces as plain ones. Character
  * references stay: "&#60;" is text, and a "<" in their place would be read
  * as the start of a tag - a URL a style puts in angle brackets vanished so.
@@ -337,6 +436,49 @@ class CitationFormatter {
  */
 function replaceNonBreakingSpaces(htmlString) {
     return htmlString.replace(/\u00A0/g, " ");
+}
+
+/**
+ * The link of a DOI in citeproc's HTML, put in place of citeproc's own.
+ *
+ * With links on, citeproc encodes a DOI for an address once more than it
+ * should: once if the style writes it alone - "doi: 10.1002/..." - and the
+ * text shows "%3C" for "<"; twice if the style writes https://doi.org/
+ * before it. Its link then leads to "%253C", a DOI that does not exist.
+ * Zotero turned the links off for this (zotero/zotero#5557).
+ * @param {any} state - citeproc's, not used
+ * @param {string} str - the DOI as citeproc writes it, alone or as an
+ *  address, encoded or not, escaped for HTML
+ * @returns {string}
+ */
+function doiLinkHtml(state, str) {
+    const prefix = (/^https?:\/\/doi\.org\//.exec(str) || [""])[0];
+    if (!prefix && /^https?:\/\//.test(str)) {
+        // The DOI field holds an address of another site. A quote in it
+        // would end the attribute, as citeproc 2.5.0 also escapes it.
+        return '<a href="' + str.replace(/"/g, "&#34;") + '">' + str + "</a>";
+    }
+    // Encoded as escaped, "&#38;" would become "&%2338;".
+    let doi = str.slice(prefix.length)
+        .replace(/&#60;/g, "<")
+        .replace(/&#62;/g, ">")
+        .replace(/&#38;/g, "&");
+    // A real DOI has no "%" of its own: every one is citeproc's encoding.
+    for (let i = 0; i < 2; i++) {
+        let decoded = doi;
+        try {
+            decoded = decodeURIComponent(doi);
+        } catch (e) {
+            // Not an encoding: the DOI as it is.
+        }
+        if (decoded === doi) break;
+        doi = decoded;
+    }
+    // @ts-ignore citeproc, loaded by index.html, is a global
+    const address = "https://doi.org/" + CSL.Util.encodeDoiForUrl(doi);
+    const text = prefix ? address : doi;
+    return '<a href="' + CslHtmlParser.escapeHtml(address) + '">' +
+        CslHtmlParser.escapeHtml(text) + "</a>";
 }
 
 export { CitationFormatter, replaceNonBreakingSpaces };

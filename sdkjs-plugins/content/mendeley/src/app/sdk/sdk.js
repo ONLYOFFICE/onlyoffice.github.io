@@ -46,6 +46,16 @@ class Sdk {
         this._userId = 0;
         /** @type {Array<UserGroupInfo>}} */
         this._userGroups = [];
+        this._catalogOnly = false;
+    }
+
+    /**
+     * Signed in to the public catalog only (ClientCredentialsFlow): the
+     * searches go to the catalog, and there is no library or folders.
+     * @param {boolean} catalogOnly
+     */
+    setCatalogOnly(catalogOnly) {
+        this._catalogOnly = catalogOnly;
     }
 
     /**
@@ -65,7 +75,11 @@ class Sdk {
                 console.error(response);
             });
          */
-        if (search) {
+        if (this._catalogOnly) {
+            if (search) {
+                return this.searchCatalog(search);
+            }
+        } else if (search) {
             promise = this._mendeleySdk.documents.search({
                 query: search,
                 limit: 20,
@@ -81,10 +95,37 @@ class Sdk {
                 order: "desc"
             });
         }
-        return promise.then((response) => {
-            response.items.forEach(MendeleyToCls.transform.bind(MendeleyToCls));
-            return response;
-        });
+        return promise.then((response) => this._toCslPage(response));
+    }
+
+    /**
+     * Searches the public Mendeley catalog, whatever the sign-in.
+     * @param {string} search
+     * @returns {Promise<SearchResult>}
+     */
+    searchCatalog(search) {
+        return this._mendeleySdk.search
+            .catalog({
+                query: search,
+                limit: 20,
+                view: "bib",
+            })
+            .then((/** @type {any} */ response) => this._toCslPage(response));
+    }
+
+    /**
+     * Turns a page of Mendeley documents into CSL items, and its next() into
+     * one that does the same for the pages after it.
+     * @param {any} response
+     * @returns {SearchResult}
+     */
+    _toCslPage(response) {
+        response.items.forEach(MendeleyToCls.transform.bind(MendeleyToCls));
+        const next = response.next;
+        if (typeof next === "function") {
+            response.next = () => next().then((/** @type {any} */ page) => this._toCslPage(page));
+        }
+        return response;
     }
 
     /**
@@ -108,6 +149,9 @@ class Sdk {
      */
     getUserGroups() {
         var self = this;
+        if (this._catalogOnly) {
+            return Promise.resolve([]);
+        }
 
         return this._mendeleySdk.folders.list({
                 limit: 6

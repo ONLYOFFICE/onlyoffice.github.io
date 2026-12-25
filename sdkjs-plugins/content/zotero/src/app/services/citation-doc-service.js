@@ -39,12 +39,40 @@
 /// <reference path="../../shared/csl/styles/types.js" />
 
 import { CslHtmlParser } from "@shared/services/csl-html-parser";
+import { isInNote } from "@shared/document/is-in-note";
 import { pasteHtml } from "@shared/document/paste-html";
 import { CslDocFormatter } from "./csl-doc-formatter";
-import { findNoteNumbers } from "@shared/csl/citation/note-numbers";
+import { mayBeInNotes } from "@shared/csl/citation/note-numbers";
+import { CursorService } from "@shared/services/cursor-service";
 
 /** @typedef {import("@onlyoffice/doceditor-plugin-types/word").Word.ApiParagraph} ApiParagraph */
+/** @typedef {import("@onlyoffice/doceditor-plugin-types/word").Word.ApiRun} ApiRun */
+/** @typedef {import("./csl-doc-formatter").TextPlace} TextPlace */
+/** @typedef {import("./csl-doc-formatter").FormattedPart} FormattedPart */
 /** @typedef {import("@onlyoffice/doceditor-plugin-types/word").Word.ApiHyperlink} ApiHyperlink */
+
+/**
+ * The runs a field consists of, its text being the one at `index`.
+ * @typedef {TextPlace & {first: number, last: number}} FieldRuns
+ */
+
+/**
+ * @typedef {Object} FieldPlace
+ * @property {NoteStyle | null} noteStyle - the kind of note the field is in,
+ *  null in the text
+ * @property {boolean} isAlone - whether that note holds nothing else
+ */
+
+/**
+ * Whether a field is where the notes style wants it, or is to be left where
+ * it is: in a note that holds more than the citation.
+ * @param {FieldPlace} place
+ * @param {NoteStyle | null} notesStyle - null for the text
+ * @returns {boolean}
+ */
+function staysInPlace({ noteStyle, isAlone }, notesStyle) {
+    return noteStyle === notesStyle || (noteStyle !== null && !isAlone);
+}
 
 class CitationDocService {
     #citPrefixOld;
@@ -69,6 +97,14 @@ class CitationDocService {
         "BIBL ",
         "DOCUMENT_PREFERENCES ",
     ];
+    /**
+     * The note each field is in, by the field's id: null for one in the text
+     * that reads as something in a note, as long as it reads the same. A
+     * field keeps its id until the document is closed, and one the user
+     * moves elsewhere is a new field.
+     * @type {Map<string, {note: string | null, text: string}>}
+     */
+    #notesOfFields = new Map();
 
     /**
      * @param {string} citPrefix
@@ -112,7 +148,7 @@ class CitationDocService {
                     fieldId = addedField?.FieldId || "";
                     if (!formattingPositions.formatting.length) return;
                     if (fieldId) {
-                        return this.#selectField(fieldId).then(() =>
+                        return this.selectField(fieldId).then(() =>
                             CslDocFormatter.formatAfterUpdate(formattingPositions)
                         );
                     }
@@ -152,7 +188,9 @@ class CitationDocService {
      * @param {string} text
      * @param {string} value
      * @param {NoteStyle | null} notesStyle
-     * @returns {Promise<boolean>}
+     * @returns {Promise<{id: string | null, inNote: boolean}>} the id of the
+     *  new field, null when the editor does not tell it, and whether a note
+     *  was made for it
      */
     async addCitation(text, value, notesStyle) {
         const formattingPositions = CslHtmlParser.parseHtmlFormatting(text);
@@ -165,18 +203,19 @@ class CitationDocService {
         // Inserting while the cursor already sits inside a footnote/endnote
         // must not open a second note nested in the first one.
         const wantsNote = !!(notesStyle && ["footnotes", "endnotes"].indexOf(notesStyle) !== -1);
-        const bHasNotes = wantsNote && !(await this.#isInNote());
+        const bHasNotes = wantsNote && !(await isInNote());
 
         if (bHasNotes) {
             await this.#addNote(notesStyle);
         }
 
         await this.#addAddinField(field);
+        const addedField = await this.getCurrentField();
+        const id = (addedField && addedField.FieldId) || null;
 
         if (formattingPositions.formatting.length) {
-            const addedField = await this.getCurrentField();
-            if (addedField && addedField.FieldId) {
-                await this.#selectField(addedField.FieldId);
+            if (id) {
+                await this.selectField(id);
                 await CslDocFormatter.formatAfterUpdate(
                     formattingPositions,
                 );
@@ -188,8 +227,7 @@ class CitationDocService {
         if (bHasNotes) {
             await this.#selectFieldReference();
         }
-        return bHasNotes;
-        
+        return { id: id, inNote: bHasNotes };
     }
 
     /** @returns {Promise<AddinFieldData | null>} */
@@ -225,31 +263,70 @@ class CitationDocService {
     }
 
     /**
-     * The number of the footnote or endnote each field is in, 0 for a field
-     * in the text: citeproc's noteIndex. Told from the fields' text, as
-     * findNoteNumbers says.
-     * @param {Array<AddinFieldData>} fields - in document order
-     * @returns {Promise<Array<number>>}
+     * Has the editor lay out the whole document now, and not page by page
+     * in the background.
+     * @returns {Promise<void>}
      */
-    async getNoteNumbers(fields) {
-        const notes = await this.#getNoteTexts();
-        return findNoteNumbers(
-            fields.map((field) => field.Content || ""),
-            notes,
-        );
+    finishLayout() {
+        return new Promise(function (resolve) {
+            Asc.plugin.callCommand(
+                () => {
+                    // It lays the document out before it counts the pages.
+                    Api.GetDocument().GetPageCount();
+                },
+                false,
+                false,
+                () => resolve(),
+            );
+        });
     }
 
     /**
-     * The text of every footnote and every endnote, in document order.
-     * @returns {Promise<{footnotes: Array<string>, endnotes: Array<string>}>}
+     * The number of the footnote or endnote each field is in, 0 for a field
+     * in the text: citeproc's noteIndex.
+     * @param {Array<AddinFieldData>} fields
+     * @returns {Promise<Array<number>>}
      */
+    async getNoteNumbers(fields) {
+        const inNotes = mayBeInNotes(
+            fields.map((field) => field.Content || ""),
+            await this.#getNoteTexts(),
+        );
+        if (inNotes.indexOf(true) === -1) return fields.map(() => 0);
+
+        // Put back at once, and not when the action ends: a citation is
+        // inserted at the cursor after the document is read.
+        const selection = await CursorService.getSelection();
+        const numbers = await this.#getNumbersOfNotes();
+        const known = this.#notesOfFields;
+        this.#notesOfFields = new Map();
+        for (let i = 0; i < fields.length; i++) {
+            if (!inNotes[i]) continue;
+            const id = fields[i].FieldId;
+            const text = fields[i].Content || "";
+            const last = known.get(id);
+            const isKnown = last && (last.note === null ? last.text === text : numbers.has(last.note));
+            const note = isKnown ? last.note : await this.#findNote(id);
+            if (note !== undefined) this.#notesOfFields.set(id, { note: note, text: text });
+        }
+        if (selection) await CursorService.setSelection(selection);
+
+        return fields.map((field) => {
+            const found = this.#notesOfFields.get(field.FieldId);
+            return (found && found.note && numbers.get(found.note)) || 0;
+        });
+    }
+
+    /** @returns {Promise<Array<string>>} the text of every footnote and endnote */
     #getNoteTexts() {
         return new Promise((resolve) => {
             Asc.plugin.callCommand(
                 () => {
-                    /** @param {Array<ApiParagraph>} firstParagraphs */
-                    function readNotes(firstParagraphs) {
-                        return firstParagraphs.map(function (first) {
+                    const doc = Api.GetDocument();
+                    return doc
+                        .GetFootnotesFirstParagraphs()
+                        .concat(doc.GetEndNotesFirstParagraphs())
+                        .map(function (first) {
                             let text = "";
                             // The paragraphs after the first end with the note.
                             for (let p = /** @type {ApiParagraph|null} */ (first); p; p = p.GetNext()) {
@@ -257,16 +334,87 @@ class CitationDocService {
                             }
                             return text;
                         });
-                    }
-                    const doc = Api.GetDocument();
-                    return {
-                        footnotes: readNotes(doc.GetFootnotesFirstParagraphs()),
-                        endnotes: readNotes(doc.GetEndNotesFirstParagraphs()),
-                    };
                 },
                 false,
                 false,
-                (result) => resolve(result || { footnotes: [], endnotes: [] }),
+                (result) => resolve(result || []),
+            );
+        });
+    }
+
+    /**
+     * The number of every note, by the note's internal id. The editor lists
+     * the notes as they were made: a note put before another one comes after
+     * it. So they are sorted by their references, which are selected on the
+     * way.
+     * @returns {Promise<Map<string, number>>}
+     */
+    #getNumbersOfNotes() {
+        return new Promise((resolve) => {
+            Asc.plugin.callCommand(
+                () => {
+                    const doc = Api.GetDocument();
+
+                    /**
+                     * @param {Array<ApiParagraph>} firstParagraphs
+                     * @returns {Array<string>} the ids of the notes in
+                     *  document order
+                     */
+                    function sortByReference(firstParagraphs) {
+                        return firstParagraphs
+                            .map(function (first) {
+                                first.Select();
+                                const note = doc.GetCurrentFootEndnote();
+                                const reference =
+                                    note && note.SelectNoteReference() ? doc.GetRangeBySelect() : null;
+                                return {
+                                    id: note ? note.GetInternalId() : "",
+                                    position: reference ? reference.GetStartPos() : Infinity,
+                                };
+                            })
+                            .sort(function (a, b) {
+                                return a.position < b.position ? -1 : a.position > b.position ? 1 : 0;
+                            })
+                            .map(function (note) {
+                                return note.id;
+                            });
+                    }
+
+                    return [
+                        sortByReference(doc.GetFootnotesFirstParagraphs()),
+                        sortByReference(doc.GetEndNotesFirstParagraphs()),
+                    ];
+                },
+                false,
+                false,
+                (/** @type {Array<Array<string>> | undefined} */ result) => {
+                    /** @type {Map<string, number>} */
+                    const numbers = new Map();
+                    (result || []).forEach((ids) => ids.forEach((id, index) => numbers.set(id, index + 1)));
+                    resolve(numbers);
+                },
+            );
+        });
+    }
+
+    /**
+     * Asks the editor for the note a field is in, which selects the field.
+     * @param {string} fieldId
+     * @returns {Promise<string | null | undefined>} the note's internal id,
+     *  null for a field in the text, undefined if the editor finds no such
+     *  field
+     */
+    async #findNote(fieldId) {
+        if (!(await this.selectField(fieldId))) return undefined;
+        return new Promise((resolve) => {
+            Asc.plugin.callCommand(
+                () => {
+                    const note = Api.GetDocument().GetCurrentFootEndnote();
+                    return note ? note.GetInternalId() : null;
+                },
+                false,
+                false,
+                (id) => resolve(id || null),
             );
         });
     }
@@ -615,26 +763,7 @@ class CitationDocService {
             }
         }
 
-        const formats = this.#makeFormattingPositions(fields);
-        await new Promise((resolve) => {
-            window.Asc.plugin.executeMethod(
-                "UpdateAddinFields",
-                [fields],
-                resolve,
-            );
-        });
-
-        for (const field of fields) {
-            if (!field.Content || !field.FieldId) continue;
-            const selectFieldResult = await this.#selectField(field.FieldId);
-            if (!selectFieldResult) continue;
-            await CslDocFormatter.clearFormatting();
-            const formattingPositions = formats.get(field.FieldId);
-            if (!formattingPositions) continue;
-            await CslDocFormatter.formatAfterUpdate(
-                formattingPositions,
-            );
-        }
+        await this.#updateFieldsInPlace(fields, this.#makeFormattingPositions(fields));
         return fieldIds;
     }
 
@@ -642,189 +771,548 @@ class CitationDocService {
      * @param {Array<AddinFieldData>} fields
      * @returns {Promise<void>}
      */
-    async convertNotesToText(fields) {
-        /** @type {Array<AddinFieldData>} */
-        const keptInNotes = [];
-        const currentTexts = await this.#getCurrentFieldTexts();
-        const formats = this.#makeFormattingPositions(fields);
-
-        for (let i = 0; i < fields.length; i++) {
-            const field = fields[i];
-            if (!field.FieldId) {
-                console.error("Field id is not defined");
-                continue;
-            }
-
-            const selectFieldResult = await this.#selectField(field.FieldId);
-            if (!selectFieldResult) continue;
-            if (await this.#getNoteStyle()) {
-                // Taking the citation out of its note deletes the note with
-                // all it holds; one with more than this citation is kept,
-                // and the citation updated in it.
-                const isAlone = await this.#isAloneInNote(
-                    currentTexts.get(field.FieldId) || "",
-                );
-                if (!isAlone) {
-                    keptInNotes.push(field);
-                    continue;
-                }
-                const isReferenceSelected = await this.#selectFieldReference();
-                if (!isReferenceSelected) continue;
-            }
-            // The note reference, or the field itself, is selected: it is
-            // replaced by the field in the text.
-            await this.#removeSuperscript();
-            await this.#removeSelectedContent();
-            await this.#addAddinField(field);
-            const formatting = formats.get(field.FieldId);
-            if (!formatting) continue;
-            const addedField = await this.getCurrentField();
-            if (addedField && addedField.FieldId) {
-                await this.#selectField(addedField.FieldId);
-                await CslDocFormatter.formatAfterUpdate(formatting);
-            } else {
-                await CslDocFormatter.formatAfterInsert(formatting.formatting, formatting.text);
-            }
-        }
-        await this.#updateFieldsInPlace(keptInNotes, formats);
+    convertNotesToText(fields) {
+        return this.#updateFieldsIn(null, fields);
     }
 
     /**
      * @param {Array<AddinFieldData>} fields
-     * @param {"footnotes" | "endnotes"} notesStyle
+     * @param {NoteStyle} notesStyle
      * @returns {Promise<void>}
      */
-    async convertTextToNotes(fields, notesStyle) {
-        const formats = this.#makeFormattingPositions(fields);
-
-        for (let i = 0; i < fields.length; i++) {
-            const field = fields[i];
-            if (!field.FieldId) continue;
-
-            const selectFieldResult = await this.#selectField(field.FieldId);
-            if (!selectFieldResult) continue;
-            await this.#removeSelectedContent();
-            await this.#addNote(notesStyle);
-            await this.#addAddinField(field);
-            const formatting = formats.get(field.FieldId);
-            if (!formatting) continue;
-            const addedField = await this.getCurrentField();
-            if (addedField && addedField.FieldId) {
-                await this.#selectField(addedField.FieldId);
-                await CslDocFormatter.formatAfterUpdate(formatting);
-            } else {
-                await CslDocFormatter.formatAfterInsert(formatting.formatting, formatting.text);
-            }
-        }
+    convertTextToNotes(fields, notesStyle) {
+        return this.#updateFieldsIn(notesStyle, fields);
     }
 
     /**
      * @param {Array<AddinFieldData>} fields
-     * @param {"footnotes" | "endnotes"} notesStyle
+     * @param {NoteStyle} notesStyle
      * @returns {Promise<void>}
      */
-    async convertNotesStyle(fields, notesStyle) {
-        /** @type {Array<AddinFieldData>} */
-        const editedFields = [];
-        const currentTexts = await this.#getCurrentFieldTexts();
-        const formats = this.#makeFormattingPositions(fields);
-
-        for (let i = 0; i < fields.length; i++) {
-            const field = fields[i];
-            if (!field.FieldId) continue;
-
-            if (!field.Content) {
-                // save user changes
-                editedFields.push(field);
-                continue;
-            }
-
-            const selectFieldResult = await this.#selectField(field.FieldId);
-            if (!selectFieldResult) continue;
-
-            const noteStyle = await this.#getNoteStyle();
-            if (noteStyle === notesStyle) {
-                // Already in a note of the chosen kind - update in place
-                editedFields.push(field);
-                continue;
-            }
-            if (noteStyle) {
-                // A note of the other kind is made anew, which drops all it
-                // holds; one with more than this citation is left as it is.
-                const isAlone = await this.#isAloneInNote(
-                    currentTexts.get(field.FieldId) || "",
-                );
-                if (!isAlone) {
-                    editedFields.push(field);
-                    continue;
-                }
-                const isReferenceSelected = await this.#selectFieldReference();
-                if (!isReferenceSelected) continue;
-            }
-            // The note reference, or the field itself in the text, is
-            // selected: it goes, and a new note takes its place. A note
-            // added over a selection would only follow it.
-            await this.#removeSuperscript();
-            await this.#removeSelectedContent();
-            await this.#addNote(notesStyle);
-            await this.#addAddinField(field);
-            const formatting = formats.get(field.FieldId);
-            if (!formatting) continue;
-            const addedField = await this.getCurrentField();
-            if (addedField && addedField.FieldId) {
-                await this.#selectField(addedField.FieldId);
-                await CslDocFormatter.formatAfterUpdate(formatting);
-            } else {
-                await CslDocFormatter.formatAfterInsert(formatting.formatting, formatting.text);
-            }
-        }
-        await this.#updateFieldsInPlace(editedFields, formats);
+    convertNotesStyle(fields, notesStyle) {
+        return this.#updateFieldsIn(notesStyle, fields);
     }
 
     /**
-     * What the fields of the document read now, by field id, to tell a
-     * note that holds nothing but its citation.
-     * @returns {Promise<Map<string, string>>}
+     * Gives fields their new text in notes of the given kind, or in the text
+     * of the document. Those elsewhere are moved there, except from a note
+     * that holds more than the citation: the note would go with all it holds.
+     * A field without a new text stays as the user has it.
+     * @param {NoteStyle | null} notesStyle - null for the text
+     * @param {Array<AddinFieldData>} fields
+     * @returns {Promise<void>}
      */
-    async #getCurrentFieldTexts() {
-        /** @type {Map<string, string>} */
-        const texts = new Map();
-        (await this.#getAllAddinFields()).forEach(function (field) {
-            if (field.FieldId) texts.set(field.FieldId, field.Content || "");
-        });
-        return texts;
+    async #updateFieldsIn(notesStyle, fields) {
+        if (!fields.length) return;
+        const formats = this.#makeFormattingPositions(fields);
+        await this.#writeFields(fields);
+
+        /** @type {Array<AddinFieldData>} */
+        const staying = [];
+        /** @type {Array<{field: AddinFieldData, runs: FieldRuns, noteStyle: NoteStyle | null, formatting: Array<FormattingPositions>}>} */
+        const moving = [];
+        /** @type {Array<AddinFieldData>} */
+        const others = [];
+        for (const field of fields) {
+            const fieldId = field.FieldId;
+            if (!field.Content || !fieldId || !(await this.selectField(fieldId))) continue;
+            const place = await this.#getFieldPlace(field.Content);
+            if (staysInPlace(place, notesStyle)) {
+                staying.push(field);
+                continue;
+            }
+            const runs = await this.#findFieldRuns(field.Content);
+            if (runs) {
+                const format = formats.get(fieldId);
+                moving.push({
+                    field: field,
+                    runs: runs,
+                    noteStyle: place.noteStyle,
+                    formatting: format ? format.formatting : [],
+                });
+            } else {
+                others.push(field);
+            }
+        }
+
+        if (moving.length) {
+            const moved = await this.#moveFields(moving, notesStyle);
+            moving.forEach(({ field }, index) => {
+                if (moved[index]) this.#notesOfFields.delete(field.FieldId);
+                else others.push(field);
+            });
+        }
+        for (const field of others) {
+            if (!(await this.selectField(field.FieldId))) continue;
+            // Asked again: the user may have written in its note since.
+            const place = await this.#getFieldPlace(field.Content);
+            if (staysInPlace(place, notesStyle)) staying.push(field);
+            else await this.#remakeSelectedField(field, place.noteStyle, notesStyle, formats.get(field.FieldId));
+        }
+        await this.#formatFields(staying, formats);
+    }
+
+    /**
+     * Makes the selected field anew in the text or in a new note, for one
+     * that cannot be moved.
+     * @param {AddinFieldData} field
+     * @param {NoteStyle | null} oldNotesStyle - the note it is in, null in
+     *  the text
+     * @param {NoteStyle | null} notesStyle - null for the text
+     * @param {{text: string, formatting: Array<FormattingPositions>} | undefined} format
+     * @returns {Promise<void>}
+     */
+    async #remakeSelectedField(field, oldNotesStyle, notesStyle, format) {
+        if (oldNotesStyle) await this.#selectFieldReference();
+        // The note reference, or the field itself in the text, is selected:
+        // it goes before the note is made. A note added over a selection
+        // would only follow it.
+        await this.#removeSuperscript();
+        await this.#removeSelectedContent();
+        if (notesStyle) await this.#addNote(notesStyle);
+        await this.#addAddinField(field);
+        if (!format) return;
+        const addedField = await this.getCurrentField();
+        if (addedField && addedField.FieldId) {
+            await this.selectField(addedField.FieldId);
+            await CslDocFormatter.formatAfterUpdate(format);
+        } else {
+            await CslDocFormatter.formatAfterInsert(format.formatting, format.text);
+        }
     }
 
     /**
      * Gives fields their new text where they are, formatted as the style
-     * says: the formatting of the old text is cleared first, as the new
-     * text takes it on otherwise.
+     * says.
      * @param {Array<AddinFieldData>} fields - with plain text, as
-     *  #makeFormattingPositions leaves them
+     *  #makeFormattingPositions leaves them; one without a text keeps the
+     *  text and the formatting it has
      * @param {Map<string, {text: string, formatting: Array<FormattingPositions>}>} formats
      * @returns {Promise<void>}
      */
     async #updateFieldsInPlace(fields, formats) {
         if (!fields.length) return;
-        for (const field of fields) {
-            if (!field.Content) continue;
-            const selectFieldResult = await this.#selectField(field.FieldId);
-            if (!selectFieldResult) continue;
-            await CslDocFormatter.clearFormatting();
-        }
-        await new Promise(function (resolve) {
+        await this.#writeFields(fields);
+        await this.#formatFields(fields, formats);
+    }
+
+    /**
+     * @param {Array<AddinFieldData>} fields - as in #updateFieldsInPlace
+     * @returns {Promise<void>}
+     */
+    #writeFields(fields) {
+        return new Promise(function (resolve) {
             window.Asc.plugin.executeMethod(
                 "UpdateAddinFields",
                 [fields],
-                resolve,
+                () => resolve(),
             );
         });
+    }
+
+    /**
+     * Where the selected field is.
+     * @param {string} text - what the field reads
+     * @returns {Promise<FieldPlace>}
+     */
+    #getFieldPlace(text) {
+        return new Promise(function (resolve) {
+            Asc.scope.text = text;
+            Asc.plugin.callCommand(
+                () => {
+                    const note = Api.GetDocument().GetCurrentFootEndnote();
+                    return /** @type {FieldPlace} */ ({
+                        noteStyle: !note ? null : note.IsEndnote() ? "endnotes" : "footnotes",
+                        isAlone:
+                            !!note &&
+                            note.GetText().trim() === Asc.scope.text.trim() &&
+                            // A picture has no text.
+                            !note.GetAllDrawingObjects().length,
+                    });
+                },
+                false,
+                false,
+                (place) => resolve(place || { noteStyle: null, isAlone: false }),
+            );
+        });
+    }
+
+    /**
+     * Finds the runs the selected field consists of, for #moveFields.
+     * @param {string} text - what the field reads
+     * @returns {Promise<FieldRuns | null>} null if the field cannot be moved
+     *  run by run
+     */
+    #findFieldRuns(text) {
+        return new Promise(function (resolve) {
+            Asc.scope.text = text;
+            Asc.plugin.callCommand(
+                () => {
+                    /** @type {string} */
+                    const text = Asc.scope.text;
+                    const doc = Api.GetDocument();
+                    const selection = doc.GetRangeBySelect();
+                    const paragraph = doc.GetCurrentParagraph();
+                    // Moved runs would not show among the tracked changes.
+                    if (!selection || !paragraph || doc.IsTrackRevisions()) return null;
+                    // The editor goes through the document for each position,
+                    // so as few as can be are asked for.
+                    const start = selection.GetStartPos();
+                    const end = selection.GetEndPos();
+
+                    /**
+                     * @param {number} index
+                     * @param {string} text
+                     * @returns {any} null if there is no run that reads so
+                     */
+                    function getRangeOf(index, text) {
+                        const element = /** @type {any} */ (paragraph).GetElement(index);
+                        const isRun = !!element && element.GetClassType() === "run";
+                        return isRun && element.GetText() === text ? element.GetRange() : null;
+                    }
+
+                    for (let i = 0; i < paragraph.GetElementsCount(); i++) {
+                        const range = getRangeOf(i, text);
+                        let from = range ? range.GetStartPos() : -1;
+                        // The user may have typed the same beside the field.
+                        if (from < start || from >= end) continue;
+                        let to = range.GetEndPos();
+                        // With the text may be a part of the field's code.
+                        if (to - from !== text.length) return null;
+
+                        // The code is in the runs around, which have no text.
+                        let first = i;
+                        while (from > start) {
+                            const before = getRangeOf(--first, "");
+                            if (!before) return null;
+                            from = before.GetStartPos();
+                        }
+                        let last = i;
+                        while (to < end) {
+                            const after = getRangeOf(++last, "");
+                            if (!after) return null;
+                            to = after.GetEndPos();
+                        }
+                        // The outer ones may hold something of the user's too.
+                        if (from !== start || to !== end) return null;
+                        return {
+                            text: text,
+                            paragraph: paragraph.GetInternalId(),
+                            paragraphText: paragraph.GetText(),
+                            index: i,
+                            first: first,
+                            last: last,
+                        };
+                    }
+                    return null;
+                },
+                false,
+                false,
+                (runs) => resolve(runs || null),
+            );
+        });
+    }
+
+    /**
+     * Moves fields between the text and the notes, all in one command. They
+     * keep their ids; each text takes on the formatting of the new place,
+     * with what the style says over it.
+     * @param {Array<{runs: FieldRuns, noteStyle: NoteStyle | null, formatting: Array<FormattingPositions>}>} fields -
+     *  each alone in its note, if in one
+     * @param {NoteStyle | null} notesStyle - the new notes they go to, null
+     *  for the text
+     * @returns {Promise<Array<boolean>>} whether each was moved: one is left
+     *  as it is when its paragraph has changed since its runs were found, by
+     *  the user or a co-author, or when it cannot have a note
+     */
+    #moveFields(fields, notesStyle) {
+        return new Promise(function (resolve) {
+            Asc.scope.places = fields.map(({ runs }) => runs);
+            Asc.scope.parts = fields.map(({ formatting }) => CslDocFormatter.divideIntoParts(formatting));
+            Asc.scope.areInNotes = fields.map(({ noteStyle }) => !!noteStyle);
+            Asc.scope.notesStyle = notesStyle;
+            Asc.plugin.callCommand(
+                () => {
+                    /** @type {Array<FieldRuns>} */
+                    const places = Asc.scope.places;
+                    /** @type {Array<Array<FormattedPart>>} */
+                    const partsOfTexts = Asc.scope.parts;
+                    /** @type {Array<boolean>} */
+                    const areInNotes = Asc.scope.areInNotes;
+                    /** @type {NoteStyle | null} */
+                    const notesStyle = Asc.scope.notesStyle;
+                    const doc = Api.GetDocument();
+
+                    /**
+                     * @param {FieldRuns} place
+                     * @returns {Array<ApiRun> | null}
+                     */
+                    function findRuns(place) {
+                        const paragraph = /** @type {any} */ (Api.GetByInternalId(place.paragraph));
+                        if (!paragraph || paragraph.GetText() !== place.paragraphText) return null;
+                        const runs = [];
+                        for (let i = place.first; i <= place.last; i++) {
+                            const run = paragraph.GetElement(i);
+                            if (!run || run.GetClassType() !== "run") return null;
+                            runs.push(run);
+                        }
+                        return runs[place.index - place.first].GetText() === place.text ? runs : null;
+                    }
+
+                    /**
+                     * The run of the reference to the note the cursor is in.
+                     * @returns {{paragraph: ApiParagraph, position: number, run: ApiRun} | null}
+                     *  null if it is not a run of its own
+                     */
+                    function findReference() {
+                        const note = doc.GetCurrentFootEndnote();
+                        const selection = note && note.SelectNoteReference() ? doc.GetRangeBySelect() : null;
+                        const paragraph = doc.GetCurrentParagraph();
+                        if (!selection || !paragraph) return null;
+                        const start = selection.GetStartPos();
+                        const end = selection.GetEndPos();
+                        for (let i = 0; i < paragraph.GetElementsCount(); i++) {
+                            const element = paragraph.GetElement(i);
+                            if (!element || element.GetClassType() !== "run") continue;
+                            const run = /** @type {ApiRun} */ (element);
+                            const range = run.GetText() ? null : /** @type {any} */ (run).GetRange();
+                            if (range && range.GetStartPos() === start && range.GetEndPos() === end) {
+                                return { paragraph: paragraph, position: i, run: run };
+                            }
+                        }
+                        return null;
+                    }
+
+                    /**
+                     * The formatting of the text a reference is in: all that
+                     * its run has but what makes it a reference.
+                     * @param {ApiRun} reference
+                     * @returns {Array<{name: string, value: any}>}
+                     */
+                    function getFormattingAround(reference) {
+                        const own = /** @type {any} */ (reference.GetTextPr());
+                        return [
+                            "FontFamily",
+                            "FontSize",
+                            "Color",
+                            "Highlight",
+                            "Bold",
+                            "Italic",
+                            "Underline",
+                            "Strikeout",
+                            "DoubleStrikeout",
+                            "SmallCaps",
+                            "Caps",
+                            "Spacing",
+                        ]
+                            .map(function (name) {
+                                return { name: name, value: own["Get" + name]() };
+                            })
+                            .filter(function (property) {
+                                return property.value !== undefined && property.value !== null;
+                            });
+                    }
+
+                    /**
+                     * @param {ApiRun} run
+                     * @param {Array<{name: string, value: any}>} formatting
+                     */
+                    function setFormatting(run, formatting) {
+                        const own = /** @type {any} */ (run.GetTextPr());
+                        formatting.forEach(function (property) {
+                            own["Set" + property.name](property.value);
+                        });
+                    }
+
+                    /**
+                     * Makes a note with its reference in the given run, in
+                     * place of what the run holds.
+                     * @param {ApiRun} run
+                     * @returns {ApiParagraph | null} the note's paragraph,
+                     *  null where no note can be, as in a header
+                     */
+                    function addNote(run) {
+                        run.ClearContent();
+                        if (!run.MoveCursorToPos(0)) return null;
+                        const note = notesStyle === "endnotes" ? doc.AddEndnote() : doc.AddFootnote();
+                        return note ? /** @type {ApiParagraph} */ (note.GetElement(0)) : null;
+                    }
+
+                    /** @param {Array<ApiRun>} runs */
+                    function takeOut(runs) {
+                        runs.forEach(function (run) {
+                            run.Delete();
+                        });
+                    }
+
+                    /**
+                     * Gives the last run of a field the formatting of its new
+                     * place: the user's text after the field takes it on.
+                     * @param {ApiParagraph} paragraph
+                     * @param {number} position
+                     * @param {Array<{name: string, value: any}>} formatting
+                     */
+                    function formatEnd(paragraph, position, formatting) {
+                        const run = /** @type {ApiRun} */ (paragraph.GetElement(position));
+                        const own = run.GetTextPr();
+                        const isPlain = [
+                            own.GetFontSize(),
+                            own.GetFontFamily(),
+                            own.GetBold(),
+                            own.GetItalic(),
+                            own.GetUnderline(),
+                            own.GetVertAlign(),
+                        ].every(function (value) {
+                            return value === undefined || value === null;
+                        });
+                        if (!isPlain) {
+                            const range = /** @type {any} */ (run).GetRange();
+                            range.SetFontSize(null);
+                            // Changes nothing in the editors before 10.0.
+                            range.SetFontFamily(null);
+                            range.SetBold(null);
+                            range.SetItalic(null);
+                            range.SetUnderline(null);
+                            range.SetVertAlign(null);
+                        }
+                        // Read again: a run got before a change of its range
+                        // would bring the old formatting back.
+                        setFormatting(/** @type {ApiRun} */ (paragraph.GetElement(position)), formatting);
+                    }
+
+                    /**
+                     * @param {Array<ApiRun>} runs - out of the document
+                     * @param {number} index - of the field
+                     * @param {ApiParagraph} paragraph
+                     * @param {number} position
+                     * @param {Array<{name: string, value: any}>} formatting -
+                     *  of the place
+                     */
+                    function putIn(runs, index, paragraph, position, formatting) {
+                        const place = places[index];
+                        // Made anew, with nothing of the formatting it had.
+                        const text = Api.CreateRun();
+                        text.AddText(place.text);
+                        setFormatting(text, formatting);
+                        runs[place.index - place.first] = text;
+                        runs.forEach(function (run, i) {
+                            paragraph.AddElement(run, position + i);
+                        });
+                        formatEnd(paragraph, position + runs.length - 1, formatting);
+                        const parts = partsOfTexts[index];
+                        for (let i = parts.length - 1; i >= 0; i--) {
+                            const range = /** @type {any} */ (text.GetRange(parts[i].start, parts[i].end));
+                            parts[i].setters.forEach(function (setter) {
+                                range[setter.name](setter.value);
+                            });
+                        }
+                    }
+
+                    // All before any is moved: with each change of a paragraph
+                    // the editor removes its empty runs, which moves the rest.
+                    const fields = places.map(findRuns);
+
+                    // What the references of the citations in the text will be
+                    // put into, with a text for the same reason.
+                    /** @type {Array<ApiRun | undefined>} */
+                    const standIns = places.map(function () {
+                        return undefined;
+                    });
+                    places
+                        .map(function (_, index) {
+                            return index;
+                        })
+                        .sort(function (a, b) {
+                            // From the end of a paragraph.
+                            return places[b].first - places[a].first;
+                        })
+                        .forEach(function (index) {
+                            const runs = fields[index];
+                            if (!runs || areInNotes[index]) return;
+                            const place = places[index];
+                            const standIn = Api.CreateRun();
+                            standIn.AddText(place.text);
+                            standIn.SetTextPr(runs[0].GetTextPr());
+                            /** @type {any} */ (Api.GetByInternalId(place.paragraph)).AddElement(standIn, place.first);
+                            standIns[index] = standIn;
+                        });
+
+                    return fields.map(function (runs, index) {
+                        if (!runs) return false;
+
+                        const standIn = standIns[index];
+                        if (standIn) {
+                            const note = addNote(standIn);
+                            if (!note) {
+                                standIn.Delete();
+                                return false;
+                            }
+                            takeOut(runs);
+                            putIn(runs, index, note, note.GetElementsCount(), []);
+                            return true;
+                        }
+
+                        const reference = runs[0].MoveCursorToPos(0) ? findReference() : null;
+                        if (!reference) return false;
+                        // First, for the note goes with its reference.
+                        takeOut(runs);
+                        const note = notesStyle ? addNote(reference.run) : null;
+                        if (note) {
+                            putIn(runs, index, note, note.GetElementsCount(), []);
+                        } else {
+                            const { paragraph, position, run } = reference;
+                            const formatting = getFormattingAround(run);
+                            run.Delete();
+                            putIn(runs, index, paragraph, position, formatting);
+                        }
+                        return true;
+                    });
+                },
+                false,
+                true,
+                (/** @type {Array<boolean> | undefined} */ moved) => resolve(moved || fields.map(() => false)),
+            );
+        });
+    }
+
+    /**
+     * Formats the texts of fields as the style says, in place of what they
+     * have: a new text takes on the formatting of the old one. The editor
+     * tells the place of a field only when it is selected, so the places are
+     * asked for one by one, and then all the texts are formatted at once.
+     * @param {Array<AddinFieldData>} fields - as in #updateFieldsInPlace
+     * @param {Map<string, {text: string, formatting: Array<FormattingPositions>}>} formats
+     * @returns {Promise<void>}
+     */
+    async #formatFields(fields, formats) {
+        /** @type {Array<{fieldId: string, place: TextPlace, formatting: Array<FormattingPositions>}>} */
+        const texts = [];
+        /** @type {Array<string>} the ids of those formatted one by one */
+        const others = [];
         for (const field of fields) {
-            const formatting = formats.get(field.FieldId);
-            if (!formatting) continue;
-            const selectFieldResult = await this.#selectField(field.FieldId);
-            if (!selectFieldResult) continue;
-            await CslDocFormatter.formatAfterUpdate(formatting);
+            const fieldId = field.FieldId;
+            if (!field.Content || !fieldId || !(await this.selectField(fieldId))) continue;
+            const place = await CslDocFormatter.findSelectedText(field.Content);
+            const format = formats.get(fieldId);
+            if (place) {
+                texts.push({ fieldId: fieldId, place: place, formatting: format ? format.formatting : [] });
+            } else {
+                others.push(fieldId);
+            }
+        }
+
+        if (texts.length) {
+            const formatted = await CslDocFormatter.formatTexts(texts);
+            texts.forEach(({ fieldId }, index) => {
+                if (!formatted[index]) others.push(fieldId);
+            });
+        }
+
+        for (const fieldId of others) {
+            if (!(await this.selectField(fieldId))) continue;
+            await CslDocFormatter.clearFormatting();
+            const format = formats.get(fieldId);
+            if (format) await CslDocFormatter.formatAfterUpdate(format);
         }
     }
 
@@ -870,6 +1358,17 @@ class CitationDocService {
             isBeforeField = isBeforeField ?? false;
             window.Asc.plugin.executeMethod("MoveCursorOutsideField", [fieldId, isBeforeField], () => resolve());
         });
+    }
+
+    /**
+     * Selects the reference of the note a field is in.
+     * @param {string} fieldId
+     * @returns {Promise<void>}
+     */
+    async selectNoteReference(fieldId) {
+        if (await this.selectField(fieldId)) {
+            await this.#selectFieldReference();
+        }
     }
 
     /**
@@ -1000,69 +1499,6 @@ class CitationDocService {
         return pasteHtml(html, { MergeLast: true });
     }
 
-    /** @returns {Promise<boolean>} */
-    #isInNote() {
-        return new Promise((resolve) => {
-            Asc.plugin.callCommand(
-                () => {
-                    const doc = Api.GetDocument();
-                    const note = doc.GetCurrentFootEndnote();
-                    return !!note;
-                },
-                false,
-                true,
-                (result) => resolve(!!result),
-            );
-        });
-    }
-
-    /**
-     * The kind of note the cursor is in.
-     * @returns {Promise<NoteStyle | null>} null outside notes
-     */
-    #getNoteStyle() {
-        return new Promise((resolve) => {
-            Asc.plugin.callCommand(
-                () => {
-                    const note = Api.GetDocument().GetCurrentFootEndnote();
-                    if (!note) return null;
-                    if (note.IsEndnote()) return "endnotes";
-                    if (note.IsFootnote()) return "footnotes";
-                    return null;
-                },
-                false,
-                false,
-                (result) =>
-                    resolve(
-                        result === "footnotes" || result === "endnotes"
-                            ? result
-                            : null,
-                    ),
-            );
-        });
-    }
-
-    /**
-     * Whether the note the cursor is in holds nothing but the given text.
-     * @param {string} text
-     * @returns {Promise<boolean>}
-     */
-    #isAloneInNote(text) {
-        return new Promise((resolve) => {
-            Asc.scope.noteText = text;
-            Asc.plugin.callCommand(
-                () => {
-                    const note = Api.GetDocument().GetCurrentFootEndnote();
-                    if (!note) return false;
-                    return note.GetText().trim() === String(Asc.scope.noteText).trim();
-                },
-                false,
-                false,
-                (result) => resolve(result === true),
-            );
-        });
-    }
-
     /**
      * Removes a field, leaving the cursor where the field was.
      * Not with the editor's RemoveAddinField: it removes outside an editor
@@ -1072,7 +1508,7 @@ class CitationDocService {
      * @returns {Promise<boolean>} false if the editor found no such field
      */
     async #removeAddinField(fieldId) {
-        if (!(await this.#selectField(fieldId))) {
+        if (!(await this.selectField(fieldId))) {
             return false;
         }
         await this.#removeSelectedContent();
@@ -1091,16 +1527,23 @@ class CitationDocService {
     }
     /**
      * @param {string} fieldId
-     * @returns {Promise<boolean>}
+     * @returns {Promise<boolean>} false if the document has no such field
      */
-    #selectField(fieldId) {
-        return new Promise(function (resolve) {
-            window.Asc.plugin.executeMethod(
-                "SelectAddinField",
-                [fieldId],
-                (result) => resolve(result !== false),
-            );
-        });
+    async selectField(fieldId) {
+        /** @returns {Promise<boolean>} */
+        const select = () =>
+            new Promise(function (resolve) {
+                window.Asc.plugin.executeMethod(
+                    "SelectAddinField",
+                    [fieldId],
+                    (result) => resolve(result !== false),
+                );
+            });
+        if (await select()) return true;
+        // The editor does not find a field either while it lays out the page
+        // the field is on, which it does in the background after a change.
+        await this.finishLayout();
+        return select();
     }
 
     /**
@@ -1187,7 +1630,7 @@ class CitationDocService {
      * @returns {Promise<string>}
      */
     async #pasteBibliographyWithHtml(field, html) {
-        html = CslHtmlParser.purifyHtml(html);
+        html = CslHtmlParser.purifyHtml(html, { keepDoiLinks: true });
         await this.#addAddinField(field);
         await new Promise((resolve) => {
             const isCalc = true;
@@ -1257,7 +1700,7 @@ class CitationDocService {
             
         }
         
-        await this.#selectField(addedField.FieldId);
+        await this.selectField(addedField.FieldId);
         await new Promise((resolve) => {
             const isCalc = false;
             const isClose = false;
@@ -1275,6 +1718,14 @@ class CitationDocService {
                         const text = paragraph.GetText().trim();
                         if (text === '') {
                             return;
+                        }
+                        // The document's hyperlink style, as in Word: PasteHtml
+                        // gives a link the colour of the editor's theme.
+                        for (let i = 0; i < paragraph.GetElementsCount(); i++) {
+                            const element = paragraph.GetElement(i);
+                            if (element && element.GetClassType() === "hyperlink") {
+                                /** @type {ApiHyperlink} */ (element).SetDefaultStyle();
+                            }
                         }
                         if (typeof style.linespacing === "number") {
                             paragraph.SetSpacingLine(240 * style.linespacing, "exact");

@@ -38,10 +38,14 @@
 
 import { InputField, Button, Message } from "@shared/components";
 import { translate } from "../services";
-import { AuthCodeFlow } from "../sdk";
+import { AuthCodeFlow, ClientCredentialsFlow } from "../sdk";
+
+/** Set while the sign-in is to the public catalog only (ClientCredentialsFlow). */
+const CATALOG_ONLY_KEY = "mendCatalogOnly";
 
 const DESKTOP_REDIRECT_URL =
     "https://onlyoffice.github.io/sdkjs-plugins/content/mendeley/oauth.html";
+const AUTH_CHANNEL_NAME = "mendeley-auth";
 
 class LoginPage {
     /**
@@ -59,7 +63,6 @@ class LoginPage {
             variant: "secondary",
         });
         this._appIdField = new InputField("appIdField", {
-            autofocus: true,
             autocomplete: "on",
         });
 
@@ -71,21 +74,9 @@ class LoginPage {
         this._loginBtn = new Button("loginBtn", {
             variant: "primary",
         });
-
-        this._authCodeField = new InputField("authCodeField", {
-            autocomplete: "off",
+        this._catalogLoginBtn = new Button("catalogLoginBtn", {
+            variant: "secondary",
         });
-        this._authCodeBtn = new Button("authCodeBtn", {
-            variant: "primary",
-        });
-
-        const appSecretWrapper = document.getElementById("appSecretWrapper");
-        const authCodeWrapper = document.getElementById("authCodeWrapper");
-        if (!appSecretWrapper || !authCodeWrapper) {
-            throw new Error("appSecretWrapper or authCodeWrapper not found");
-        }
-        this._appSecretWrapper = appSecretWrapper;
-        this._authCodeWrapper = authCodeWrapper;
 
         this._loginMessage = new Message("loginMessage", {
             type: "error",
@@ -96,7 +87,9 @@ class LoginPage {
             throw new Error("logoutLink not found");
         }
 
+        this._ownOAuthPage = "";
         this._loginStateHash = "";
+        this._waitsForCode = false;
         this._mendAppId = "";
         this._mendAppSecret = "";
 
@@ -106,21 +99,25 @@ class LoginPage {
 
     init() {
         const self = this;
-        const redirectUrl = this._isDesktop
-            ? DESKTOP_REDIRECT_URL
-            : // Relative to the page, so it works whether the address ends in
-              // index.html or, as some hosts redirect it, in the folder.
-              new URL("oauth.html", document.location.href).href;
-        this._redirectConfigField.setValue(redirectUrl);
+        // Relative to the page, so it works whether the address ends in
+        // index.html or, as some hosts redirect it, in the folder.
+        this._ownOAuthPage = new URL("oauth.html", document.location.href).href;
+        this._redirectConfigField.setValue(
+            this._isDesktop ? DESKTOP_REDIRECT_URL : this._ownOAuthPage,
+        );
 
         this._addEventListeners();
+        if (this._isDesktop) {
+            this._requireSecret();
+            this._listenForCode();
+        }
 
         this._mendAppId = localStorage.getItem("mendAppId") || "";
-        if (this._isDesktop) {
-            this._appSecretWrapper.classList.remove("hidden");
-            this._mendAppSecret = localStorage.getItem("mendAppSecret") || "";
-            this._appSecretField.setValue(this._mendAppSecret);
-        }
+        // On the web the secret is up to the user: without it the sign-in
+        // returns a token for an hour; with it, a code the plugin exchanges
+        // for tokens it renews.
+        this._mendAppSecret = localStorage.getItem("mendAppSecret") || "";
+        this._appSecretField.setValue(this._mendAppSecret);
 
         const triggers = {
             /**
@@ -149,8 +146,8 @@ class LoginPage {
                 });
                 return triggers;
             }
-            if (this._hasRefreshToken()) {
-                this._refreshToken()
+            if (this._canRenewToken()) {
+                this._renewToken()
                     .then(function () {
                         self._hide();
                         self._onAuthorized();
@@ -173,6 +170,17 @@ class LoginPage {
     }
 
     /**
+     * Whether the sign-in is to the public catalog only, with no library.
+     * @returns {boolean}
+     */
+    isCatalogOnly() {
+        return localStorage.getItem(CATALOG_ONLY_KEY) === "true";
+    }
+
+    /**
+     * What the sign-in window hands back: an error without the state,
+     * or else what this sign-in waits for, a token (signed in without the
+     * secret) or a code to exchange (with it).
      * @param {string} answer
      * @param {string} [state]
      */
@@ -181,13 +189,19 @@ class LoginPage {
             this._loginMessage.show(translate(answer));
             return false;
         }
-        if (state != this._loginStateHash) {
+        if (!this._loginStateHash || state !== this._loginStateHash) {
             this._loginMessage.show(
                 translate("State validation failed. Possible CSRF attack."),
             );
             return false;
         }
+        this._loginStateHash = "";
+        if (this._waitsForCode) {
+            this._exchangeCode(answer);
+            return true;
+        }
         this._saveToken(answer);
+        localStorage.removeItem(CATALOG_ONLY_KEY);
         this._onAuthorized();
         this._hideLoader();
         this._hide();
@@ -205,8 +219,8 @@ class LoginPage {
                 return self._getToken();
             },
             refreshToken: function () {
-                if (self._hasRefreshToken()) {
-                    return self._refreshToken();
+                if (self._canRenewToken()) {
+                    return self._renewToken();
                 }
                 return false;
             },
@@ -222,8 +236,10 @@ class LoginPage {
             if (event.type === "inputfield:input") {
                 if (self._appIdField.getValue()) {
                     self._loginBtn.enable();
+                    self._catalogLoginBtn.enable();
                 } else {
                     self._loginBtn.disable();
+                    self._catalogLoginBtn.disable();
                 }
             }
         });
@@ -244,21 +260,17 @@ class LoginPage {
             }
             self._authenticate();
         });
-        this._authCodeField.subscribe(function (event) {
-            if (event.type === "inputfield:submit") {
-                self._confirmAuthCode();
-            }
-        });
-        this._authCodeBtn.subscribe(function (event) {
+        this._catalogLoginBtn.subscribe(function (event) {
             if (event.type !== "button:click") {
                 return;
             }
-            self._confirmAuthCode();
+            self._signInToCatalog();
         });
         this._logoutLink.onclick = function (e) {
             document.cookie = "mendToken=; max-age=0";
             localStorage.removeItem("mendToken");
             localStorage.removeItem("mendRefreshToken");
+            localStorage.removeItem(CATALOG_ONLY_KEY);
             self._show();
             return true;
         };
@@ -327,14 +339,18 @@ class LoginPage {
             return;
         }
 
-        if (this._isDesktop) {
+        if (this._isDesktop || this._appSecretField.getValue()) {
             this._authenticateWithCode();
             return;
         }
+        // signing in without the secret again: what it left would renew a
+        // sign-in the user no longer wants
+        this._mendAppSecret = "";
+        localStorage.removeItem("mendAppSecret");
+        localStorage.removeItem("mendRefreshToken");
 
-        this._showLoader();
-
-        this._loginStateHash = new Date().getTime().toString();
+        this._loginStateHash = this._createLoginStamp();
+        this._waitsForCode = false;
 
         const link =
             "https://api.mendeley.com/oauth/authorize?client_id=" +
@@ -344,17 +360,59 @@ class LoginPage {
             "&response_type=token&scope=all&state=" +
             this._loginStateHash;
 
-        const wnd = window.open(link, undefined, "width=500,height=700");
-        if (!wnd) {
-            this._hideLoader();
+        this._openSignInWindow(link);
+    }
+
+    /**
+     * Signs in to the public catalog only: no sign-in window, the
+     * application asks for a token with its ID and secret.
+     */
+    _signInToCatalog() {
+        const self = this;
+        const appid = this._appIdField.getValue();
+        if (!appid) {
+            this._loginMessage.show(translate("Application ID is empty"));
             return;
         }
-        var timer = setInterval(() => {
-            if (!wnd || wnd.closed) {
-                clearInterval(timer);
-                this._hideLoader();
-            }
-        }, 500);
+        const secret = this._appSecretField.getValue();
+        if (!secret) {
+            this._loginMessage.show(translate("Secret is empty"));
+            return;
+        }
+        this._mendAppId = appid;
+        localStorage.setItem("mendAppId", appid);
+        this._mendAppSecret = secret;
+        localStorage.setItem("mendAppSecret", secret);
+
+        this._showLoader();
+        this._requestCatalogToken()
+            .then(function () {
+                self._onAuthorized();
+                self._hide();
+            })
+            .catch(function (error) {
+                console.error(error);
+                self._loginMessage.show(
+                    translate(
+                        "Failed to open the public catalog. Check the Application ID and the secret, then try again.",
+                    ),
+                );
+            })
+            .finally(function () {
+                self._hideLoader();
+            });
+    }
+
+    /** @returns {Promise<void>} */
+    _requestCatalogToken() {
+        return new ClientCredentialsFlow(this._mendAppId, this._mendAppSecret)
+            .requestToken()
+            .then((tokens) => {
+                this._saveToken(tokens.accessToken, tokens.expiresIn);
+                // a library sign-in left would otherwise renew over the catalog
+                localStorage.removeItem("mendRefreshToken");
+                localStorage.setItem(CATALOG_ONLY_KEY, "true");
+            });
     }
 
     _authenticateWithCode() {
@@ -366,32 +424,103 @@ class LoginPage {
         this._mendAppSecret = secret;
         localStorage.setItem("mendAppSecret", secret);
 
-        this._loginStateHash = new Date().getTime().toString();
-        window.open(
-            this._getAuthCodeFlow().getAuthorizeUrl(this._loginStateHash),
-        );
-
-        this._authCodeField.clear();
-        this._authCodeWrapper.classList.remove("hidden");
-        this._authCodeField.focus();
-    }
-
-    _confirmAuthCode() {
-        const self = this;
-        const code = this._authCodeField.getValue().trim();
-        if (!code) {
-            this._loginMessage.show(translate("Authorization code is empty"));
+        this._loginStateHash = this._createLoginStamp();
+        this._waitsForCode = true;
+        if (this._isDesktop) {
+            // Without a size Desktop Editors open it in the system browser.
+            window.open(
+                this._getAuthCodeFlow().getAuthorizeUrl(this._getDesktopState()),
+                "_blank",
+            );
             return;
         }
+        this._openSignInWindow(
+            this._getAuthCodeFlow().getAuthorizeUrl(this._loginStateHash),
+        );
+    }
 
+    /** Desktop Editors get a code only, and the secret exchanges it. */
+    _requireSecret() {
+        const label = document.querySelector("#appSecretWrapper span");
+        if (label) label.textContent = translate("Secret");
+    }
+
+    /**
+     * The sign-in's stamp and, after "_", the address of the plugin's own
+     * oauth.html, for the published one to send the code to.
+     * @returns {string}
+     */
+    _getDesktopState() {
+        return this._loginStateHash + "_" + this._ownOAuthPage;
+    }
+
+    _listenForCode() {
+        const self = this;
+        const channel = new BroadcastChannel(AUTH_CHANNEL_NAME);
+        channel.onmessage = function (event) {
+            self._onCodeMessage(event.data);
+        };
+    }
+
+    /**
+     * Every open document's plugin hears the channel: only the one that
+     * started this sign-in takes the code.
+     * @param {any} data
+     */
+    _onCodeMessage(data) {
+        if (!data || typeof data.code !== "string" || typeof data.state !== "string") return;
+        const stamp = data.state.split("_")[0];
+        if (!this._loginStateHash || stamp !== this._loginStateHash) return;
+        this.onAuthCallback(data.code, stamp);
+    }
+
+    /**
+     * Opens the web sign-in in a window of its own, the login controls off
+     * until it closes. The window's oauth.html hands what the sign-in
+     * returned to window.OAuthCallback (onAuthCallback).
+     * @param {string} url
+     */
+    _openSignInWindow(url) {
         this._showLoader();
-        this._authCodeBtn.disable();
+        const wnd = window.open(url, undefined, "width=500,height=700");
+        if (!wnd) {
+            this._hideLoader();
+            return;
+        }
+        const timer = setInterval(() => {
+            if (wnd.closed) {
+                clearInterval(timer);
+                this._hideLoader();
+            }
+        }, 500);
+    }
+
+    /**
+     * A stamp for a new sign-in that a page cannot guess: the state the
+     * sign-in returns must carry it.
+     * @returns {string}
+     */
+    _createLoginStamp() {
+        const bytes = new Uint8Array(16);
+        crypto.getRandomValues(bytes);
+        let stamp = "";
+        for (let i = 0; i < bytes.length; i++) {
+            stamp += ("0" + bytes[i].toString(16)).slice(-2);
+        }
+        return stamp;
+    }
+
+    /**
+     * Signs in with the code the sign-in window returned.
+     * @param {string} code
+     */
+    _exchangeCode(code) {
+        const self = this;
+        this._showLoader();
         this._getAuthCodeFlow()
             .exchangeCode(code)
             .then(function (tokens) {
                 self._saveTokens(tokens);
-                self._authCodeField.clear();
-                self._authCodeWrapper.classList.add("hidden");
                 self._onAuthorized();
                 self._hide();
             })
@@ -399,13 +528,12 @@ class LoginPage {
                 console.error(error);
                 self._loginMessage.show(
                     translate(
-                        "Failed to sign in. Check the Application ID, the secret and the authorization code, then try again.",
+                        "Failed to sign in. Check the Application ID and the secret, then try again.",
                     ),
                 );
             })
             .finally(function () {
                 self._hideLoader();
-                self._authCodeBtn.enable();
             });
     }
 
@@ -418,10 +546,28 @@ class LoginPage {
         );
     }
 
+    /**
+     * A catalog token is asked for again; a library one is refreshed.
+     * @returns {boolean}
+     */
+    _canRenewToken() {
+        if (this.isCatalogOnly()) {
+            return !!this._mendAppSecret;
+        }
+        return this._hasRefreshToken();
+    }
+
+    /** @returns {Promise<void>} */
+    _renewToken() {
+        if (this.isCatalogOnly()) {
+            return this._requestCatalogToken();
+        }
+        return this._refreshToken();
+    }
+
     /** @returns {boolean} */
     _hasRefreshToken() {
         return (
-            this._isDesktop &&
             !!this._mendAppSecret &&
             !!localStorage.getItem("mendRefreshToken")
         );
@@ -452,11 +598,13 @@ class LoginPage {
 
     _showLoader() {
         this._loginBtn.disable();
+        this._catalogLoginBtn.disable();
         this._appIdField.disable();
         //Loader.show();
     }
     _hideLoader() {
         this._loginBtn.enable();
+        this._catalogLoginBtn.enable();
         this._appIdField.enable();
         //Loader.hide();
     }
@@ -482,6 +630,7 @@ class LoginPage {
     _saveTokens(tokens) {
         this._saveToken(tokens.accessToken, tokens.expiresIn);
         localStorage.setItem("mendRefreshToken", tokens.refreshToken);
+        localStorage.removeItem(CATALOG_ONLY_KEY);
     }
 }
 

@@ -58,7 +58,7 @@ function Message(container, options) {
      * @type {MessageOptionsType}
      * @private
      */
-    this._options = Object.assign(this._options, options);
+    this._options = Object.assign({}, this._options, options);
     this._isShow = false;
 }
 
