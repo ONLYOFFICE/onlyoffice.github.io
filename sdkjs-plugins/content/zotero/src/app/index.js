@@ -235,6 +235,7 @@ import "../styles.css";
                         Loader.hide();
                     });
                 }
+                openSearch();
 
                 let initSettingsPromise = loadDocumentPreferences()
                     .catch((e) => console.error("Failed to read document prefs:", e))
@@ -1022,6 +1023,7 @@ import "../styles.css";
     async function openSearch() {
         // A document action owns the editor: the panel does not get in its way.
         if (bInProgress) return;
+        if (router.getRoute() === "settings") settings.closeIfUnchanged();
         await focusPanel();
         if (router.getRoute() === "main") searchFilter.focus();
     }

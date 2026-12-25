@@ -264,6 +264,8 @@ const DESKTOP_SIGN_IN_ENABLED = true;
                 isInit = true;
                 Loader.show();
 
+                openSearch();
+
                 let initSettingsPromise = settings.init().catch((e) => {
                     console.error(e);
                     showError(translate("An error occurred while loading settings. Try restarting the plugin."));
@@ -1217,6 +1219,7 @@ const DESKTOP_SIGN_IN_ENABLED = true;
     async function openSearch() {
         // A document action owns the editor: the panel does not get in its way.
         if (bInProgress) return;
+        if (router.getRoute() === "settings") settings.closeIfUnchanged();
         await focusPanel();
         if (router.getRoute() === "main") searchFilter.focus();
     }

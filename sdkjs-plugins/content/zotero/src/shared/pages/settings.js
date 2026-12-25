@@ -117,6 +117,7 @@ function SettingsPage(router, displayNoneClass, options) {
     this._displayNoneClass = displayNoneClass;
     /** @type {Array<SettingsSection>} */
     this._sections = options.sections || [];
+    this._hasUnsavedChanges = false;
     this._linkCitationsKey = options.linkCitationsKey;
 
     this._saveBtn = new Button("saveSettingsBtn", {
@@ -696,6 +697,11 @@ SettingsPage.prototype._hide = function () {
     this._router.openMain();
 };
 
+/** Goes to the main page, unless there are changes the user has not saved. */
+SettingsPage.prototype.closeIfUnchanged = function () {
+    if (!this._hasUnsavedChanges) this._hide();
+};
+
 SettingsPage.prototype.show = function () {
     this._stateSettings = {
         language: this._localesManager.getLastUsedLanguage(),
@@ -708,6 +714,7 @@ SettingsPage.prototype.show = function () {
             this._cslStylesManager.getAbbreviateJournalTitles(),
         linkCitations: this.shouldLinkCitations(),
     };
+    this._hasUnsavedChanges = false;
     this._saveBtn.disable();
     this._router.openSettings();
     if (this._stateSettings.notesStyle === this._endNotes.getState().value) {
@@ -791,6 +798,7 @@ SettingsPage.prototype._addStylesToList = function (stylesInfo) {
 };
 
 SettingsPage.prototype._somethingWasChanged = function () {
+    this._hasUnsavedChanges = true;
     this._saveBtn.enable();
 };
 

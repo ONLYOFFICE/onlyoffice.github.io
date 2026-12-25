@@ -107,6 +107,23 @@ describe.each(["zotero", "mendeley"])("SettingsPage in the %s layout", (plugin) 
         expect(section.saved).toBe(true);
     });
 
+    it("closes by itself only with nothing changed since it was opened", async () => {
+        const SettingsPage = await loadPage(plugin);
+        const section = fakeSection();
+        const router = fakeRouter();
+        const page = new SettingsPage(router, "display-none", { ...KEYS, sections: [section] });
+        page._addEventListeners();
+        page.show();
+
+        section.toggle();
+        page.closeIfUnchanged();
+        expect(router.openMain).not.toHaveBeenCalled();
+
+        page.show();
+        page.closeIfUnchanged();
+        expect(router.openMain).toHaveBeenCalledTimes(1);
+    });
+
     it("links the citations only once the user turns it on", async () => {
         localStorage.removeItem("testLinkCitations");
         const SettingsPage = await loadPage(plugin);

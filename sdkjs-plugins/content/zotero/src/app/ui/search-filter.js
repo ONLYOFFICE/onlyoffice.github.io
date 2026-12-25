@@ -62,7 +62,6 @@ class SearchFilterComponents {
         }
         this.#searchField = new InputField("searchField", {
             type: "text",
-            autofocus: true,
             showClear: true,
         });
         const tagsButton = /** @type {HTMLButtonElement} */ (document.getElementById("searchTagsBtn"));

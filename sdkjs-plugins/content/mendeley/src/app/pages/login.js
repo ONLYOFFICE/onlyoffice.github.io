@@ -59,7 +59,6 @@ class LoginPage {
             variant: "secondary",
         });
         this._appIdField = new InputField("appIdField", {
-            autofocus: true,
             autocomplete: "on",
         });
 
