@@ -103,9 +103,37 @@
 		}
 	};
 
+	var bDesktop = navigator.userAgent.indexOf("AscDesktopEditor") !== -1;
+	// Desktop Editors on Linux print nothing from a web page: their browser has no print handler there
+	var bDesktopLinux = bDesktop && navigator.userAgent.indexOf("Linux") !== -1;
+
+	// Desktop Editors cancel every new window, and draw.io prints (Print, and Export as PDF) into one
+	// it opens with window.open(). A hidden frame of its own page takes the new window's place:
+	// Desktop shows the print dialog for it. draw.io writes a new document into it for every print.
+	function printInHiddenFrame(drawioWindow)
+	{
+		var open = drawioWindow.open;
+		var printFrame = null;
+		drawioWindow.open = function() {
+			// a window for a link, not for printing
+			if (arguments.length)
+				return open.apply(this, arguments);
+			if (!printFrame) {
+				printFrame = drawioWindow.document.createElement("iframe");
+				printFrame.style.cssText = "position:fixed;left:-10px;width:0;height:0;border:0;";
+				drawioWindow.document.body.appendChild(printFrame);
+			}
+			return printFrame.contentWindow;
+		};
+		// a preview would be drawn into the hidden frame, where nobody sees it
+		drawioWindow.PrintDialog.previewEnabled = false;
+	};
+
 	function onEditorLoaded()
 	{
 		hideLoader();
+		if (bDesktop && !bDesktopLinux)
+			printInHiddenFrame(editor.frame.contentWindow);
 		// nothing is inserted when read-only, so there is no format to choose
 		var bReadOnly = isReadOnly();
 		showFormatSelector(!bReadOnly);
@@ -133,6 +161,8 @@
 
 		img.setAttribute('src', data);
 		var config = {css: "button.geBigButton:nth-of-type(1) {background-color:transparent !important; color:"+ (UI == 'dark' ? '#ccc' : '#000') +" !important;} body>a {display: none !important;} body {-khtml-user-select: none; user-select: none; -moz-user-select: none; -webkit-user-select: none;} div>img:not([title]) { pointer-events: none; }"};
+		if (bDesktopLinux)
+			config.hideMenuItems = ["print", "exportPdf"];
 		document.getElementById("format-select").addEventListener("change", function() {
 			if (editor)
 				editor.format = this.value;
