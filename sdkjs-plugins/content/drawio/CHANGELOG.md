@@ -32,3 +32,7 @@
 
 * Update draw.io version to 32.6.10
 * Reduce the plugin size
+
+## 1.0.8
+
+* Fix printing and export to PDF in Desktop Editors on Windows and macOS. They are hidden on Linux, where Desktop Editors cannot print from the plugin.
