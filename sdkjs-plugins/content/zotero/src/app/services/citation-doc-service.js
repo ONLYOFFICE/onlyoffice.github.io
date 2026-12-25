@@ -42,7 +42,8 @@ import { CslHtmlParser } from "@shared/services/csl-html-parser";
 import { isInNote } from "@shared/document/is-in-note";
 import { pasteHtml } from "@shared/document/paste-html";
 import { CslDocFormatter } from "./csl-doc-formatter";
-import { findNoteNumbers } from "@shared/csl/citation/note-numbers";
+import { mayBeInNotes } from "@shared/csl/citation/note-numbers";
+import { CursorService } from "@shared/services/cursor-service";
 
 /** @typedef {import("@onlyoffice/doceditor-plugin-types/word").Word.ApiParagraph} ApiParagraph */
 /** @typedef {import("@onlyoffice/doceditor-plugin-types/word").Word.ApiRun} ApiRun */
@@ -71,6 +72,13 @@ class CitationDocService {
         "BIBL ",
         "DOCUMENT_PREFERENCES ",
     ];
+    /**
+     * The note each field is in, by the field's id: null for one in the text
+     * that reads as something in a note. A field keeps its id until the
+     * document is closed, and one moved elsewhere is a new field.
+     * @type {Map<string, string | null>}
+     */
+    #notesOfFields = new Map();
 
     /**
      * @param {string} citPrefix
@@ -249,55 +257,82 @@ class CitationDocService {
 
     /**
      * The number of the footnote or endnote each field is in, 0 for a field
-     * in the text: citeproc's noteIndex. Told from the fields' text, as
-     * findNoteNumbers says.
-     * @param {Array<AddinFieldData>} fields - in document order
+     * in the text: citeproc's noteIndex.
+     * @param {Array<AddinFieldData>} fields
      * @returns {Promise<Array<number>>}
      */
     async getNoteNumbers(fields) {
-        const notes = await this.#getNoteTexts();
-        return findNoteNumbers(
+        const inNotes = mayBeInNotes(
             fields.map((field) => field.Content || ""),
-            notes,
+            await this.#getNoteTexts(),
         );
+        if (inNotes.indexOf(true) === -1) return fields.map(() => 0);
+
+        // Put back at once, and not when the action ends: a citation is
+        // inserted at the cursor after the document is read.
+        const selection = await CursorService.getSelection();
+        const numbers = await this.#getNumbersOfNotes();
+        const known = this.#notesOfFields;
+        this.#notesOfFields = new Map();
+        for (let i = 0; i < fields.length; i++) {
+            if (!inNotes[i]) continue;
+            const id = fields[i].FieldId;
+            let note = known.get(id);
+            if (note === undefined || (note !== null && !numbers.has(note))) {
+                note = await this.#findNote(id);
+            }
+            if (note !== undefined) this.#notesOfFields.set(id, note);
+        }
+        if (selection) await CursorService.setSelection(selection);
+
+        return fields.map((field) => {
+            const note = this.#notesOfFields.get(field.FieldId);
+            return (note && numbers.get(note)) || 0;
+        });
+    }
+
+    /** @returns {Promise<Array<string>>} the text of every footnote and endnote */
+    #getNoteTexts() {
+        return new Promise((resolve) => {
+            Asc.plugin.callCommand(
+                () => {
+                    const doc = Api.GetDocument();
+                    return doc
+                        .GetFootnotesFirstParagraphs()
+                        .concat(doc.GetEndNotesFirstParagraphs())
+                        .map(function (first) {
+                            let text = "";
+                            // The paragraphs after the first end with the note.
+                            for (let p = /** @type {ApiParagraph|null} */ (first); p; p = p.GetNext()) {
+                                text += p.GetText() + "\n";
+                            }
+                            return text;
+                        });
+                },
+                false,
+                false,
+                (result) => resolve(result || []),
+            );
+        });
     }
 
     /**
-     * The text of every footnote and every endnote, in document order. The
-     * editor lists them as they were made: a note put before another one
-     * comes after it.
-     * @returns {Promise<{footnotes: Array<string>, endnotes: Array<string>}>}
+     * The number of every note, by the note's internal id. The editor lists
+     * the notes as they were made: a note put before another one comes after
+     * it. So they are sorted by their references, which are selected on the
+     * way.
+     * @returns {Promise<Map<string, number>>}
      */
-    #getNoteTexts() {
+    #getNumbersOfNotes() {
         return new Promise((resolve) => {
             Asc.plugin.callCommand(
                 () => {
                     const doc = Api.GetDocument();
 
                     /**
-                     * The place of the cursor in its run. It is told only by
-                     * a selection that ends at it.
-                     * @param {ApiRun} run
-                     * @param {ApiParagraph} paragraph
-                     * @returns {number}
-                     */
-                    function findCursor(run, paragraph) {
-                        doc.MoveCursorLeft(1, true);
-                        const left = doc.GetRangeBySelect();
-                        const runStart = run.GetRange(0, 0);
-                        const paragraphStart = paragraph.GetRange(0, 0);
-                        if (!left || !runStart || !paragraphStart) return 0;
-                        const start = Math.min(left.GetStartPos(), left.GetEndPos());
-                        const end = Math.max(left.GetStartPos(), left.GetEndPos());
-                        // At the start of a paragraph, the selection goes out
-                        // of it: in a table, over the whole cells.
-                        return start < paragraphStart.GetStartPos() ? 0 : end - runStart.GetStartPos();
-                    }
-
-                    /**
-                     * Selects the references of the notes on the way.
                      * @param {Array<ApiParagraph>} firstParagraphs
-                     * @returns {Array<ApiParagraph>}
+                     * @returns {Array<string>} the ids of the notes in
+                     *  document order
                      */
                     function sortByReference(firstParagraphs) {
                         return firstParagraphs
@@ -306,54 +341,54 @@ class CitationDocService {
                                 const note = doc.GetCurrentFootEndnote();
                                 const reference =
                                     note && note.SelectNoteReference() ? doc.GetRangeBySelect() : null;
-                                return { first: first, position: reference ? reference.GetStartPos() : Infinity };
+                                return {
+                                    id: note ? note.GetInternalId() : "",
+                                    position: reference ? reference.GetStartPos() : Infinity,
+                                };
                             })
                             .sort(function (a, b) {
                                 return a.position < b.position ? -1 : a.position > b.position ? 1 : 0;
                             })
                             .map(function (note) {
-                                return note.first;
+                                return note.id;
                             });
                     }
 
-                    /** @param {Array<ApiParagraph>} firstParagraphs */
-                    function readNotes(firstParagraphs) {
-                        return firstParagraphs.map(function (first) {
-                            let text = "";
-                            // The paragraphs after the first end with the note.
-                            for (let p = /** @type {ApiParagraph|null} */ (first); p; p = p.GetNext()) {
-                                text += p.GetText() + "\n";
-                            }
-                            return text;
-                        });
-                    }
-
-                    let footnotes = doc.GetFootnotesFirstParagraphs();
-                    let endnotes = doc.GetEndNotesFirstParagraphs();
-                    if (footnotes.length > 1 || endnotes.length > 1) {
-                        // The cursor is put back at once, and not when the
-                        // action ends: a citation is inserted at it after
-                        // the document is read.
-                        const run = doc.GetCurrentRun();
-                        const paragraph = doc.GetCurrentParagraph();
-                        const selection = doc.GetRangeBySelect();
-                        const isSelected = !!selection && selection.GetStartPos() !== selection.GetEndPos();
-                        const offset = !isSelected && run && paragraph ? findCursor(run, paragraph) : 0;
-
-                        footnotes = sortByReference(footnotes);
-                        endnotes = sortByReference(endnotes);
-
-                        if (selection && isSelected) {
-                            selection.Select();
-                        } else if (run) {
-                            run.MoveCursorToPos(offset);
-                        }
-                    }
-                    return { footnotes: readNotes(footnotes), endnotes: readNotes(endnotes) };
+                    return [
+                        sortByReference(doc.GetFootnotesFirstParagraphs()),
+                        sortByReference(doc.GetEndNotesFirstParagraphs()),
+                    ];
                 },
                 false,
                 false,
-                (result) => resolve(result || { footnotes: [], endnotes: [] }),
+                (/** @type {Array<Array<string>> | undefined} */ result) => {
+                    /** @type {Map<string, number>} */
+                    const numbers = new Map();
+                    (result || []).forEach((ids) => ids.forEach((id, index) => numbers.set(id, index + 1)));
+                    resolve(numbers);
+                },
+            );
+        });
+    }
+
+    /**
+     * Asks the editor for the note a field is in, which selects the field.
+     * @param {string} fieldId
+     * @returns {Promise<string | null | undefined>} the note's internal id,
+     *  null for a field in the text, undefined if the editor finds no such
+     *  field
+     */
+    async #findNote(fieldId) {
+        if (!(await this.selectField(fieldId))) return undefined;
+        return new Promise((resolve) => {
+            Asc.plugin.callCommand(
+                () => {
+                    const note = Api.GetDocument().GetCurrentFootEndnote();
+                    return note ? note.GetInternalId() : null;
+                },
+                false,
+                false,
+                (id) => resolve(id || null),
             );
         });
     }
@@ -1173,16 +1208,23 @@ class CitationDocService {
     }
     /**
      * @param {string} fieldId
-     * @returns {Promise<boolean>}
+     * @returns {Promise<boolean>} false if the document has no such field
      */
-    selectField(fieldId) {
-        return new Promise(function (resolve) {
-            window.Asc.plugin.executeMethod(
-                "SelectAddinField",
-                [fieldId],
-                (result) => resolve(result !== false),
-            );
-        });
+    async selectField(fieldId) {
+        /** @returns {Promise<boolean>} */
+        const select = () =>
+            new Promise(function (resolve) {
+                window.Asc.plugin.executeMethod(
+                    "SelectAddinField",
+                    [fieldId],
+                    (result) => resolve(result !== false),
+                );
+            });
+        if (await select()) return true;
+        // The editor does not find a field either while it lays out the page
+        // the field is on, which it does in the background after a change.
+        await this.finishLayout();
+        return select();
     }
 
     /**

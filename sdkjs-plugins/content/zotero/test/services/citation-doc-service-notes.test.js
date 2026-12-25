@@ -88,22 +88,40 @@ describe("switching to an in-text style", () => {
 });
 
 describe("the numbers of the notes", () => {
-    // The body is a line of text: its run begins at 100, its paragraph at 90.
+    // The cursor is in a line of the text: its run begins at 100, its
+    // paragraph at 90.
     const RUN = 100;
     const PARAGRAPH = 90;
 
     /**
-     * @param {Object} content
-     * @param {Array<{text: string, at: number}>} [content.footnotes] - as the
-     *  editor lists them, in the order they were made; where the reference is
-     * @param {Array<{text: string, at: number}>} [content.endnotes]
-     * @param {[number, number]} cursor - the ends of the selection, the same
-     *  for none
+     * @typedef {Object} FakeNote
+     * @property {string} text
+     * @property {number} at - where its reference is
+     * @property {Array<string>} [fields] - the ids of the fields in it
      */
-    function openDocument({ footnotes = [], endnotes = [] }, cursor) {
-        const opened = { selection: cursor, moves: 0 };
-        /** @type {number | null} the reference of the note the cursor is in */
-        let reference = null;
+
+    /**
+     * @param {Object} content
+     * @param {Array<FakeNote>} [content.footnotes] - as the editor lists
+     *  them, in the order they were made
+     * @param {Array<FakeNote>} [content.endnotes]
+     * @param {[number, number]} [cursor] - the ends of the selection, the
+     *  same for none
+     */
+    function openDocument({ footnotes = [], endnotes = [] }, cursor = [105, 105]) {
+        const opened = {
+            selection: cursor,
+            /** Everything that moved the cursor. */
+            moves: 0,
+            /** The fields the editor was asked to select. */
+            asked: /** @type {Array<string>} */ ([]),
+            /** The fields it does not find. */
+            lost: /** @type {Array<string>} */ ([]),
+            /** Those it does not find until the pages are laid out. */
+            beingLaidOut: /** @type {Array<string>} */ ([]),
+        };
+        /** @type {FakeNote | null} the note the cursor is in */
+        let current = null;
         /** @param {number} start @param {number} end */
         const select = (start, end) => {
             opened.selection = [start, end];
@@ -113,26 +131,39 @@ describe("the numbers of the notes", () => {
         const range = (start, end) => ({
             GetStartPos: () => start,
             GetEndPos: () => end,
+            SetStartPos: (/** @type {number} */ position) => { start = position; },
+            SetEndPos: (/** @type {number} */ position) => { end = position; },
             Select: () => select(start, end),
+            // Counted from the start of the paragraph.
+            MoveCursorToPos: (/** @type {number} */ position) => select(PARAGRAPH + position, PARAGRAPH + position),
         });
-        /** @param {{text: string, at: number}} note */
-        const firstParagraph = ({ text, at }) => ({
-            GetText: () => text,
+        /** @param {FakeNote} note */
+        const firstParagraph = (note) => ({
+            GetText: () => note.text,
             GetNext: () => null,
             Select: () => {
-                reference = at;
+                current = note;
                 opened.moves++;
             },
         });
+        const line = { GetInternalId: () => "line", GetRange: () => range(PARAGRAPH, PARAGRAPH) };
         const doc = {
+            GetPageCount: () => {
+                opened.beingLaidOut = [];
+                return 1;
+            },
             GetFootnotesFirstParagraphs: () => footnotes.map(firstParagraph),
             GetEndNotesFirstParagraphs: () => endnotes.map(firstParagraph),
-            GetCurrentFootEndnote: () => ({
-                SelectNoteReference: () => {
-                    select(Number(reference), Number(reference) + 1);
-                    return true;
-                },
-            }),
+            GetCurrentFootEndnote: () => {
+                const note = current;
+                return note && {
+                    GetInternalId: () => "note at " + note.at,
+                    SelectNoteReference: () => {
+                        select(note.at, note.at + 1);
+                        return true;
+                    },
+                };
+            },
             // Of a cursor alone, the editor does not tell where it is.
             GetRangeBySelect: () => {
                 const [start, end] = opened.selection;
@@ -142,11 +173,25 @@ describe("the numbers of the notes", () => {
                 GetRange: () => range(RUN, RUN),
                 MoveCursorToPos: (/** @type {number} */ position) => select(RUN + position, RUN + position),
             }),
-            GetCurrentParagraph: () => ({ GetRange: () => range(PARAGRAPH, PARAGRAPH) }),
+            GetCurrentParagraph: () => line,
             MoveCursorLeft: (/** @type {number} */ count) => select(opened.selection[0] - count, opened.selection[1]),
         };
-        vi.stubGlobal("Api", { GetDocument: () => doc });
+        vi.stubGlobal("Api", {
+            GetDocument: () => doc,
+            GetByInternalId: (/** @type {string} */ id) => (id === "line" ? line : null),
+        });
         window.Asc.plugin.callCommand = (fn, isClose, isCalc, callback) => callback && callback(fn());
+        window.Asc.plugin.executeMethod = (name, args, callback) => {
+            const id = args[0];
+            opened.asked.push(id);
+            const isFound = opened.lost.concat(opened.beingLaidOut).indexOf(id) === -1;
+            if (isFound) {
+                current = footnotes.concat(endnotes).find((note) => (note.fields || []).indexOf(id) !== -1) || null;
+                select(1, 2);
+            }
+            callback && callback(isFound);
+            return true;
+        };
         return opened;
     }
 
@@ -156,40 +201,114 @@ describe("the numbers of the notes", () => {
 
     it("follow the text and not the order the notes were made in", async () => {
         // Such as by citing in the text before a citation already there.
-        openDocument(
-            {
-                footnotes: [
-                    { text: " Citation B", at: 40 },
-                    { text: " The user's own note", at: 20 },
-                    { text: " Citation A", at: 10 },
-                ],
-            },
-            [105, 105],
-        );
+        openDocument({
+            footnotes: [
+                { text: " Citation B", at: 40, fields: ["B"] },
+                { text: " The user's own note", at: 20 },
+                { text: " Citation A", at: 10, fields: ["A"] },
+            ],
+        });
 
         expect(await service().getNoteNumbers(citations)).toEqual([1, 3]);
     });
 
     it("are right for the endnotes footnotes were turned into, from the last one on", async () => {
-        openDocument(
-            { endnotes: [{ text: " Citation B", at: 40 }, { text: " Citation A", at: 10 }] },
-            [105, 105],
-        );
+        openDocument({
+            endnotes: [
+                { text: " Citation B", at: 40, fields: ["B"] },
+                { text: " Citation A", at: 10, fields: ["A"] },
+            ],
+        });
 
         expect(await service().getNoteNumbers(citations)).toEqual([1, 2]);
     });
 
-    const twoNotes = { footnotes: [{ text: " Citation B", at: 40 }, { text: " Citation A", at: 10 }] };
+    it("are the same for the citations of one note", async () => {
+        openDocument({
+            footnotes: [
+                { text: " The user's own note", at: 10 },
+                { text: " Citation A, Citation B", at: 20, fields: ["A", "B"] },
+            ],
+        });
+
+        expect(await service().getNoteNumbers(citations)).toEqual([2, 2]);
+    });
+
+    it("are not taken from a note where the user typed what a citation in the text reads", async () => {
+        openDocument({
+            footnotes: [
+                { text: " see Citation A for more", at: 40 },
+                { text: " Citation B", at: 50, fields: ["B"] },
+            ],
+        });
+
+        expect(await service().getNoteNumbers(citations)).toEqual([0, 2]);
+    });
+
+    it("are told for the citations in the text without a move of the cursor", async () => {
+        const opened = openDocument({
+            footnotes: [{ text: " The user's own note", at: 40 }, { text: " Another", at: 10 }],
+        });
+
+        expect(await service().getNoteNumbers(citations)).toEqual([0, 0]);
+        expect(opened.moves).toBe(0);
+    });
+
+    it("are asked for once, and again when the note is gone", async () => {
+        const footnotes = [
+            { text: " Citation A", at: 10, fields: ["A"] },
+            { text: " Citation B", at: 40, fields: ["B"] },
+        ];
+        const opened = openDocument({ footnotes: footnotes });
+        const reader = service();
+        await reader.getNoteNumbers(citations);
+        expect(opened.asked).toEqual(["A", "B"]);
+
+        // A new note before both, then the second one made anew.
+        footnotes.push({ text: " The user's own note", at: 5, fields: [] });
+        expect(await reader.getNoteNumbers(citations)).toEqual([2, 3]);
+        expect(opened.asked).toEqual(["A", "B"]);
+
+        footnotes[1].at = 41;
+        expect(await reader.getNoteNumbers(citations)).toEqual([2, 3]);
+        expect(opened.asked).toEqual(["A", "B", "B"]);
+    });
+
+    it("are told for a field on a page the editor is laying out", async () => {
+        const opened = openDocument({ footnotes: [{ text: " Citation A", at: 10, fields: ["A"] }] });
+        opened.beingLaidOut = ["A"];
+
+        expect(await service().getNoteNumbers([field("A")])).toEqual([1]);
+    });
+
+    it("are asked for again after the editor did not find the field", async () => {
+        const opened = openDocument({ footnotes: [{ text: " Citation A", at: 10, fields: ["A"] }] });
+        const reader = service();
+        opened.lost = ["A"];
+        expect(await reader.getNoteNumbers([field("A")])).toEqual([0]);
+
+        opened.lost = [];
+        expect(await reader.getNoteNumbers([field("A")])).toEqual([1]);
+    });
+
+    const twoNotes = {
+        footnotes: [
+            { text: " Citation B", at: 40, fields: ["B"] },
+            { text: " Citation A", at: 10, fields: ["A"] },
+        ],
+    };
 
     it.each([
         ["the cursor within a run", [105, 105]],
         ["the cursor at the start of a run", [RUN, RUN]],
         ["a selection", [103, 107]],
+        ["a selection begun in a paragraph before", [60, 107]],
     ])("are read with %s put back", async (_name, cursor) => {
         const opened = openDocument(twoNotes, /** @type {[number, number]} */ (cursor));
 
         await service().getNoteNumbers(citations);
 
+        expect(opened.asked).toEqual(["A", "B"]);
         expect(opened.selection).toEqual(cursor);
     });
 
@@ -204,12 +323,5 @@ describe("the numbers of the notes", () => {
         await service().getNoteNumbers(citations);
 
         expect(opened.selection).toEqual([RUN, RUN]);
-    });
-
-    it("are read without moving the cursor when there is one note", async () => {
-        const opened = openDocument({ footnotes: [{ text: " Citation A", at: 10 }] }, [105, 105]);
-
-        expect(await service().getNoteNumbers([field("A")])).toEqual([1]);
-        expect(opened.moves).toBe(0);
     });
 });

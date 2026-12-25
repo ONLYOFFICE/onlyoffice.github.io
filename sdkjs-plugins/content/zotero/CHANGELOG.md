@@ -141,6 +141,7 @@
 * Fix documents open at the same time sharing the style: with another style chosen in one, Refresh failed in the others or gave them that style.
 * Fix sources cited with Zotero in Word: one cited again with the plugin, or in Word on another computer, was listed twice, such as 2020a and 2020b, and two different ones could turn into one.
 * Fix a style without a bibliography, such as "Chicago Manual of Style (notes without bibliography)": Refresh failed, and the citations in the text kept the old style. "{Bibliography}" now stands in its place, as with Zotero in Word, until a style with a bibliography is chosen.
-* Fix the note numbers of citations in footnotes and endnotes: with a citation inserted before another one, or footnotes switched to endnotes, Refresh gave them wrong numbers, and styles that refer to an earlier note, such as "(n 1)", named a wrong one.
+* Fix the note numbers of citations in footnotes and endnotes: with a citation inserted before another one, or footnotes switched to endnotes, Refresh gave them wrong numbers, and styles that refer to an earlier note, such as "(n 1)", named a wrong one. A citation in the text is no longer numbered as in a note where the same words are typed.
+* Fix a citation losing its formatting now and then, such as the italics of a title, when the citations of a long document were updated.
 * Start faster, without the editor standing still for seconds with a large style, such as Chicago or APA: the preview and the options of the style are worked out when the settings are opened.
 * Insert and edit citations faster, above all in footnotes and endnotes: the other citations are formatted again only when their text changes, and the document is read fewer times.
