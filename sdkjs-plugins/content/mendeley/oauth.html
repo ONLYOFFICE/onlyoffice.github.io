@@ -43,6 +43,8 @@
             --text: #333333;
             --muted: #6b6b6b;
             --border: #cfcfcf;
+            --accent: #446995;
+            --accent-text: #ffffff;
         }
         @media (prefers-color-scheme: dark) {
             :root {
@@ -51,6 +53,7 @@
                 --text: #e8e8e8;
                 --muted: #a8a8a8;
                 --border: #555555;
+                --accent: #4a7bb7;
             }
         }
         body {
@@ -76,6 +79,17 @@
             margin: 0;
             color: var(--muted);
         }
+        #openEditorsBtn {
+            margin-top: 16px;
+            width: 100%;
+            padding: 8px;
+            border: 0;
+            border-radius: 2px;
+            background: var(--accent);
+            color: var(--accent-text);
+            font-size: 14px;
+            cursor: pointer;
+        }
         .hidden {
             display: none;
         }
@@ -83,15 +97,28 @@
 </head>
 <body spellcheck="false">
     <div id="notice" class="hidden">
-        <h1>Mendeley sign-in</h1>
-        <p>This page finishes a sign-in started in the Mendeley plugin, in the window the plugin opens. Start the sign-in from the plugin again.</p>
+        <h1 id="title">Mendeley sign-in</h1>
+        <p id="hint">This page finishes a sign-in started in the Mendeley plugin. Start the sign-in from the plugin again.</p>
+        <button id="openEditorsBtn" type="button" class="hidden">Open ONLYOFFICE Desktop Editors</button>
     </div>
     <script>
-        // The plugin opens the sign-in in a window of its own, in Desktop
-        // Editors too, and Mendeley returns here: to the plugin's own copy
-        // of this page, of the plugin's origin. It hands the plugin what
-        // the sign-in returned and closes.
+        // Mendeley returns here after the sign-in.
+        // On the web this is the window the plugin opened: it hands the
+        // plugin what the sign-in returned and closes.
+        // For Desktop Editors this is the system browser: the page opens the
+        // editors with an oo-office: link, they show it in a tab, and there
+        // it goes on to the plugin's own copy, which sends the plugin the code.
         (function () {
+            // The state of a Desktop Editors sign-in carries the address of the
+            // plugin's own copy of this page after "_". No other page is let through.
+            var PLUGIN_PAGE = /^onlyoffice:\/\/plugin\/file:\/\/\/[^?#]*(%7B|\{)BE5CBF95-C0AD-4842-B157-AC40FEDD9441(%7D|\})\/oauth\.html$/i;
+
+            function getPluginPage(state) {
+                var index = state.indexOf("_");
+                var page = state.slice(index + 1);
+                return index > 0 && PLUGIN_PAGE.test(page) ? page : "";
+            }
+
             function getOpener() {
                 try {
                     if (window.opener && typeof window.opener.OAuthCallback === "function") {
@@ -105,29 +132,88 @@
 
             // Without the secret the sign-in returns a token after "#";
             // with it, a code to exchange in the query.
-            function handOver(opener) {
-                var params = new URLSearchParams(document.location.search);
+            function handOver(opener, params) {
                 var matches = document.location.hash.match(new RegExp("access_token=([^&]*)&state=([^&]*)"));
                 if (matches && matches[1] && matches[2]) {
                     opener.OAuthCallback(matches[1], matches[2]);
                 } else if (params.get("code")) {
                     opener.OAuthCallback(params.get("code"), params.get("state") || "");
                 } else {
-                    opener.OAuthError(params.get("error_description") || params.get("error") || "No token or state");
+                    opener.OAuthError(getError(params) || "No token or state");
                 }
             }
 
+            // Only pages of the plugin's own origin hear the channel.
+            function sendCode(params) {
+                var channel = new BroadcastChannel("mendeley-auth");
+                channel.postMessage({
+                    code: params.get("code"),
+                    state: params.get("state") || ""
+                });
+                channel.close();
+            }
+
+            // Without "//" after the scheme: browsers read "oo-office://https://"
+            // as the host "https" and drop its colon.
+            function openEditors() {
+                document.location.href = "oo-office:" + document.location.href;
+            }
+
+            function isInDesktopEditors() {
+                return navigator.userAgent.indexOf("AscDesktopEditor") !== -1;
+            }
+
+            function getError(params) {
+                return params.get("error_description") || params.get("error") || "";
+            }
+
+            function showNotice(title, hint) {
+                if (title) document.getElementById("title").textContent = title;
+                if (hint) document.getElementById("hint").textContent = hint;
+                document.getElementById("notice").classList.remove("hidden");
+            }
+
             window.onload = function () {
-                var opener = getOpener();
-                if (!opener) {
-                    document.getElementById("notice").classList.remove("hidden");
+                var params = new URLSearchParams(document.location.search);
+                var hasCode = !!params.get("code");
+                var pluginPage = getPluginPage(params.get("state") || "");
+
+                if (hasCode && document.location.protocol === "onlyoffice:") {
+                    sendCode(params);
+                    showNotice("Signed in to Mendeley", "You can close this tab.");
+                    window.close();
                     return;
                 }
-                try {
-                    handOver(opener);
-                } finally {
-                    window.close();
+                if (hasCode && pluginPage && isInDesktopEditors()) {
+                    document.location.replace(pluginPage + document.location.search);
+                    return;
                 }
+                if (hasCode && pluginPage) {
+                    var openBtn = document.getElementById("openEditorsBtn");
+                    openBtn.onclick = openEditors;
+                    openBtn.classList.remove("hidden");
+                    showNotice(
+                        "Continue in ONLYOFFICE Desktop Editors",
+                        "Let the browser open ONLYOFFICE Desktop Editors to finish the sign-in. You can then close this page."
+                    );
+                    openEditors();
+                    return;
+                }
+
+                var opener = getOpener();
+                if (opener) {
+                    try {
+                        handOver(opener, params);
+                    } finally {
+                        window.close();
+                    }
+                    return;
+                }
+                if (getError(params)) {
+                    showNotice("Mendeley sign-in failed", getError(params));
+                    return;
+                }
+                showNotice();
             };
         })();
     </script>

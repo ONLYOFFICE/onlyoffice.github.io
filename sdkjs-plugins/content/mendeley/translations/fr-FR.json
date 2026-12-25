@@ -22,7 +22,6 @@
 	"Secret (optional)": "Secret (facultatif)",
 	"Secret is empty": "Le secret est vide",
 	"Failed to sign in. Check the Application ID and the secret, then try again.": "Échec de la connexion. Vérifiez l'Application ID et le secret, puis réessayez.",
-	"This version of Desktop Editors cannot open the Mendeley sign-in. You can still search the public catalog.": "Cette version de Desktop Editors ne peut pas ouvrir la connexion à Mendeley. Vous pouvez toujours rechercher dans le catalogue public.",
 	"Reconfigure": "Reconfigurer",
 	"To use Mendeley, register this editor as an app. Copy the link and insert it as Redirect URL in the form that will be opened.": "Pour utiliser Mendeley, vous devez enregistrer cet éditeur en tant qu'application. Copiez le lien et insérez-le comme URL de redirection dans le formulaire qui sera ouvert.",
 	"In the form, enter any application name and description, accept Terms and Conditions and generate a secret. Enter Application ID below and save it.": "Dans le formulaire ouvert, entrez également le nom et la description de la demande, acceptez les conditions générales et générez le secret. Saisissez l'ID de la demande ci-dessous et enregistrez-le.",

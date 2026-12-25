@@ -87,7 +87,7 @@ ONLYOFFICE Desktop Editors need the secret.
 
 4. When the browser asks whether to open ONLYOFFICE Desktop Editors, allow it. The plugin signs in, and the tab it opens in Desktop Editors closes by itself. You can then close the browser page.
 
-If Desktop Editors do not open, press `Desktop Editors did not open?` on the browser page, copy the authorization code, paste it into the `Authorization code` field in the plugin and press `Confirm`.
+If Desktop Editors do not open, press `Open ONLYOFFICE Desktop Editors` on the browser page.
 
 ### Security
 

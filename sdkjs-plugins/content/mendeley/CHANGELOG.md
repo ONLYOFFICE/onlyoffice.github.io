@@ -61,7 +61,7 @@
 
 ## 2.1.0
 
-* Sign in to Mendeley in Desktop Editors, in a window of the editors. Versions of Desktop Editors without such windows can search the public catalog only.
+* Sign in to Mendeley in Desktop Editors: the sign-in runs in the system browser, which then opens the editors again. The secret is required there.
 * Add an optional secret to the sign-in: with it, the plugin renews access by itself instead of asking to sign in again every hour.
 * Add "Public catalog only": search the public Mendeley catalog without signing in to a Mendeley account, with the application ID and secret.
 * Fix the search results not loading more when scrolled to the end, and show a loader while they load.

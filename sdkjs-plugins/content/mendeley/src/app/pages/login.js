@@ -43,6 +43,10 @@ import { AuthCodeFlow, ClientCredentialsFlow } from "../sdk";
 /** Set while the sign-in is to the public catalog only (ClientCredentialsFlow). */
 const CATALOG_ONLY_KEY = "mendCatalogOnly";
 
+const DESKTOP_REDIRECT_URL =
+    "https://onlyoffice.github.io/sdkjs-plugins/content/mendeley/oauth.html";
+const AUTH_CHANNEL_NAME = "mendeley-auth";
+
 class LoginPage {
     /**
      * @param {Router} router
@@ -83,6 +87,7 @@ class LoginPage {
             throw new Error("logoutLink not found");
         }
 
+        this._ownOAuthPage = "";
         this._loginStateHash = "";
         this._waitsForCode = false;
         this._mendAppId = "";
@@ -94,21 +99,23 @@ class LoginPage {
 
     init() {
         const self = this;
-        // The plugin's own oauth.html, in Desktop Editors too: loaded from
-        // onlyoffice://plugin/ (config.json "onlyofficeScheme"), it shares
-        // the plugin's origin there as well. Relative to the page, so it
-        // works whether the address ends in index.html or, as some hosts
-        // redirect it, in the folder.
+        // Relative to the page, so it works whether the address ends in
+        // index.html or, as some hosts redirect it, in the folder.
+        this._ownOAuthPage = new URL("oauth.html", document.location.href).href;
         this._redirectConfigField.setValue(
-            new URL("oauth.html", document.location.href).href,
+            this._isDesktop ? DESKTOP_REDIRECT_URL : this._ownOAuthPage,
         );
 
         this._addEventListeners();
+        if (this._isDesktop) {
+            this._requireSecret();
+            this._listenForCode();
+        }
 
         this._mendAppId = localStorage.getItem("mendAppId") || "";
-        // The secret is up to the user: without it the sign-in returns
-        // a token for an hour; with it, a code the plugin exchanges for
-        // tokens it renews.
+        // On the web the secret is up to the user: without it the sign-in
+        // returns a token for an hour; with it, a code the plugin exchanges
+        // for tokens it renews.
         this._mendAppSecret = localStorage.getItem("mendAppSecret") || "";
         this._appSecretField.setValue(this._mendAppSecret);
 
@@ -332,7 +339,7 @@ class LoginPage {
             return;
         }
 
-        if (this._appSecretField.getValue()) {
+        if (this._isDesktop || this._appSecretField.getValue()) {
             this._authenticateWithCode();
             return;
         }
@@ -419,19 +426,58 @@ class LoginPage {
 
         this._loginStateHash = this._createLoginStamp();
         this._waitsForCode = true;
+        if (this._isDesktop) {
+            // Without a size Desktop Editors open it in the system browser.
+            window.open(
+                this._getAuthCodeFlow().getAuthorizeUrl(this._getDesktopState()),
+                "_blank",
+            );
+            return;
+        }
         this._openSignInWindow(
             this._getAuthCodeFlow().getAuthorizeUrl(this._loginStateHash),
         );
     }
 
+    /** Desktop Editors get a code only, and the secret exchanges it. */
+    _requireSecret() {
+        const label = document.querySelector("#appSecretWrapper span");
+        if (label) label.textContent = translate("Secret");
+    }
+
     /**
-     * Opens the sign-in in a window of its own, the login controls off
+     * The sign-in's stamp and, after "_", the address of the plugin's own
+     * oauth.html, for the published one to send the code to.
+     * @returns {string}
+     */
+    _getDesktopState() {
+        return this._loginStateHash + "_" + this._ownOAuthPage;
+    }
+
+    _listenForCode() {
+        const self = this;
+        const channel = new BroadcastChannel(AUTH_CHANNEL_NAME);
+        channel.onmessage = function (event) {
+            self._onCodeMessage(event.data);
+        };
+    }
+
+    /**
+     * Every open document's plugin hears the channel: only the one that
+     * started this sign-in takes the code.
+     * @param {any} data
+     */
+    _onCodeMessage(data) {
+        if (!data || typeof data.code !== "string" || typeof data.state !== "string") return;
+        const stamp = data.state.split("_")[0];
+        if (!this._loginStateHash || stamp !== this._loginStateHash) return;
+        this.onAuthCallback(data.code, stamp);
+    }
+
+    /**
+     * Opens the web sign-in in a window of its own, the login controls off
      * until it closes. The window's oauth.html hands what the sign-in
      * returned to window.OAuthCallback (onAuthCallback).
-     *
-     * Desktop Editors without sign-in windows of their own send the link
-     * to the system browser and give no window: from there the answer
-     * cannot come back, so the page says the sign-in is not available.
      * @param {string} url
      */
     _openSignInWindow(url) {
@@ -439,13 +485,6 @@ class LoginPage {
         const wnd = window.open(url, undefined, "width=500,height=700");
         if (!wnd) {
             this._hideLoader();
-            if (this._isDesktop) {
-                this._loginMessage.show(
-                    translate(
-                        "This version of Desktop Editors cannot open the Mendeley sign-in. You can still search the public catalog.",
-                    ),
-                );
-            }
             return;
         }
         const timer = setInterval(() => {
