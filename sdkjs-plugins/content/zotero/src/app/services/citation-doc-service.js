@@ -154,7 +154,9 @@ class CitationDocService {
      * @param {string} text
      * @param {string} value
      * @param {NoteStyle | null} notesStyle
-     * @returns {Promise<boolean>}
+     * @returns {Promise<{id: string | null, inNote: boolean}>} the id of the
+     *  new field, null when the editor does not tell it, and whether a note
+     *  was made for it
      */
     async addCitation(text, value, notesStyle) {
         const formattingPositions = CslHtmlParser.parseHtmlFormatting(text);
@@ -174,11 +176,12 @@ class CitationDocService {
         }
 
         await this.#addAddinField(field);
+        const addedField = await this.getCurrentField();
+        const id = (addedField && addedField.FieldId) || null;
 
         if (formattingPositions.formatting.length) {
-            const addedField = await this.getCurrentField();
-            if (addedField && addedField.FieldId) {
-                await this.selectField(addedField.FieldId);
+            if (id) {
+                await this.selectField(id);
                 await CslDocFormatter.formatAfterUpdate(
                     formattingPositions,
                 );
@@ -190,8 +193,7 @@ class CitationDocService {
         if (bHasNotes) {
             await this.#selectFieldReference();
         }
-        return bHasNotes;
-        
+        return { id: id, inNote: bHasNotes };
     }
 
     /** @returns {Promise<AddinFieldData | null>} */
@@ -955,6 +957,17 @@ class CitationDocService {
             isBeforeField = isBeforeField ?? false;
             window.Asc.plugin.executeMethod("MoveCursorOutsideField", [fieldId, isBeforeField], () => resolve());
         });
+    }
+
+    /**
+     * Selects the reference of the note a field is in.
+     * @param {string} fieldId
+     * @returns {Promise<void>}
+     */
+    async selectNoteReference(fieldId) {
+        if (await this.selectField(fieldId)) {
+            await this.#selectFieldReference();
+        }
     }
 
     /**

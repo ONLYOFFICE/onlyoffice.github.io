@@ -521,7 +521,7 @@ import "../styles.css";
             const items = selectCitation.getSelectedItems();
             let bHasNotes = false;
 
-            let current = await citationService.getCurrent();
+            const current = await citationService.getCurrent();
             if (current && current.kind === "bibliography") {
                 // Nothing is inserted, so the chosen sources stay selected.
                 citationService.showWarningMessage("Citations cannot be inserted into the bibliography. Place the cursor outside it.");
@@ -553,23 +553,20 @@ import "../styles.css";
                     });
             }
 
-            /** @type {string} */
-            let insertedCitationID = "";
+            /** @type {string | null} */
+            let insertedId = null;
             return citationService.insertSelectedCitations(items)
                 .then(function (inserted) {
                     bHasNotes = inserted.hasNotes;
-                    insertedCitationID = inserted.citationID;
+                    insertedId = inserted.id;
                     selectCitation.removeItems(Object.keys(items));
-                    return citationService.getCurrent();
-                })
-                .then(function (inserted) {
-                    current = inserted;
                     const updateOptions = {
                         skipCitations:
                             !AutoUpdatePreferences.shouldUpdateCitations(),
                         skipBibliography:
                             !AutoUpdatePreferences.shouldUpdateBibliography(),
-                        insertedCitationID: insertedCitationID,
+                        insertedCitationID: inserted.citationID,
+                        keepFormatting: true,
                     };
                     // By the style, not by the note made: a citation put
                     // into a note that is already there makes none.
@@ -591,11 +588,16 @@ import "../styles.css";
                 .finally(async () => {
                     await citationService.updateCitationLinks();
                     await saveDocumentPreferences();
+                    if (bHasNotes && insertedId) {
+                        // The update took the cursor away, and not every
+                        // editor puts it back when the action ends.
+                        await citationDocument.fields.selectNoteReference(insertedId);
+                    }
                     await onEndAction(false, "Zotero (" + translate("Inserting citation") + ")");
                     if (bHasNotes) {
                         await citationDocument.fields.moveCursorRight();
-                    } else if (current) {
-                        await citationService.moveCursorOutside(current.id);
+                    } else if (insertedId) {
+                        await citationService.moveCursorOutside(insertedId);
                     }
                 });
         });
@@ -1082,6 +1084,7 @@ import "../styles.css";
                         !AutoUpdatePreferences.shouldUpdateCitations(),
                     skipBibliography:
                         !AutoUpdatePreferences.shouldUpdateBibliography(),
+                    keepFormatting: true,
                 };
                 return citationService.updateCslItems(
                     bIsNotesFormat ? false : undefined,

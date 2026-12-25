@@ -56,7 +56,7 @@ class FakeFields {
         this.fields.push({ FieldId: id, Value: "ZOTERO_ITEM CSL_CITATION " + value, Content: text });
         if (notesStyle) this.notes[id] = ++this.noteCount;
         this.current = id;
-        return Promise.resolve(!!notesStyle);
+        return Promise.resolve({ id: id, inNote: !!notesStyle });
     }
     addBibliography(/** @type {string} */ text, /** @type {string} */ value) {
         const id = String(this.nextId++);

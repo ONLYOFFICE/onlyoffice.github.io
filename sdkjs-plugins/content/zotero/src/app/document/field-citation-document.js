@@ -146,13 +146,8 @@ class FieldCitationDocument extends CitationDocument {
      * @param {Object} data
      * @param {NoteStyle | null} notesStyle
      */
-    async insertCitation(html, data, notesStyle) {
-        const inNote = await this.#fields.addCitation(
-            html,
-            JSON.stringify(data),
-            notesStyle,
-        );
-        return { id: null, inNote: inNote };
+    insertCitation(html, data, notesStyle) {
+        return this.#fields.addCitation(html, JSON.stringify(data), notesStyle);
     }
 
     /**

@@ -339,6 +339,138 @@ describe("note styles", () => {
     });
 });
 
+describe("inserting a citation", () => {
+    /**
+     * Puts into the document what was written to it.
+     * @param {ReturnType<typeof makeService>["doc"]} doc
+     */
+    function applyWritten(doc) {
+        doc.fields = doc.fields.map((/** @type {any} */ field) =>
+            Object.assign({}, field, doc.written.find((written) => written.FieldId === field.FieldId)),
+        );
+        doc.written = [];
+    }
+
+    it("reads the document once, after the citation is in it", async () => {
+        const { service, doc } = makeService({
+            styleId: "ieee",
+            format: "numeric",
+            fields: [citationField("1", "c1", [alpha], "[1]"), citationField("2", "c2", [beta], "[2]")],
+        });
+        await service.updateCslItems(false);
+        applyWritten(doc);
+        doc.readings = 0;
+
+        const { citationID } = await service.insertSelectedCitations({ GAMMA: gamma });
+        expect(doc.readings).toBe(0);
+        expect(doc.fields[2].Content).toBe("[3]");
+        await service.updateCslItems(undefined, { insertedCitationID: citationID, keepFormatting: true });
+
+        expect(doc.readings).toBe(1);
+        expect(doc.written).toEqual([]);
+    });
+
+    it.each([
+        ["author-date", undefined],
+        ["note", false],
+    ])("corrects the text made of a document changed since it was read, for %s", async (format, bOverwrite) => {
+        const { service, doc } = makeService({
+            styleId: "apa",
+            format: /** @type {any} */ (format),
+            fields: [citationField("1", "c1", [alpha]), citationField("2", "c2", [beta])],
+        });
+        await service.updateCslItems(false);
+        // Taken out by the user, with nothing to tell the plugin so.
+        doc.fields = [doc.fields[1]];
+        doc.written = [];
+
+        const alphaToo = item("ALPHA2", { author: [{ family: "Alpha", given: "A." }], title: "Another Book" });
+        const { citationID } = await service.insertSelectedCitations({ ALPHA2: alphaToo });
+        expect(doc.fields[1].Content).toBe("(Alpha, 2020a)");
+        await service.updateCslItems(bOverwrite, { skipCitations: true, insertedCitationID: citationID });
+
+        expect(doc.written.map((field) => field.Content)).toEqual(["(Alpha, 2020)"]);
+    });
+
+    it("writes only the data of the citations whose text stays", async () => {
+        const { service, doc } = makeService({
+            styleId: "supra-test",
+            format: "note",
+            fields: [
+                citationField("1", "c1", [alpha]),
+                citationField("2", "c2", [beta]),
+                citationField("3", "c3", [alpha]),
+                citationField("4", "c4", [beta]),
+            ],
+            noteNumbers: [1, 2, 3, 4],
+        });
+        await service.updateCslItems(false);
+        applyWritten(doc);
+
+        doc.cursor = 1;
+        const { citationID } = await service.insertSelectedCitations({ GAMMA: gamma });
+        doc.noteNumbers = [1, 2, 3, 4, 5];
+        await service.updateCslItems(false, { insertedCitationID: citationID, keepFormatting: true });
+
+        const written = Object.fromEntries(doc.written.map((field) => [field.FieldId, field]));
+        expect(Object.keys(written).sort()).toEqual(["2", "3", "4", "inserted-4"]);
+        // Only their notes have other numbers.
+        ["2", "3", "inserted-4"].forEach((id) => expect(written[id]).not.toHaveProperty("Content"));
+        expect(citationOf(written["2"]).properties.noteIndex).toBe(3);
+        expect(citationOf(written["inserted-4"]).properties.noteIndex).toBe(2);
+        // It refers to the note of the first one.
+        expect(written["4"].Content).toBe("Beta (n 3)");
+    });
+
+    it("changes nothing in the citations after it in the text", async () => {
+        const { service, doc } = makeService({
+            styleId: "apa",
+            format: "author-date",
+            fields: [citationField("1", "c1", [alpha]), citationField("2", "c2", [beta])],
+        });
+        await service.updateCslItems(false);
+        applyWritten(doc);
+
+        doc.cursor = 0;
+        const { citationID } = await service.insertSelectedCitations({ GAMMA: gamma });
+        await service.updateCslItems(undefined, { insertedCitationID: citationID, keepFormatting: true });
+        expect(doc.written).toEqual([]);
+
+        // citeproc wrote their places into their data, and a refresh wrote
+        // each of them again.
+        await service.updateCslItems(false);
+        expect(doc.written).toEqual([]);
+    });
+
+    it("does not write it again for the number of its place alone", async () => {
+        const { service, doc } = makeService({ styleId: "apa", format: "author-date", fields: [] });
+
+        const { citationID } = await service.insertSelectedCitations({ ALPHA: alpha });
+        // Put into a note of the user's.
+        doc.noteNumbers = [1];
+        await service.updateCslItems(undefined, { insertedCitationID: citationID, keepFormatting: true });
+
+        expect(doc.written).toEqual([]);
+    });
+
+    it("leaves a refresh to write the text again, for its formatting", async () => {
+        const { service, doc } = makeService({
+            styleId: "supra-test",
+            format: "note",
+            fields: [citationField("1", "c1", [alpha])],
+            noteNumbers: [1],
+        });
+        await service.updateCslItems(false);
+        applyWritten(doc);
+
+        // A note put before it by the user.
+        doc.noteNumbers = [2];
+        await service.updateCslItems(false);
+
+        expect(doc.written.map((field) => field.Content)).toEqual([doc.fields[0].Content]);
+    });
+});
+
 describe("inserting with the other citations not updated", () => {
     it("formats the new citation where it is in the document", async () => {
         // [1] and [2] are in the text; the new citation went between them.

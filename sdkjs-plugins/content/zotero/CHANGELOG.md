@@ -143,3 +143,4 @@
 * Fix a style without a bibliography, such as "Chicago Manual of Style (notes without bibliography)": Refresh failed, and the citations in the text kept the old style. "{Bibliography}" now stands in its place, as with Zotero in Word, until a style with a bibliography is chosen.
 * Fix the note numbers of citations in footnotes and endnotes: with a citation inserted before another one, or footnotes switched to endnotes, Refresh gave them wrong numbers, and styles that refer to an earlier note, such as "(n 1)", named a wrong one.
 * Start faster, without the editor standing still for seconds with a large style, such as Chicago or APA: the preview and the options of the style are worked out when the settings are opened.
+* Insert and edit citations faster, above all in footnotes and endnotes: the other citations are formatted again only when their text changes, and the document is read fewer times.

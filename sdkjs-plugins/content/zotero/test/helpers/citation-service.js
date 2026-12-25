@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CitationService } from "@shared/services/citation-service.js";
+import { CslHtmlParser } from "@shared/services/csl-html-parser.js";
 import { FieldCitationDocument } from "../../src/app/document/field-citation-document.js";
 import { ZoteroLibrary } from "../../src/app/zotero/zotero-library.js";
 import { ZoteroBibliographyEditor } from "../../src/app/zotero/zotero-bibliography-editor.js";
@@ -94,6 +95,10 @@ export function makeService(options) {
     const doc = {
         fields: options.fields,
         noteNumbers: options.noteNumbers,
+        /** Where a citation is inserted among the fields; none for the end. */
+        cursor: /** @type {number | undefined} */ (undefined),
+        /** How many times the citations were read. */
+        readings: 0,
         /** How many times the notes of the citations were asked for. */
         noteReadings: 0,
         /** @type {Array<Object>} what was written to the document */
@@ -153,7 +158,20 @@ export function makeService(options) {
 
     const copy = (/** @type {any} */ value) => JSON.parse(JSON.stringify(value));
     const fields = /** @type {any} */ ({
-        getAddinZoteroFields: async () => copy(doc.fields),
+        getAddinZoteroFields: async () => {
+            doc.readings++;
+            return copy(doc.fields);
+        },
+        addCitation: async (/** @type {string} */ html, /** @type {string} */ value) => {
+            const index = doc.cursor === undefined ? doc.fields.length : doc.cursor;
+            const field = {
+                FieldId: "inserted-" + doc.fields.length,
+                Content: CslHtmlParser.parseHtmlFormatting(html).text,
+                Value: "ZOTERO_ITEM CSL_CITATION " + value,
+            };
+            doc.fields = doc.fields.slice(0, index).concat(field, doc.fields.slice(index));
+            return { id: field.FieldId, inNote: false };
+        },
         finishLayout: async () => {},
         getNoteNumbers: async (/** @type {Array<any>} */ fields) => {
             doc.noteReadings++;

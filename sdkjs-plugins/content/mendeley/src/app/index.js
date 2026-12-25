@@ -639,9 +639,13 @@ const DESKTOP_SIGN_IN_ENABLED = true;
                     if (result.hasNotes) {
                         await citationService.updateCslItemsInNotes(
                             settings.getStyleManager().getLastUsedNotesStyle(),
+                            { keepFormatting: true },
                         );
                     } else {
-                        await citationService.updateCslItems();
+                        await citationService.updateCslItems(undefined, {
+                            insertedCitationID: result.citationID,
+                            keepFormatting: true,
+                        });
                     }
                     await citationService.updateCitationLinks();
                 })
@@ -1273,9 +1277,9 @@ const DESKTOP_SIGN_IN_ENABLED = true;
                 // The text of a citation in a note is in the note, not in
                 // its control: notes are rewritten on their own.
                 if (bIsNotesFormat) {
-                    await citationService.updateCslItemsInNotes(notesStyle);
+                    await citationService.updateCslItemsInNotes(notesStyle, { keepFormatting: true });
                 } else {
-                    await citationService.updateCslItems();
+                    await citationService.updateCslItems(undefined, { keepFormatting: true });
                 }
             })
             .then(() => citationService.updateCitationLinks())

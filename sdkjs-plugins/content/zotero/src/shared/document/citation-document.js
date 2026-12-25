@@ -71,7 +71,7 @@
  * @property {DocCitation} citation
  * @property {CitationData} data - the CSL citation to store
  * @property {string | null} html - the new text; null keeps the text that is
- *  in the document, as for one the user edited
+ *  in the document with its formatting, as for one the user edited
  */
 
 /**

@@ -410,7 +410,9 @@ class CSLCitation {
         });
 
         if (this._properties && Object.keys(this._properties).length > 0) {
-            result.properties = this._properties;
+            // A copy: citeproc writes the place of the citation in the
+            // document into it, which is not to get into the stored data.
+            result.properties = Object.assign({}, this._properties);
         }
         if (this._manualOverride && Object.keys(this._manualOverride).length > 0) {
             result.manualOverride = this._manualOverride;
