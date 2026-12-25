@@ -46,7 +46,7 @@ import { mayBeInNotes } from "@shared/csl/citation/note-numbers";
 import { CursorService } from "@shared/services/cursor-service";
 
 /** @typedef {import("@onlyoffice/doceditor-plugin-types/word").Word.ApiParagraph} ApiParagraph */
-/** @typedef {import("@onlyoffice/doceditor-plugin-types/word").Word.ApiRun} ApiRun */
+/** @typedef {import("./csl-doc-formatter").TextPlace} TextPlace */
 /** @typedef {import("@onlyoffice/doceditor-plugin-types/word").Word.ApiHyperlink} ApiHyperlink */
 
 class CitationDocService {
@@ -737,26 +737,7 @@ class CitationDocService {
             }
         }
 
-        const formats = this.#makeFormattingPositions(fields);
-        await new Promise((resolve) => {
-            window.Asc.plugin.executeMethod(
-                "UpdateAddinFields",
-                [fields],
-                resolve,
-            );
-        });
-
-        for (const field of fields) {
-            if (!field.Content || !field.FieldId) continue;
-            const selectFieldResult = await this.selectField(field.FieldId);
-            if (!selectFieldResult) continue;
-            await CslDocFormatter.clearFormatting();
-            const formattingPositions = formats.get(field.FieldId);
-            if (!formattingPositions) continue;
-            await CslDocFormatter.formatAfterUpdate(
-                formattingPositions,
-            );
-        }
+        await this.#updateFieldsInPlace(fields, this.#makeFormattingPositions(fields));
         return fieldIds;
     }
 
@@ -919,21 +900,15 @@ class CitationDocService {
 
     /**
      * Gives fields their new text where they are, formatted as the style
-     * says: the formatting of the old text is cleared first, as the new
-     * text takes it on otherwise.
+     * says.
      * @param {Array<AddinFieldData>} fields - with plain text, as
-     *  #makeFormattingPositions leaves them
+     *  #makeFormattingPositions leaves them; one without a text keeps the
+     *  text and the formatting it has
      * @param {Map<string, {text: string, formatting: Array<FormattingPositions>}>} formats
      * @returns {Promise<void>}
      */
     async #updateFieldsInPlace(fields, formats) {
         if (!fields.length) return;
-        for (const field of fields) {
-            if (!field.Content) continue;
-            const selectFieldResult = await this.selectField(field.FieldId);
-            if (!selectFieldResult) continue;
-            await CslDocFormatter.clearFormatting();
-        }
         await new Promise(function (resolve) {
             window.Asc.plugin.executeMethod(
                 "UpdateAddinFields",
@@ -941,12 +916,47 @@ class CitationDocService {
                 resolve,
             );
         });
+        await this.#formatFields(fields, formats);
+    }
+
+    /**
+     * Formats the texts of fields as the style says, in place of what they
+     * have: a new text takes on the formatting of the old one. The editor
+     * tells the place of a field only when it is selected, so the places are
+     * asked for one by one, and then all the texts are formatted at once.
+     * @param {Array<AddinFieldData>} fields - as in #updateFieldsInPlace
+     * @param {Map<string, {text: string, formatting: Array<FormattingPositions>}>} formats
+     * @returns {Promise<void>}
+     */
+    async #formatFields(fields, formats) {
+        /** @type {Array<{fieldId: string, place: TextPlace, formatting: Array<FormattingPositions>}>} */
+        const texts = [];
+        /** @type {Array<string>} the ids of those formatted one by one */
+        const others = [];
         for (const field of fields) {
-            const formatting = formats.get(field.FieldId);
-            if (!formatting) continue;
-            const selectFieldResult = await this.selectField(field.FieldId);
-            if (!selectFieldResult) continue;
-            await CslDocFormatter.formatAfterUpdate(formatting);
+            const fieldId = field.FieldId;
+            if (!field.Content || !fieldId || !(await this.selectField(fieldId))) continue;
+            const place = await CslDocFormatter.findSelectedText(field.Content);
+            const format = formats.get(fieldId);
+            if (place) {
+                texts.push({ fieldId: fieldId, place: place, formatting: format ? format.formatting : [] });
+            } else {
+                others.push(fieldId);
+            }
+        }
+
+        if (texts.length) {
+            const formatted = await CslDocFormatter.formatTexts(texts);
+            texts.forEach(({ fieldId }, index) => {
+                if (!formatted[index]) others.push(fieldId);
+            });
+        }
+
+        for (const fieldId of others) {
+            if (!(await this.selectField(fieldId))) continue;
+            await CslDocFormatter.clearFormatting();
+            const format = formats.get(fieldId);
+            if (format) await CslDocFormatter.formatAfterUpdate(format);
         }
     }
 
