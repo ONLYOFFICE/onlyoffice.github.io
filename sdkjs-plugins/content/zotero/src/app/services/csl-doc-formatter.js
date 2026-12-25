@@ -77,7 +77,7 @@ class CslDocFormatter {
      *  those in it, as CslHtmlParser sorts them
      * @returns {Array<FormattedPart>} in the order of the text
      */
-    static #divideIntoParts(positions) {
+    static divideIntoParts(positions) {
         const formatted = positions.filter(({ type }) => type in CslDocFormatter.#SETTERS);
         /** @type {Array<number>} */
         const borders = [];
@@ -139,7 +139,7 @@ class CslDocFormatter {
         return new Promise(function (resolve) {
             const isCalc = true;
             const isClose = false;
-            Asc.scope.parts = CslDocFormatter.#divideIntoParts(positions);
+            Asc.scope.parts = CslDocFormatter.divideIntoParts(positions);
             Asc.scope.textToMatch = text || "";
             Asc.plugin.callCommand(
                 function () {
@@ -198,7 +198,7 @@ class CslDocFormatter {
         const isClose = false;
 
         Asc.scope.text = formattingPositions.text;
-        Asc.scope.parts = CslDocFormatter.#divideIntoParts(formattingPositions.formatting);
+        Asc.scope.parts = CslDocFormatter.divideIntoParts(formattingPositions.formatting);
 
         return new Promise(function (resolve) {
             Asc.plugin.callCommand(
@@ -327,7 +327,7 @@ class CslDocFormatter {
     static formatTexts(texts) {
         return new Promise(function (resolve) {
             Asc.scope.places = texts.map(({ place }) => place);
-            Asc.scope.parts = texts.map(({ formatting }) => CslDocFormatter.#divideIntoParts(formatting));
+            Asc.scope.parts = texts.map(({ formatting }) => CslDocFormatter.divideIntoParts(formatting));
             Asc.plugin.callCommand(
                 function () {
                     /** @type {Array<TextPlace>} */

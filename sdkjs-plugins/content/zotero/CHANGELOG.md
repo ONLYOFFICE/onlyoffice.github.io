@@ -144,5 +144,6 @@
 * Fix the note numbers of citations in footnotes and endnotes: with a citation inserted before another one, or footnotes switched to endnotes, Refresh gave them wrong numbers, and styles that refer to an earlier note, such as "(n 1)", named a wrong one. A citation in the text is no longer numbered as in a note where the same words are typed.
 * Fix a citation losing its formatting now and then, such as the italics of a title, when the citations of a long document were updated.
 * Fix a title in italics with a subscript or a superscript in it, such as "The H2O book": the words after it were not in italics.
+* Fix a picture beside a citation in its note being lost when another style, or the other kind of notes, was chosen. The note now stays as it is, as one with your words does.
 * Start faster, without the editor standing still for seconds with a large style, such as Chicago or APA: the preview and the options of the style are worked out when the settings are opened.
 * Insert and edit citations faster, above all in footnotes and endnotes: the other citations are formatted again only when their text changes, and the document is read fewer times.

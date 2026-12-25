@@ -2,40 +2,105 @@
 // runs. As the editor does, it removes its empty runs with any change; the
 // characters of a field are in runs that have no text and are not empty.
 
-/** @typedef {{text: string, isField?: boolean, format?: Object<string, any>}} RunContent */
+/** @typedef {{text: string, code?: string, format?: Object<string, any>}} RunContent */
+
+/** What the editor tells of a run's formatting, and sets, by name. */
+const PROPERTIES = [
+    "VertAlign", "SmallCaps", "Caps", "Underline", "Bold", "Italic", "Strikeout", "DoubleStrikeout", "FontSize",
+    "FontFamily", "Color", "Highlight", "Spacing",
+];
 
 class Run {
     /** @param {RunContent} content */
-    constructor({ text, isField, format }) {
+    constructor({ text, code, format }) {
         this.text = text;
-        this.isField = !!isField;
+        /** The characters of a field in it, as "<...>". */
+        this.code = code || "";
+        /** The note this run is the reference to. @type {Note | null} */
+        this.note = null;
         /** What is set for the run itself, by the names of the setters. */
         this.format = Object.assign({}, format);
         /** @type {Paragraph | null} */
         this.paragraph = null;
     }
+    get isField() { return !!this.code; }
     GetClassType() { return "run"; }
     GetText() { return this.text; }
+    /** @returns {any} */
     GetTextPr() {
         const { format } = this;
-        return {
-            SetStyle: () => {},
-            GetStyle: () => null,
-            GetVertAlign: () => format.VertAlign,
-            GetSmallCaps: () => format.SmallCaps,
-            GetUnderline: () => format.Underline,
-            GetBold: () => format.Bold,
-            GetItalic: () => format.Italic,
-        };
+        /** @type {any} */
+        const own = { format: format, SetStyle: () => {}, GetStyle: () => null };
+        PROPERTIES.forEach((name) => {
+            own["Get" + name] = () => format[name];
+            own["Set" + name] = (/** @type {any} */ value) => { format[name] = value; };
+        });
+        return own;
     }
-    SetTextPr() {}
+    /** @param {{format: Object<string, any>}} own */
+    SetTextPr({ format }) { Object.assign(this.format, format); }
+    /** @param {string} text */
+    AddText(text) { this.text += text; }
+    ClearContent() {
+        this.text = "";
+        this.removeNote();
+    }
+    /** Unlike the paragraph's RemoveElement, it leaves the empty runs. */
+    Delete() {
+        const paragraph = this.paragraph;
+        if (!paragraph) return false;
+        paragraph.elements.splice(paragraph.elements.indexOf(this), 1);
+        this.paragraph = null;
+        this.removeNote();
+        return true;
+    }
+    /** With its reference a note goes, and all it holds. */
+    removeNote() {
+        if (!this.note) return;
+        this.note.paragraph.elements.forEach((element) => {
+            if (!(element instanceof Run)) return;
+            element.text = "";
+            element.code = "";
+            element.paragraph = null;
+        });
+        this.note.paragraph.elements = [];
+        this.note = null;
+    }
+    /** @param {number} position */
+    MoveCursorToPos(position) {
+        if (!this.paragraph || this.paragraph.isRemoved) return false;
+        Run.cursor = { run: this, at: position };
+        return true;
+    }
+    /** Where the cursor is. @type {{run: Run, at: number} | null} */
+    static cursor = null;
     Copy() { return new Run(this); }
-    /** @param {number} start @param {number} end */
-    GetRange(start, end) {
+    /** @param {number} [start] @param {number} [end] - all of the run without them */
+    GetRange(start = 0, end = this.text.length) {
         const paragraph = this.paragraph;
         if (paragraph && paragraph.isRemoved) throw new Error("Run must be attached to document before getting its range");
         return new Range({ run: this, at: start }, { run: this, at: end });
     }
+}
+
+/** A note with its reference in the given run. */
+class Note {
+    static count = 0;
+    /** @param {"footnotes" | "endnotes"} style @param {Run} reference */
+    constructor(style, reference) {
+        this.style = style;
+        this.reference = reference;
+        /** With the note's number and a space, as the editor makes it. */
+        this.paragraph = new Paragraph(["<number>", " "], "note " + ++Note.count);
+        /** @type {Array<any>} */
+        this.pictures = [];
+        reference.note = this;
+    }
+    IsEndnote() { return this.style === "endnotes"; }
+    GetText() { return this.paragraph.GetText(); }
+    GetAllDrawingObjects() { return this.pictures; }
+    GetElement() { return this.paragraph; }
+    SelectNoteReference() { return this.reference.MoveCursorToPos(0); }
 }
 
 class Hyperlink {
@@ -77,6 +142,10 @@ class Range {
     SetBold(value) { this.format("Bold", value); }
     /** @param {any} value */
     SetItalic(value) { this.format("Italic", value); }
+    /** @param {any} value */
+    SetFontSize(value) { this.format("FontSize", value); }
+    /** @param {any} value */
+    SetFontFamily(value) { this.format("FontFamily", value); }
     /**
      * A run formatted in part is divided: it keeps the text before the part.
      * @param {string} name @param {any} value - null unsets it
@@ -89,7 +158,7 @@ class Range {
         runs.forEach((run) => {
             const start = run === this.from.run ? this.from.at : 0;
             const end = Math.min(run === this.to.run ? this.to.at : run.text.length, run.text.length);
-            if (start >= end) return;
+            if (start >= end && !run.isField) return;
             let part = run;
             const after = run.text.slice(end);
             const text = run.text.slice(start, end);
@@ -138,7 +207,7 @@ class Paragraph {
         /** @type {Array<Run | Hyperlink>} */
         this.elements = contents.map((content) => {
             const [, field, text] = /** @type {RegExpMatchArray} */ (content.match(/^(<.*>)?(.*)$/));
-            return new Run({ text: text, isField: !!field });
+            return new Run({ text: text, code: field });
         });
         this.own();
     }
@@ -150,7 +219,7 @@ class Paragraph {
     clean() {
         for (let i = this.elements.length - 2; i > 0; i--) {
             const element = this.elements[i];
-            const isEmpty = element instanceof Run && !element.text && !element.isField;
+            const isEmpty = element instanceof Run && !element.text && !element.isField && !element.note;
             if (isEmpty && this.elements[i + 1] instanceof Run) this.elements.splice(i, 1);
         }
         this.own();
@@ -172,11 +241,15 @@ class Paragraph {
         return before.reduce((sum, element) => sum + (element instanceof Run ? element.text.length : 0) + 1, 0) + at;
     }
 
-    /** The text with the formatting of each part before it, as "[Italic]". */
+    /**
+     * The text with the formatting of each part before it, as "[Italic]",
+     * and the references to notes, as "{footnotes}".
+     */
     get formatted() {
         let last = "";
         return this.elements
             .map((element) => {
+                if (element instanceof Run && element.note) return "{" + element.note.style + "}";
                 if (!(element instanceof Run) || !element.text) return "";
                 const format = Object.keys(element.format)
                     .sort()
@@ -199,4 +272,4 @@ class Paragraph {
     }
 }
 
-export { Paragraph };
+export { Paragraph, Run, Note };

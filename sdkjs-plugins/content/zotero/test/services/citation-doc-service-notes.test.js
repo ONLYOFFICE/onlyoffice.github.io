@@ -1,7 +1,8 @@
-// Citations moved between the text, footnotes and endnotes. Two of these
-// were regressions of 1.2.x: a citation in the text was doubled by Refresh
-// in a notes style, and switching to an in-text style deleted whole notes
-// with the user's text in them.
+// Citations that go between the text, footnotes and endnotes but cannot be
+// moved run by run, as with the changes tracked: they are made anew there.
+// Two of these were regressions of 1.2.x: a citation in the text was doubled
+// by Refresh in a notes style, and switching to an in-text style deleted
+// whole notes with the user's text in them.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CitationDocService } from "../../src/app/services/citation-doc-service.js";
 import { installEditor, opsOf } from "../helpers/editor.js";
@@ -34,7 +35,7 @@ describe("refreshing in a footnote style", () => {
         await service().convertNotesStyle(fields.map((f) => Object.assign({}, f)), "footnotes");
 
         expect(opsOf(editor.ops, "2")).not.toContain("removeSelected");
-        expect(editor.ops).toContain("update [2]");
+        expect(editor.ops).toContain("update [1,2]");
     });
 });
 
@@ -46,7 +47,7 @@ describe("switching footnotes to endnotes", () => {
         await service().convertNotesStyle(fields.map((f) => Object.assign({}, f)), "endnotes");
 
         expect(opsOf(editor.ops, "1")).toEqual([
-            "alone=true", "selectReference", "removeSuperscript", "removeSelected", "addNote endnotes", "addField",
+            "selectReference", "removeSuperscript", "removeSelected", "addNote endnotes", "addField",
         ]);
     });
 
@@ -68,7 +69,7 @@ describe("switching to an in-text style", () => {
 
         await service().convertNotesToText(fields.map((f) => Object.assign({}, f)));
 
-        expect(opsOf(editor.ops, "1")).toEqual(["alone=true", "selectReference", "removeSuperscript", "removeSelected", "addField"]);
+        expect(opsOf(editor.ops, "1")).toEqual(["selectReference", "removeSuperscript", "removeSelected", "addField"]);
     });
 
     it("keeps a note with the user's text, updating the citation in it", async () => {
@@ -81,9 +82,8 @@ describe("switching to an in-text style", () => {
 
         await service().convertNotesToText(fields.map((f) => Object.assign({}, f)));
 
-        expect(opsOf(editor.ops, "2")).not.toContain("removeSelected");
-        expect(editor.ops).toContain("update [2]");
-        expect(opsOf(editor.ops, "1")).toEqual(["removeSuperscript", "removeSelected", "addField"]);
+        expect(editor.ops).toContain("update [1,2]");
+        expect(editor.ops.join()).not.toContain("removeSelected");
     });
 });
 
@@ -272,6 +272,20 @@ describe("the numbers of the notes", () => {
         footnotes[1].at = 41;
         expect(await reader.getNoteNumbers(citations)).toEqual([2, 3]);
         expect(opened.asked).toEqual(["A", "B", "B"]);
+    });
+
+    it("are asked for again for a citation in the text only when it reads otherwise", async () => {
+        const footnotes = [{ text: " see Citation A for more", at: 10, fields: /** @type {Array<string>} */ ([]) }];
+        const opened = openDocument({ footnotes: footnotes });
+        const reader = service();
+        expect(await reader.getNoteNumbers([field("A")])).toEqual([0]);
+        expect(await reader.getNoteNumbers([field("A")])).toEqual([0]);
+        expect(opened.asked).toEqual(["A"]);
+
+        // A field moved to a note, such as by undoing its move to the text,
+        // keeps its id.
+        footnotes[0] = { text: " Citation A, 5", at: 10, fields: ["A"] };
+        expect(await reader.getNoteNumbers([Object.assign(field("A"), { Content: "Citation A, 5" })])).toEqual([1]);
     });
 
     it("are told for a field on a page the editor is laying out", async () => {
