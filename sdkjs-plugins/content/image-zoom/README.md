@@ -7,7 +7,6 @@ Right-click an image and choose **Preview image** to see it enlarged over the do
 | Action | How |
 | --- | --- |
 | Open preview | Right-click an image and choose **Preview image** |
-| Open with the keyboard | `Space`, with a single image selected (Spreadsheet and Presentation editors only) |
 | Close preview | Press `Space`, `Esc`, click `×`, or click outside the image |
 | Zoom | Mouse wheel, trackpad pinch, `+` / `-`, or the bottom control bar |
 | Scroll direction | Follows system preference (natural or standard scrolling) |
@@ -33,7 +32,7 @@ Copy the contents of this folder to `sdkjs-plugins/{09F4B4D4-C01C-46F2-9677-2566
 
 ## How It Works
 
-- `scripts/plugin.js`: adds **Preview image** to the context menu of images, retrieves the selected image, and opens a transparent modal viewer window. The `Space` shortcut is not used in the Document Editor, because there the editor itself also types a space and a plugin cannot cancel the key.
+- `scripts/plugin.js`: adds **Preview image** to the context menu of images, retrieves the selected image, and opens a transparent modal viewer window. No keyboard shortcut opens the preview: a plugin cannot cancel the key, so the editor would also handle it.
 - `viewer.html`, `styles/viewer.css`, `scripts/viewer.js`: transparent viewer window with smooth open/close animations, zoom, and panning.
 
 ## License

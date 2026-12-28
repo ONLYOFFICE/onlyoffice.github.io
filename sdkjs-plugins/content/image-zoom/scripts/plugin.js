@@ -2,7 +2,7 @@
   "use strict";
 
   var plugin = window.Asc.plugin;
-  var SPACE = 32, ESC = 27;
+  var ESC = 27;
   var MENU_ITEM = "previewImage";
   var MENU_ICONS = "resources/%theme-type%(light|dark)/menu%scale%(default).%extension%(png)";
 
@@ -11,21 +11,6 @@
 
   function method(name, args) {
     return new Promise(function (resolve) { plugin.executeMethod(name, args || [], resolve); });
-  }
-
-  // Runs in the editor (spreadsheets and presentations).
-  function isSingleImageSelected() {
-    var picked = Asc.scope.editor === "cell"
-      ? Api.GetActiveSheet().GetSelectedDrawings()
-      : Api.GetSelection().GetShapes();
-    return !!picked && picked.length === 1 && picked[0].GetClassType() === "image";
-  }
-
-  function hasSingleImage() {
-    return new Promise(function (resolve) {
-      window.Asc.scope = { editor: plugin.info.editorType };
-      plugin.callCommand(isSingleImageSelected, false, false, resolve);
-    });
   }
 
   function openViewer(image) {
@@ -82,17 +67,10 @@
   });
   plugin.attachContextMenuClickEvent(MENU_ITEM, openSelected);
 
+  // The viewer handles its own keys: this covers Esc when the focus is still in the editor.
+  // No key opens the preview, because a plugin cannot stop the editor from also handling it.
   plugin.event_onKeyDown = function (e) {
-    if (!e) return;
-    if (viewer) {
-      if (e.keyCode === ESC) viewer.command("onCloseRequest");
-      return;
-    }
-    // Not in the document editor: there Space also replaces the image selection with a typed space,
-    // and a plugin cannot cancel the key.
-    if (e.keyCode !== SPACE || plugin.info.editorType === "word") return;
-    if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
-    hasSingleImage().then(function (single) { if (single) openSelected(); });
+    if (viewer && e && e.keyCode === ESC) viewer.command("onCloseRequest");
   };
 
   plugin.init = function () {};
