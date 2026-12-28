@@ -3,6 +3,26 @@
 All notable changes to the OnlyMath plugin are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## 1.2.0
+
+- **Regression from a table.** Put the cursor in a table with x- and y-values and choose
+  Regression… (OnlyMath menu or right-click). Linear, exponential, power, polynomial
+  (degree 2–6), logarithmic, sine and logistic regression. The function `f(x)=…` and R² are
+  written below the table, and `f` can be used in later calculations. Significant digits are
+  adjustable (default 7). A first row or column of text labels in the table is allowed.
+- **Limits.** `lim` with `x→a`, `x→∞` and one-sided limits (`x→2⁺`, `x→0⁻`) are calculated with
+  Alt+C. When a limit does not exist, OnlyMath explains why instead of writing `undef`.
+- **Vectors in 2D and 3D.** Define vectors and points (`a⃗:=(2;3)`, `P:=(1;2)`) and calculate
+  sums, multiples, dot and cross products, lengths, `det(a⃗,b⃗)`, the perpendicular vector,
+  projections and connecting vectors `PQ⃗`. Vectors are shown as tall column vectors.
+- **Equations with vectors (Alt+L).** Orthogonality and parallelism with an unknown, where two
+  lines meet, whether a point lies on a line, and the angle between two vectors (0°–180°). Alt+C
+  multiplies a plane equation `n⃗·((x;y;z)−P⃗)=0` out to `ax+by+cz+d=0`.
+- Solving letters-only formulas with Alt+L (for example `K=K₀·(1+r)ⁿ` solved for K) gives a correctly
+  written result: subscripts are kept apart from what follows, and no `1.0` appears.
+- The panel is called **OnlyMath Panel** and has two tabs, Settings and Regression. It follows the
+  editor's language (Danish or English); any other language now falls back to English.
+
 ## 1.1.2
 
 - **Works with ONLYOFFICE 10.0.** Version 10.0 changed how math fields appear to plugins, so

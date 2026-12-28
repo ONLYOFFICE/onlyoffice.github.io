@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>OnlyMath Settings</title>
+    <title>OnlyMath Panel</title>
     <link rel="stylesheet" href="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins.css" />
     <script type="text/javascript" src="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins.js"></script>
     <script type="text/javascript" src="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins-ui.js"></script>
@@ -172,6 +172,48 @@
       }
       .om-combo-item[aria-selected="true"] .om-check { visibility: visible; }
 
+
+      /* Page tabs: Regression | Settings */
+      .om-tabs {
+        display: flex;
+        gap: 0;
+        margin: 0 0 12px;
+        border-bottom: 1px solid var(--om-divider);
+      }
+      .om-tab {
+        font: inherit;
+        color: var(--om-text-2);
+        background: none;
+        border: 0;
+        border-bottom: 2px solid transparent;
+        padding: 3px 10px 5px;
+        margin: 0 4px -1px 0;
+        cursor: pointer;
+      }
+      .om-tab:hover { color: var(--om-text); }
+      .om-tab[aria-selected="true"] {
+        color: var(--om-text);
+        font-weight: 700;
+        border-bottom-color: var(--om-accent);
+      }
+
+      /* Regression page */
+      #view-regression { display: none; }
+      .om-hint { color: var(--om-text-2); margin: 0 0 10px; }
+      .om-reg-row { display: flex; align-items: center; gap: 8px; }
+      .om-field-label { color: var(--om-text); margin: 14px 0 4px; font-weight: 700; }
+      .om-small { color: var(--om-text-3); margin: 4px 0 0; }
+      .om-select {
+        font: inherit;
+        height: 22px;
+        padding: 0 4px;
+        color: var(--om-text);
+        background: var(--om-bg);
+        border: 1px solid var(--om-border);
+        border-radius: 2px;
+      }
+      .om-actions .btn-text-default.om-reg-btn { min-width: 150px; white-space: nowrap; }
+
       #var-picker {
         display: none;
         margin-bottom: 12px;
@@ -211,20 +253,35 @@
         word-break: break-word;
       }
     </style>
-    <script type="module" crossorigin src="./assets/panel-CVwpisup.js"></script>
-    <link rel="modulepreload" crossorigin href="./assets/shared-CyxI--io.js">
+    <script type="module" crossorigin src="./assets/panel-BCrRWMTW.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/regression-table-DSPYwDps.js">
   </head>
   <body>
-    <div id="var-picker"></div>
-    <div class="om-actions">
-      <button type="button" class="btn-text-default" id="btn-math"><span class="label">Insert MathField</span><span class="sc">Alt+M</span></button>
-      <button type="button" class="btn-text-default" id="btn-calc"><span class="label">Calculate</span><span class="sc">Alt+C</span></button>
-      <button type="button" class="btn-text-default" id="btn-solve"><span class="label">Solve</span><span class="sc">Alt+L</span></button>
-      <button type="button" class="btn-text-default" id="btn-undef"><span class="label">Undefine all</span></button>
+    <div class="om-tabs" role="tablist">
+      <button type="button" class="om-tab" id="tab-settings" role="tab" aria-selected="true"></button>
+      <button type="button" class="om-tab" id="tab-regression" role="tab" aria-selected="false"></button>
     </div>
-    <div id="fn-list"></div>
+
+    <div id="view-regression">
+      <p class="om-hint" id="reg-hint"></p>
+      <div class="om-actions" id="reg-buttons"></div>
+      <div class="om-field-label" id="reg-digits-label"></div>
+      <select class="om-select" id="reg-digits"></select>
+    </div>
+
+    <div id="view-settings">
+      <div id="var-picker"></div>
+      <div class="om-actions">
+        <button type="button" class="btn-text-default" id="btn-math"><span class="label">Insert MathField</span><span class="sc">Alt+M</span></button>
+        <button type="button" class="btn-text-default" id="btn-calc"><span class="label">Calculate</span><span class="sc">Alt+C</span></button>
+        <button type="button" class="btn-text-default" id="btn-solve"><span class="label">Solve</span><span class="sc">Alt+L</span></button>
+        <button type="button" class="btn-text-default" id="btn-undef"><span class="label">Undefine all</span></button>
+      </div>
+      <div id="fn-list"></div>
+      <div id="precision-picker"></div>
+    </div>
+
     <div id="status"></div>
-    <div id="precision-picker"></div>
     <!-- Plain anchor, no script: ONLYOFFICE's own side-panel plugins (Mendeley, Zotero) open
          links this way. The address is shown as the link text so it can still be read and
          copied if a host blocks the click. -->

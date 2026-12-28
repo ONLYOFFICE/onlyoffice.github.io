@@ -67,6 +67,8 @@ const MarketplacePluginService = {
 			 * @param {MessageEvent} event
 			 */
 			let onInstall = function(event) {
+				if (!self.isHostMessage(event))
+					return;
 				/** @type {{type: string, data: {guid?: string}}} */
 				let message;
 				try {
@@ -105,6 +107,8 @@ const MarketplacePluginService = {
 		return new Promise(function(fResolve) {
 			/** @param {MessageEvent} event */
 			let onRemove = function(event) {
+				if (!self.isHostMessage(event))
+					return;
 				/** @type {{type: string, data: {guid?: string}}} */
 				let message;
 				try {
@@ -145,6 +149,8 @@ const MarketplacePluginService = {
 		return new Promise(function(fResolve) {
 			/** @param {MessageEvent} event */
 			let onUpdate = function(event) {
+				if (!self.isHostMessage(event))
+					return;
 				/** @type {{type: string, data: {guid?: string}}} */
 				let message;
 				try {
@@ -194,6 +200,8 @@ const MarketplacePluginService = {
 			 * @param {MessageEvent} event
 			 */
 			let onGetInstalled = function(event) {
+				if (!self.isHostMessage(event))
+					return;
 				/** @type {{type: string, data?: AvailablePluginInfo[], updateInstalled?: boolean}} */
 				let message;
 				try {
@@ -226,6 +234,7 @@ const MarketplacePluginService = {
      * @returns {Promise<boolean>}
      */
     openPluginCard: function(params) {
+        const self = this;
         const wasSent = this._sendMessage(params);
         if (!wasSent) {
             return Promise.resolve(false);
@@ -235,6 +244,8 @@ const MarketplacePluginService = {
              * @param {MessageEvent} event
              */
             let onLoad = function(event) {
+                if (!self.isHostMessage(event))
+                    return;
                 /** @type {{type: string, version?: string}} */
                 let message;
                 try {
@@ -272,6 +283,8 @@ const MarketplacePluginService = {
              * @param {MessageEvent} event
              */
             let onGetInstalled = function(event) {
+                if (!self.isHostMessage(event))
+                    return;
                 /** @type {{type: string, data?: AvailablePluginInfo[], updateInstalled?: boolean}} */
                 let message;
                 try {
@@ -294,6 +307,17 @@ const MarketplacePluginService = {
                 fResolve([]);
             }
         });
+    },
+
+    /**
+     * The answers and commands for this page come from the plugin that holds it in its iframe. Any frame
+     * of the editor, e.g. another plugin, can post here too: such messages must be dropped. The plugin is
+     * recognized by its window, not by the origin: in Developer Mode and on Desktop the addresses vary.
+     * @param {MessageEvent} event
+     * @returns {boolean}
+     */
+    isHostMessage: function(event) {
+        return window.parent !== window && event.source === window.parent;
     },
 
     /**

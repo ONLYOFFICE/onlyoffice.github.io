@@ -61,5 +61,8 @@
 	{ "name": "vn-document-format", "discussion": "" },
 	{ "name": "random-cat", "discussion": "" },
 	{ "name": "serbian-text-converter", "discussion": "" },
-	{ "name": "numbered-equation", "discussion": "" }
+	{ "name": "esup-csv-tracking", "discussion": "" },
+	{ "name": "tiltype", "discussion": "" },
+	{ "name": "numbered-equation", "discussion": "" },
+	{ "name": "querystreams" }
 ]

@@ -188,6 +188,9 @@
 		if (!window.Asc || !window.Asc.plugin)
 			return;
 
+		if (window.parent === window || event.source !== window.parent)
+			return;
+
 		if (window.plugin_onMessage) {
 			if (!window.Asc.supportOrigins[event.origin])
 				return;

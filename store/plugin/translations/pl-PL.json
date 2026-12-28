@@ -1,0 +1,14 @@
+{
+	"This version of \"Plugin Manager\" is not official.": "Ta wersja „Menedżera wtyczek” nie jest oficjalna.",
+	"No Internet Connection.": "Brak połączenia z Internetem.",
+	"Warning": "Ostrzeżenie",
+	"Yes": "Tak",
+	"No": "Nie",
+	"Do you want to completely remove this plugin?": "Czy chcesz całkowicie usunąć tę wtyczkę?",
+	"If you choose \"No\", you will be able to restore this plugin later in the marketplace.": "Jeśli wybierzesz „Nie”, będzie można później przywrócić tę wtyczkę w Menedżerze wtyczek.",
+	"Enter the URL for your marketplace page here": "Wprowadź tutaj adres URL strony swojego sklepu",
+	"Return to default settings": "Przywróć ustawienia domyślne",
+	"Enter URL": "Wprowadź URL",
+	"Cancel": "Anuluj",
+	"Be careful! Avoid using the untrusted URLs.": "Uwaga! Unikaj niezaufanych adresów URL."
+}

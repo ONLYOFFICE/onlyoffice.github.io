@@ -267,7 +267,7 @@
    * Choose the angle unit per evaluation:
    *   1 = radians, 0 = degrees.
    *
-   * Symbolic calculus (diff / integrate) uses RADIANS so the results are the
+   * Symbolic calculus (diff / integrate / limit) uses RADIANS so the results are the
    * standard forms taught in class — d/dx sin(x)=cos(x), d/dx cos(x)=-sin(x),
    * ∫cos(x)dx=sin(x) — instead of the degree-mode chain-rule factor
    * (e.g. -(pi/180)*sin(x)). Everything else — plain numeric evaluation
@@ -278,7 +278,7 @@
    */
   function angleRadianFor(normalized) {
     if (/solve\s*\(/i.test(normalized)) return 0;
-    if (/\b(?:diff|integrate)\s*\(/i.test(normalized)) return 1;
+    if (/\b(?:diff|integrate|limit)\s*\(/i.test(normalized)) return 1;
     return 0;
   }
 

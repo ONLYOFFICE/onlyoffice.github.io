@@ -1,0 +1,14 @@
+{
+	"This version of \"Plugin Manager\" is not official.": "هذا الإصدار من \"مدير الإضافات\" غير رسمي.",
+	"No Internet Connection.": "لا يوجد اتصال بالإنترنت.",
+	"Warning": "تحذير",
+	"Yes": "نعم",
+	"No": "لا",
+	"Do you want to completely remove this plugin?": "هل تريد إزالة هذه الإضافة نهائيًا؟",
+	"If you choose \"No\", you will be able to restore this plugin later in the marketplace.": "إذا اخترت \"لا\"، فستتمكن من استعادة هذه الإضافة لاحقًا في مدير الإضافات.",
+	"Enter the URL for your marketplace page here": "أدخل عنوان URL لصفحة متجر الإضافات هنا",
+	"Return to default settings": "العودة إلى الإعدادات الافتراضية",
+	"Enter URL": "أدخل عنوان URL",
+	"Cancel": "إلغاء",
+	"Be careful! Avoid using the untrusted URLs.": "كن حذرًا! تجنّب استخدام عناوين URL غير الموثوقة."
+}

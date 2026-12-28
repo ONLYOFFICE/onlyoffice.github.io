@@ -1,0 +1,14 @@
+{
+	"This version of \"Plugin Manager\" is not official.": "\"Eklenti Yöneticisi\"nin bu sürümü resmi değildir.",
+	"No Internet Connection.": "İnternet bağlantısı yok.",
+	"Warning": "Uyarı",
+	"Yes": "Evet",
+	"No": "Hayır",
+	"Do you want to completely remove this plugin?": "Bu eklentiyi tamamen kaldırmak istiyor musunuz?",
+	"If you choose \"No\", you will be able to restore this plugin later in the marketplace.": "\"Hayır\"ı seçerseniz bu eklentiyi daha sonra Eklenti Yöneticisi'nden geri yükleyebilirsiniz.",
+	"Enter the URL for your marketplace page here": "Mağaza sayfanızın URL'sini buraya girin",
+	"Return to default settings": "Varsayılan ayarlara dön",
+	"Enter URL": "URL girin",
+	"Cancel": "İptal",
+	"Be careful! Avoid using the untrusted URLs.": "Dikkatli olun! Güvenilmeyen URL'leri kullanmaktan kaçının."
+}

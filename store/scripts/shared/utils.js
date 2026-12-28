@@ -36,6 +36,7 @@
 /**
  * @typedef {Object} Messages
  * @property {string} versionWarning
+ * @property {string} updateVersionWarning
  * @property {string} installed
  * @property {string} marketplace
  * @property {string} webOnly
@@ -55,6 +56,7 @@ const Utils = {
     /** @type {Messages} */
     _MESSAGES: {
         versionWarning: 'This plugin will only work in a newer version of the editor.',
+        updateVersionWarning: 'A new version of this plugin is available, but it requires a newer version of the editor.',
         installed: 'Install plugin manually',
         marketplace: 'Submit your own plugin',
         webOnly: 'Works only in the web version',
@@ -64,7 +66,32 @@ const Utils = {
     /** @type {Object<string, string>} */
     translate: {'Loading': 'Loading'}, // translations for current language (thouse will necessary if we don't get translation file)
     init: function() {
+        this._setTextDirection();
         switch (this.shortLang) {
+            case 'id':
+                this.translate["Loading"] = "Memuat"
+                break;
+            case 'kk':
+                this.translate["Loading"] = "Жүктелуде"
+                break;
+            case 'ar':
+                this.translate["Loading"] = "جارٍ التحميل"
+                break;
+            case 'tr':
+                this.translate["Loading"] = "Yükleniyor"
+                break;
+            case 'pl':
+                this.translate["Loading"] = "Ładowanie"
+                break;
+            case 'ko':
+                this.translate["Loading"] = "로드 중"
+                break;
+            case 'vi':
+                this.translate["Loading"] = "Đang tải"
+                break;
+            case 'nl':
+                this.translate["Loading"] = "Laden"
+                break;
             case 'ru':
                 this.translate["Loading"] = "Загрузка"
                 break;
@@ -99,6 +126,11 @@ const Utils = {
                 this.translate["Loading"] = "装载量"
                 break;
         }
+    },
+    /** Mirrors the page for languages written right to left. */
+    _setTextDirection: function() {
+        const rtlLangs = ['ar', 'he', 'fa', 'ur'];
+        document.documentElement.dir = rtlLangs.indexOf(this.shortLang) !== -1 ? 'rtl' : 'ltr';
     },
     /**
      * Resolves after the browser has had a chance to paint a frame.
@@ -336,11 +368,63 @@ const Utils = {
         // @ts-ignore
         let lexed = marked.lexer(value, settings);
         // @ts-ignore
+        settings.renderer = this._makeChangelogRenderer();
+        // @ts-ignore
         return marked.parser(lexed, settings);
+    },
+    /**
+     * A changelog comes from the plugin's own folder but is shown inside the store page,
+     * so whatever markup it holds must stay text: raw HTML is escaped and links lead only to the web.
+     */
+    _makeChangelogRenderer: function() {
+        const self = this;
+        // @ts-ignore
+        const renderer = new marked.Renderer();
+        const renderLink = renderer.link;
+        /** @param {string} html */
+        renderer.html = function(html) {
+            return self.escapeHtml(html);
+        };
+        /**
+         * @param {string} href
+         * @param {string} title
+         * @param {string} text
+         */
+        renderer.link = function(href, title, text) {
+            if (!/^(https?:|mailto:)/i.test(href || ''))
+                return text;
+            return renderLink.call(this, href, title, text);
+        };
+        return renderer;
+    },
+    /**
+     * Makes a value safe to put into markup, both as text and as an attribute value in quotes.
+     * @param {unknown} value
+     * @returns {string}
+     */
+    escapeHtml: function(value) {
+        return String(value == null ? '' : value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    },
+    /**
+     * Whether an address from a plugin config may become a link: a javascript: or data: one would run in the store page.
+     * @param {unknown} url
+     * @returns {boolean}
+     */
+    isWebUrl: function(url) {
+        return typeof url === 'string' && /^https?:\/\//i.test(url);
     },
     /** @param {string} data */
     _parseChangelog: function(data) {
-        let arr = data.replace(/\r\n/g, '\n').replace('# Change Log', '').split('\n\n## ');
+        let arr = data
+            .replace(/\r\n/g, '\n')
+            .replace('# Change Log', '')
+            .replace('# Changelog', '')
+            .split('\n\n## ');
         if (arr[0] == '')
             arr.shift();
 

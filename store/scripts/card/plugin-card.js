@@ -50,30 +50,80 @@ const PluginCard = {
 	/** @type {PluginInfo} */
     // @ts-ignore
     config: null,
+	/** @type {PluginInfo | undefined} */
+    configIfNewVersionIncompatibleWithEditor: undefined,
     releaseUrl: '',
     /** @type {any} */
     PsChangelog: null,
     slideIndex: 1,  // index for slides
     backup: false,
     LANGUAGES: [
-        ['ar-Sa', 'ar', 'Arabic'],
-        ['cs-CS', 'cs', 'Czech'],
+        ['ar-SA', 'ar', 'Arabic'],
+        ['az-AZ', 'az', 'Azerbaijani'],
+        ['be-BY', 'be', 'Belarusian'],
+        ['be-BE', 'be', 'Belarusian'],
+        ['bg-BG', 'bg', 'Bulgarian'],
+        ['ca-ES', 'ca', 'Catalan'],
+        ['ca-CA', 'ca', 'Catalan'],
         ['cs-CZ', 'cs', 'Czech'],
+        ['cs-CS', 'cs', 'Czech'],
+        ['da-DK', 'da', 'Danish'],
+        ['da-DA', 'da', 'Danish'],
         ['de-DE', 'de', 'German'],
+        ['el-GR', 'el', 'Greek'],
+        ['el-EL', 'el', 'Greek'],
         ['es-ES', 'es', 'Spanish'],
+        ['et-EE', 'et', 'Estonian'],
+        ['eu-ES', 'eu', 'Basque'],
+        ['fa-IR', 'fa', 'Persian'],
+        ['fi-FI', 'fi', 'Finnish'],
         ['fr-FR', 'fr', 'French'],
+        ['gl-ES', 'gl', 'Galician'],
+        ['he-IL', 'he', 'Hebrew'],
+        ['hi-IN', 'hi', 'Hindi'],
+        ['hr-HR', 'hr', 'Croatian'],
+        ['hu-HU', 'hu', 'Hungarian'],
+        ['hy-AM', 'hy', 'Armenian'],
+        ['id-ID', 'id', 'Indonesian'],
         ['it-IT', 'it', 'Italian'],
         ['ja-JA', 'ja', 'Japanese'],
+        ['ja-JP', 'ja', 'Japanese'],
+        ['ka-GE', 'ka', 'Georgian'],
+        ['kk-KZ', 'kk', 'Kazakh'],
+        ['ko-KR', 'ko', 'Korean'],
+        ['lt-LT', 'lt', 'Lithuanian'],
+        ['lv-LV', 'lv', 'Latvian'],
+        ['ms-MY', 'ms', 'Malay'],
+        ['nb-NO', 'nb', 'Norwegian'],
+        ['nb-NB', 'nb', 'Norwegian'],
+        ['nn-NO', 'nn', 'Norwegian'],
+        ['no-NO', 'no', 'Norwegian'],
         ['nl-NL', 'nl', 'Dutch'],
+        ['pl-PL', 'pl', 'Polish'],
         ['pt-PT', 'pt', 'Portuguese'],
         ['pt-BR', 'pt', 'Brazilian'],
+        ['ro-RO', 'ro', 'Romanian'],
         ['ru-RU', 'ru', 'Russian'],
         ['si-SI', 'si', 'Sinhala'],
+        ['si-LK', 'si', 'Sinhala'],
+        ['sk-SK', 'sk', 'Slovak'],
+        ['sl-SI', 'sl', 'Slovenian'],
+        ['sl-SL', 'sl', 'Slovenian'],
         ['sq-AL', 'sq', 'Albanian'],
         ['sr-Cyrl-RS', 'sr', 'Serbian'],
         ['sr-Latn-RS', 'sr', 'Serbian'],
+        ['sr-RS', 'sr', 'Serbian'],
+        ['sv-SE', 'sv', 'Swedish'],
+        ['sv-SV', 'sv', 'Swedish'],
+        ['th-TH', 'th', 'Thai'],
+        ['tr-TR', 'tr', 'Turkish'],
         ['uk-UA', 'uk', 'Ukrainian'],
-        ['zh-ZH', 'zh', 'Chinese']
+        ['uk-UK', 'uk', 'Ukrainian'],
+        ['uz-UZ', 'uz', 'Uzbek'],
+        ['vi-VN', 'vi', 'Vietnamese'],
+        ['zh-ZH', 'zh', 'Chinese'],
+        ['zh-CN', 'zh', 'Chinese'],
+        ['zh-TW', 'zh', 'Chinese']
     ],
 
     /** @param {PluginCardWindowParams} data */
@@ -92,6 +142,7 @@ const PluginCard = {
         this.releaseUrl = data.releaseUrl;
         // @ts-ignore
         this.config = data.plugin || (data.available && data.available.obj);
+        this.configIfNewVersionIncompatibleWithEditor = data.configIfNewVersionIncompatibleWithEditor;
         this.editorVersion = data.editorVersion;
         this.backup = data.isLocal && !data.plugin;
         this.PsChangelog = null;
@@ -240,14 +291,7 @@ const PluginCard = {
             PluginCardUI.arrowNext.classList.add("hidden");
         }
 
-        const minVersion = (this.available && this.available.obj && this.available.obj.minVersion) || this.config.minVersion;
-        if (minVersion) {
-            PluginCardUI.spanMinVersion.textContent = String(minVersion);
-            PluginCardUI.divMinVersion.classList.remove("hidden");
-        } else {
-            PluginCardUI.spanMinVersion.textContent = "";
-            PluginCardUI.divMinVersion.classList.add("hidden");
-        }
+        this._showMinVersion((this.removed && this.configIfNewVersionIncompatibleWithEditor) || this.config);
 
         const editorBadgesHtml = this._buildEditorBadgesHtml(this.config.variations && this.config.variations[0])
             + this._buildPlatformBadgeHtml(this.config);
@@ -299,7 +343,7 @@ const PluginCard = {
         } else {
             PluginCardUI.spanOnlyOfficeBadge.classList.add("hidden");
         }
-        const version = this.installed && this.installed.version || this.config.version;
+        const version = this.installed && this.installed.version || (this.configIfNewVersionIncompatibleWithEditor || this.config).version;
         if (version) {
             PluginCardUI.version.classList.remove('hidden');
             PluginCardUI.version.textContent = "· v" + version;
@@ -310,7 +354,8 @@ const PluginCard = {
         
         
         PluginCardUI.spanSelectedDescr.textContent = data.pluginDescription;
-        if (bWebUrl) {
+        // a plugin outside the catalog brings its own baseUrl, so the links are checked as well
+        if (bWebUrl && Utils.isWebUrl(githubUrl) && Utils.isWebUrl(pluginUrl)) {
             PluginCardUI.divGitLink.classList.remove("hidden");
             PluginCardUI.linkGithub.setAttribute("href", githubUrl);
             PluginCardUI.linkReadme.setAttribute(
@@ -324,7 +369,8 @@ const PluginCard = {
             PluginCardUI.divReadme.classList.add("hidden");
         }
 
-        if (discussionUrl)
+        // without a discussion entry in the store config the address comes from the plugin's own config.json
+        if (Utils.isWebUrl(discussionUrl))
             PluginCardUI.discussionLink.setAttribute("href", discussionUrl);
         else PluginCardUI.discussionLink.removeAttribute("href");
 
@@ -332,6 +378,14 @@ const PluginCard = {
             PluginCardUI.btnUpdate.classList.remove("hidden");
         } else {
             PluginCardUI.btnUpdate.classList.add("hidden");
+        }
+
+        if (this._catalogVersionNeedsNewerEditor()) {
+            PluginCardUI.btnUpdate.setAttribute("disabled", "");
+            PluginCardUI.btnUpdate.setAttribute("title", Utils.getTranslatedMessage('updateVersionWarning'));
+        } else {
+            PluginCardUI.btnUpdate.removeAttribute("disabled");
+            PluginCardUI.btnUpdate.removeAttribute("title");
         }
 
         if (data.independentMode) {
@@ -535,17 +589,26 @@ const PluginCard = {
             this.onClickClose();
         }
 
-        const url = this.config.url;
-        const guid = this.config.guid;
+        const self = this;
+        const config = this.configIfNewVersionIncompatibleWithEditor || this.config;
+        const url = this.configIfNewVersionIncompatibleWithEditor ? this.configIfNewVersionIncompatibleWithEditor.baseUrl : this.config.url;
+        // the restored local copy is older than the catalog version, which still waits for a newer editor
+        const bUpdateNeedsNewerEditor = config !== this.config
+            && Utils.convertPluginVersionToNumber(this.config.version || '') > Utils.convertPluginVersionToNumber(config.version || '');
 
-        return MarketplacePluginService.doInstall(url, guid, this.config).then(function (message) {
+        return MarketplacePluginService.doInstall(url, config.guid, config).then(function (message) {
             PluginCardUI.toggleLoader(false);
             if (!message || !message.guid) {
+                createError(new Error('Problem with plugin installation.'));
                 return;
             }
             PluginCardUI.btnRemove.classList.remove('hidden');
             PluginCardUI.btnInstall.classList.add('hidden');
-            
+            if (bUpdateNeedsNewerEditor) {
+                PluginCardUI.btnUpdate.classList.remove('hidden');
+            }
+            self._showMinVersion(self.config);
+
         });
         
     },
@@ -561,6 +624,7 @@ const PluginCard = {
         return MarketplacePluginService.doUpdate(guid, this.config).then(function (message) {
             PluginCardUI.toggleLoader(false);
             if (!message || !message.guid) {
+                createError(new Error('Problem with plugin update.'));
                 return;
             }
             PluginCardUI.btnUpdate.classList.add('hidden');
@@ -587,12 +651,41 @@ const PluginCard = {
             PluginCardUI.btnRemove.classList.add('hidden');
             PluginCardUI.btnUpdate.classList.add('hidden');
             PluginCardUI.btnInstall.classList.remove('hidden');
-            if (self.plugin) {
-                PluginCardUI.version.textContent = "· v" + String(self.plugin.version);
-                PluginCardUI.version.title = Utils.getTranslated("Version") + ": " + String(self.plugin.version);
+
+            if (self._catalogVersionNeedsNewerEditor() && !self.configIfNewVersionIncompatibleWithEditor) {
+                PluginCardUI.btnInstall.setAttribute('disabled', '');
+                PluginCardUI.btnInstall.setAttribute('title', Utils.getTranslatedMessage('versionWarning'));
+            } else {
+                PluginCardUI.btnInstall.removeAttribute('disabled');
+                PluginCardUI.btnInstall.removeAttribute('title');
+            }
+
+            const toInstall = self.configIfNewVersionIncompatibleWithEditor || self.plugin;
+            if (toInstall) {
+                PluginCardUI.version.textContent = "· v" + String(toInstall.version);
+                PluginCardUI.version.title = Utils.getTranslated("Version") + ": " + String(toInstall.version);
+                self._showMinVersion(toInstall);
             }
         });
         
+    },
+
+    /** @param {PluginInfo} config the version whose requirement the card shows */
+    _showMinVersion: function(config) {
+        const minVersion = config.minVersion;
+        if (minVersion) {
+            PluginCardUI.spanMinVersion.textContent = String(minVersion);
+            PluginCardUI.divMinVersion.classList.remove("hidden");
+        } else {
+            PluginCardUI.spanMinVersion.textContent = "";
+            PluginCardUI.divMinVersion.classList.add("hidden");
+        }
+    },
+
+    /** @returns {boolean} whether the catalog version requires a newer editor than this one */
+    _catalogVersionNeedsNewerEditor: function() {
+        return !!(this.plugin && this.plugin.minVersion
+            && Utils.convertPluginVersionToNumber(this.plugin.minVersion) > this.editorVersion);
     },
 
     /** @param {number} n */
@@ -623,9 +716,10 @@ const PluginCard = {
             dots[this.slideIndex-1].className += " active";
         }
 
+        const shift = (document.documentElement.dir === 'rtl' ? 1 : -1) * (this.slideIndex - 1) * 100;
         for (i = 0; i < slides.length; i++) {
             if (slides[i]) {
-                slides[i].style.transform = "translateX(-" + (this.slideIndex - 1) * 100 + "%)";
+                slides[i].style.transform = "translateX(" + shift + "%)";
             }
         }
     },
@@ -715,6 +809,8 @@ const PluginCard = {
 
 window.addEventListener('message', function(event) {
 	// getting messages from editor or plugin
+	if (!MarketplacePluginService.isHostMessage(event))
+		return;
 	// try to parse message
     /** @type {PluginCardIframeMessage}} */
     let message;

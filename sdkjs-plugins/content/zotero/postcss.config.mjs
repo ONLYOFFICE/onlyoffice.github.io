@@ -3,28 +3,19 @@ import postcssNested from "postcss-nested";
 import autoprefixer from "autoprefixer";
 import cssnano from "cssnano";
 
+const BROWSERS = ["ie >= 11", "last 2 versions"];
+
 export default {
     plugins: [
         atImport(),
         postcssNested(),
         autoprefixer({
-            overrideBrowserslist: ["ie >= 11", "last 2 versions"],
+            overrideBrowserslist: BROWSERS,
         }),
-        cssnano({
-            preset: [
-                "default",
-                {
-                    discardDuplicates: true,
-                    normalizeWhitespace: true,
-                    discardEmpty: true,
-                    mergeRules: true,
-                    discardUnused: {
-                        fontFace: false,
-                        keyframes: false,
-                        counterStyle: false,
-                    },
-                },
-            ],
-        }),
+        // The default preset: it removes duplicate and empty rules, merges
+        // rules and drops whitespace, and leaves unused font faces,
+        // keyframes and counter styles alone. Without the browsers it
+        // writes selectors and values, such as :is(), that old ones lack.
+        cssnano({ browserslist: { query: BROWSERS } }),
     ],
 };

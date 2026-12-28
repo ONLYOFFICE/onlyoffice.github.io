@@ -1,0 +1,80 @@
+# Dependabot security updates: one pull request per plugin and one for Storybook.
+#
+# Every entry below names a single directory, so its "security" group collects all
+# security fixes for that directory into one pull request.
+# open-pull-requests-limit: 0 keeps version updates off; security updates still run.
+#
+# A plugin that adds its own package-lock.json needs an entry here too,
+# otherwise Dependabot opens a separate pull request for each vulnerable package.
+
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/sdkjs-plugins/content/icons"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  - package-ecosystem: "npm"
+    directory: "/sdkjs-plugins/content/mendeley"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  - package-ecosystem: "npm"
+    directory: "/sdkjs-plugins/content/originality"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  - package-ecosystem: "npm"
+    directory: "/sdkjs-plugins/content/salesforce"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  - package-ecosystem: "npm"
+    directory: "/sdkjs-plugins/content/thesaurus"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  - package-ecosystem: "npm"
+    directory: "/sdkjs-plugins/content/zotero"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  - package-ecosystem: "npm"
+    directory: "/storybook/source"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]

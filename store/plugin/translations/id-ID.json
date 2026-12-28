@@ -1,0 +1,14 @@
+{
+	"This version of \"Plugin Manager\" is not official.": "Versi \"Plugin Manager\" ini tidak resmi.",
+	"No Internet Connection.": "Tidak ada koneksi Internet.",
+	"Warning": "Peringatan",
+	"Yes": "Ya",
+	"No": "Tidak",
+	"Do you want to completely remove this plugin?": "Apakah Anda ingin menghapus plugin ini sepenuhnya?",
+	"If you choose \"No\", you will be able to restore this plugin later in the marketplace.": "Jika Anda memilih \"Tidak\", Anda dapat memulihkan plugin ini nanti di Plugin Manager.",
+	"Enter the URL for your marketplace page here": "Masukkan URL halaman marketplace Anda di sini",
+	"Return to default settings": "Kembalikan ke pengaturan default",
+	"Enter URL": "Masukkan URL",
+	"Cancel": "Batal",
+	"Be careful! Avoid using the untrusted URLs.": "Hati-hati! Hindari menggunakan URL yang tidak tepercaya."
+}

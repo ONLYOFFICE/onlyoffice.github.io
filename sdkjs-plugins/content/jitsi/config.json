@@ -14,6 +14,7 @@
 	},
 	"offered": "Ascensio System SIA",
 	"guid" : "asc.{7645D461-84BC-4FB0-A42C-98118C14A1CD}",
+	"mediaAccess" : ["camera", "microphone", "display-capture"],
 	"version": "1.0.3",
 
 	"variations" : [

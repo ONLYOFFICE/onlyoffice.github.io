@@ -27,3 +27,7 @@
 
 * Fix the background color picker: detect `input type="color"` support instead of checking the browser ([#712](https://github.com/ONLYOFFICE/onlyoffice.github.io/issues/712)).
 * Add the fonts of the editor to the font list, group them into monospace and other fonts, and add search to the font list ([#716](https://github.com/ONLYOFFICE/onlyoffice.github.io/issues/716)).
+
+## 1.0.6
+
+* Fix `&` turning into `&amp;` in code taken from the document, and `&nbsp;` in the code turning into a space after a paste.
