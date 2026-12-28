@@ -1,0 +1,68 @@
+/* !important: the editor injects theme styles on body and buttons of every plugin. */
+html, body {
+  margin: 0 !important;
+  padding: 0 !important;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent !important;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#panel {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  overflow: hidden;
+  opacity: 0;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .18), 0 10px 34px rgba(0, 0, 0, .45);
+  will-change: transform, opacity;
+}
+
+#panel.pannable { cursor: grab; }
+#panel.dragging { cursor: grabbing; }
+
+#image {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: none;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+#toolbar {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 8px;
+  opacity: 0;
+  transform: translateX(-50%);
+  border-radius: 12px;
+  background: rgba(38, 38, 40, .88);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .35);
+  color: #fff;
+  font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+}
+
+#toolbar button {
+  min-width: 30px;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+#toolbar button:hover { background: rgba(255, 255, 255, .18); }
+#toolbar output { min-width: 48px; text-align: center; font-variant-numeric: tabular-nums; }
+#toolbar i { width: 1px; height: 16px; margin: 0 4px; background: rgba(255, 255, 255, .25); }
