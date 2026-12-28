@@ -141,6 +141,23 @@ test("placement puts it on another side", async ({ page }) => {
     expect(box.y + box.height).toBeLessThanOrEqual(button.y);
 });
 
+test("in a panel too narrow for it on either side it goes below, whole and off the control", async ({ page }) => {
+    await page.setViewportSize({ width: 300, height: 200 });
+    for (const placement of ["left", "right", "left-start", "right-end"]) {
+        await openPage(page, `<div style="text-align: center">
+            <oo-tooltip placement="${placement}"><button type="button" id="wide" class="oo-btn" title="Insert the citation as a link into the document">Link</button></oo-tooltip>
+        </div>`);
+        await page.locator("oo-tooltip").evaluate((el) => el.show());
+        const tip = page.getByRole("tooltip");
+        await expect(tip, placement).toHaveAttribute("data-placement", "bottom");
+        const button = await page.locator("#wide").boundingBox();
+        const box = await tip.boundingBox();
+        expect(box.x, placement).toBeGreaterThanOrEqual(4);
+        expect(box.x + box.width, placement).toBeLessThanOrEqual(296);
+        expect(box.y, placement).toBeGreaterThanOrEqual(button.y + button.height);
+    }
+});
+
 test("near the right edge it is aligned to the control's right edge", async ({ page }) => {
     await openPage(page, `<div style="display: flex; justify-content: flex-end; padding: 20px 8px">
         <oo-tooltip><button type="button" id="edge" class="oo-btn" title="A tooltip that is much wider than its button">X</button></oo-tooltip>

@@ -155,3 +155,19 @@ test("a choice made from code, as ngModel, React and v-model make it, reaches th
     await page.evaluate(() => document.getElementById("form").reset());
     await expect(selected).toHaveText(["APA"]);
 });
+
+test("size counts rows of one line; max-height sets the height in pixels", async ({ page }) => {
+    const options = (title) => Array.from({ length: 30 }, (_, i) => `<option${title ? ` title="Author, 2024"` : ""}>Source ${i}</option>`).join("");
+    await openPage(page, `
+        <oo-list id="one"><select size="7" aria-label="a">${options(false)}</select></oo-list>
+        <oo-list id="two"><select size="13" aria-label="b">${options(true)}</select></oo-list>
+        <oo-list id="px" style="max-height: 300px"><select size="4" aria-label="c">${options(false)}</select></oo-list>
+        <div style="display: flex; flex-direction: column; height: 260px"><p style="margin: 0; height: 60px"></p>
+            <oo-list id="rest" style="flex: 1; max-height: none"><select aria-label="d">${options(false)}</select></oo-list></div>`);
+    const rowsSeen = (id) => page.locator(`#${id} [role=listbox]`).evaluate((list) => list.clientHeight / list.querySelector("[role=option]").offsetHeight);
+    const height = async (id) => (await page.locator("#" + id).boundingBox()).height;
+    expect(await rowsSeen("one")).toBe(7);
+    expect(Math.floor(await rowsSeen("two"))).toBe(7);
+    expect(await height("px")).toBe(300);
+    expect(await height("rest")).toBe(200);
+});

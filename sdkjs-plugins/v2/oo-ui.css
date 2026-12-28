@@ -10,7 +10,7 @@
  * plugin can restyle any component without !important.
  */
 
-@layer oo.tokens, oo.base, oo.components;
+@layer oo.tokens, oo.base, oo.components, oo.hidden;
 
 /* ------------------------------------------------------------------ */
 /* Tokens                                                              */
@@ -34,6 +34,7 @@
         --background-primary-dialog-button: #444;
         --background-accent-button: #446995;
         --background-pane: #f7f7f7;
+        --background-pane-additional: #efefef;
         --background-scrim: rgba(0, 0, 0, 0.2);
 
         --highlight-button-hover: #e0e0e0;
@@ -62,6 +63,11 @@
 
         --icon-normal: #444;
         --icon-normal-pressed: #444;
+
+        --canvas-scroll-thumb-hover: #c0c0c0;
+        --canvas-scroll-thumb-border-hover: #cbcbcb;
+        --canvas-scroll-arrow: #adadad;
+        --canvas-scroll-arrow-hover: #f7f7f7;
     }
 
     /* Dark (web-apps theme-dark): before the theme arrives, follow the OS */
@@ -75,6 +81,7 @@
             --background-primary-dialog-button: #ddd;
             --background-accent-button: #486f9e;
             --background-pane: #404040;
+            --background-pane-additional: #505050;
             --background-scrim: rgba(0, 0, 0, 0.6);
 
             --highlight-button-hover: #555;
@@ -103,6 +110,11 @@
 
             --icon-normal: rgba(255, 255, 255, 0.8);
             --icon-normal-pressed: rgba(255, 255, 255, 0.8);
+
+            --canvas-scroll-thumb-hover: #999;
+            --canvas-scroll-thumb-border-hover: #999;
+            --canvas-scroll-arrow: #999;
+            --canvas-scroll-arrow-hover: #404040;
         }
     }
 
@@ -116,6 +128,7 @@
         --background-primary-dialog-button: #ddd;
         --background-accent-button: #486f9e;
         --background-pane: #404040;
+        --background-pane-additional: #505050;
         --background-scrim: rgba(0, 0, 0, 0.6);
 
         --highlight-button-hover: #555;
@@ -144,6 +157,11 @@
 
         --icon-normal: rgba(255, 255, 255, 0.8);
         --icon-normal-pressed: rgba(255, 255, 255, 0.8);
+
+        --canvas-scroll-thumb-hover: #999;
+        --canvas-scroll-thumb-border-hover: #999;
+        --canvas-scroll-arrow: #999;
+        --canvas-scroll-arrow-hover: #404040;
     }
 
     /*
@@ -158,15 +176,19 @@
         --oo-line-height: 1.428571429;
 
         --oo-control-height: 22px;        /* --form-control-size, --input-height-base */
+        --oo-scrollbar-size: 11px;        /* scroller.less: the 9px rail, 1px from the edge */
         --oo-control-height-small: 20px;  /* --x-small-btn-size */
         --oo-control-height-large: 30px;  /* --x-category-btn-size */
         --oo-control-padding-x: 3px;      /* @padding-base-horizontal */
         --oo-button-padding-x: 10px;      /* .btn-text-default.auto */
         --oo-button-min-width: 75px;      /* .btn-text-default */
         --oo-dialog-button-min-width: 86px; /* .dlg-btn */
+        --oo-icon-button-size: 20px;      /* --x-small-btn-size: .btn-toolbar */
+        --oo-split-toggle-width: 14px;    /* 2px + --dd-button-size: .btn-text-split-default.dropdown-toggle */
 
         --oo-radius-control: 2px;         /* --border-radius-form-control */
         --oo-radius-button: 2px;          /* --border-radius-button-normal */
+        --oo-radius-icon-button: 1px;     /* --border-radius-button-toolbar */
         --oo-radius-checkbox: 2px;        /* --border-radius-checkbox */
 
         --oo-check-size: 14px;            /* --chb-size, --rb-size */
@@ -201,6 +223,8 @@
         --oo-menu-item-line-height: 16px;
         --oo-menu-shadow: 0 6px 12px rgba(0, 0, 0, 0.175);
         --oo-menu-max-height: 400px;      /* .dropdown-menu.scrollable-menu */
+        --oo-menu-min-width: 160px;       /* .dropdown-menu (mods/less/dropdowns.less) */
+        --oo-menu-icon-size: 20px;        /* --x-small-btn-icon-size: .menu-item-icon */
 
         --oo-font-size-large: 13px;       /* @font-size-large: loader text */
         --oo-radius-large: 6px;           /* @border-radius-large: loader box */
@@ -233,9 +257,12 @@
         --oo-control-height-small: 20px;
         --oo-control-height-large: 32px;
         --oo-control-padding-x: 6px;
+        --oo-icon-button-size: 24px;
+        --oo-split-toggle-width: 18px;
 
         --oo-radius-control: 4px;
         --oo-radius-button: 4px;
+        --oo-radius-icon-button: 4px;
         --oo-radius-checkbox: 4px;
 
         --oo-shadow-focus: inset 0 0 0 1px var(--border-control-focus), 0 0 0 1px var(--border-control-focus);
@@ -245,6 +272,7 @@
         --oo-dd-button-size: 16px;
         --oo-dd-button-padding-x: 6px;
         --oo-radius-menu: 8px;
+        --oo-menu-icon-size: 24px;
         --oo-radius-small: 4px;
         --oo-tab-line-height: 3px;
         --oo-tab-radius: 5px;
@@ -302,6 +330,7 @@
             --highlight-button-pressed: Highlight;
             --highlight-button-pressed-hover: Highlight;
             --text-normal-pressed: HighlightText;
+            --icon-normal-pressed: HighlightText;
             --background-primary-dialog-button: Highlight;
             --highlight-primary-dialog-button-hover: Highlight;
             --highlight-primary-dialog-button-pressed: Highlight;
@@ -452,8 +481,159 @@
         min-width: 0;
     }
 
+    /* only an icon, such as a plugin's settings: the editor's toolbar
+       button (.btn-toolbar), without a border or a background until
+       hovered. The icon is the plugin's, in the middle: an
+       <svg fill="currentColor"> takes the theme's color for icons. */
+    .oo-btn--icon {
+        width: var(--oo-icon-button-size);
+        min-width: 0;
+        height: var(--oo-icon-button-size);
+        padding: 0;
+        border-color: transparent;
+        border-radius: var(--oo-radius-icon-button);
+        background-color: transparent;
+        color: var(--icon-normal);
+    }
+
+    /* an icon in a button, alone or before the text */
+    .oo-btn > svg,
+    .oo-btn > img {
+        display: block;
+        flex: none;
+        pointer-events: none;
+    }
+
     .oo-btn:disabled,
     .oo-btn[aria-disabled="true"] {
+        opacity: var(--oo-disabled-opacity);
+        cursor: default;
+        pointer-events: none;
+    }
+
+    /* busy while its action runs (aria-busy="true"): the loader's spinner
+       instead of the text and the icon, at the same width; the mouse
+       cannot press it */
+    .oo-btn[aria-busy="true"] {
+        position: relative;
+        -webkit-text-fill-color: transparent;
+        cursor: default;
+        pointer-events: none;
+    }
+
+    .oo-btn[aria-busy="true"] > * {
+        visibility: hidden;
+    }
+
+    .oo-btn[aria-busy="true"]::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        width: 16px;
+        height: 16px;
+        margin: auto;
+        background-color: currentColor;
+        -webkit-mask: no-repeat center / 16px 16px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='7.25' fill='none' stroke='%23000' stroke-width='1.5' stroke-dasharray='160%25, 40%25'/%3E%3C/svg%3E");
+        mask: no-repeat center / 16px 16px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='7.25' fill='none' stroke='%23000' stroke-width='1.5' stroke-dasharray='160%25, 40%25'/%3E%3C/svg%3E");
+        animation: oo-rotation 0.8s linear infinite;
+    }
+
+    /* ---------------- split button (.btn-text-split-default) ---------------- */
+
+    /* <oo-menu class="oo-split">: the action, then the button with the
+       caret that opens the menu under the whole of them. While the menu
+       is open both have the focus border and the caret button is pressed,
+       its caret turned up. */
+    .oo-split {
+        display: inline-flex;
+        vertical-align: middle;
+    }
+
+    /* without the module the menu is a list under the two */
+    .oo-split:not([data-oo-ready]) {
+        flex-wrap: wrap;
+    }
+
+    .oo-split:not([data-oo-ready]) > menu {
+        flex-basis: 100%;
+    }
+
+    .oo-split > .oo-btn:first-child {
+        border-inline-end: none;
+        border-start-end-radius: 0;
+        border-end-end-radius: 0;
+    }
+
+    .oo-split > .oo-btn + .oo-btn {
+        width: var(--oo-split-toggle-width);
+        min-width: 0;
+        padding: 0;
+        border-start-start-radius: 0;
+        border-end-start-radius: 0;
+    }
+
+    /* the editor's caret: a 4px corner turned down */
+    .oo-split > .oo-btn + .oo-btn::after {
+        content: "";
+        box-sizing: border-box;
+        flex: none;
+        width: 4px;
+        height: 4px;
+        border-top: var(--oo-border-width) solid var(--icon-normal);
+        border-left: var(--oo-border-width) solid var(--icon-normal);
+        transform: rotate(-135deg) translate(1px, 1px);
+        transition: transform 0.2s ease;
+    }
+
+    .oo-split:has(> [aria-expanded="true"]) > .oo-btn {
+        border-color: var(--border-control-focus);
+    }
+
+    .oo-split > .oo-btn + .oo-btn[aria-expanded="true"] {
+        background-color: var(--highlight-button-pressed);
+        color: var(--text-normal-pressed);
+    }
+
+    .oo-split > .oo-btn + .oo-btn:active::after,
+    .oo-split > .oo-btn + .oo-btn[aria-expanded="true"]::after {
+        border-color: var(--icon-normal-pressed);
+        transform: rotate(45deg);
+    }
+
+    /* ---------------- link (label.link in common.less) ---------------- */
+
+    /* A button drawn as the editor's links, for "Show advanced settings"
+       or "Reset": the text with a dotted line under it. Under the mouse
+       the text pales to the line's color, as in the plugins' design in
+       Figma; the editor's links stay as they are. */
+    .oo-link {
+        display: inline;
+        margin: 0;
+        padding: 0;
+        border: none;
+        border-bottom: var(--oo-border-width) dotted var(--text-secondary);
+        border-radius: 0;
+        background: none;
+        color: var(--text-normal);
+        font: inherit;
+        line-height: inherit;
+        text-align: inherit;
+        text-decoration: none;
+        cursor: pointer;
+        outline: none;
+    }
+
+    .oo-link:hover {
+        color: var(--text-secondary);
+    }
+
+    .oo-link:focus-visible {
+        outline: var(--oo-border-width) solid var(--border-control-focus);
+        outline-offset: 1px;
+    }
+
+    .oo-link:disabled,
+    .oo-link[aria-disabled="true"] {
         opacity: var(--oo-disabled-opacity);
         cursor: default;
         pointer-events: none;
@@ -783,6 +963,110 @@
         gap: 8px 16px;
     }
 
+    /* ---------------- segmented buttons ---------------- */
+
+    /* Two or three choices of one setting side by side, as the editor's
+       groups of toggle buttons: radio buttons drawn as joined buttons,
+       the chosen one pressed. The keys and the value are the browser's. */
+    .oo-segmented {
+        display: inline-flex;
+        margin: 0;
+        padding: 0;
+        border: none;
+        min-width: 0;
+    }
+
+    .oo-segmented > legend {
+        padding: 0;
+        margin-bottom: 4px;
+    }
+
+    .oo-segmented > label {
+        position: relative;
+        box-sizing: border-box;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        height: var(--oo-control-height);
+        padding: 0 var(--oo-button-padding-x);
+        border: var(--oo-border-width) solid var(--border-regular-control);
+        background-color: var(--background-normal);
+        color: var(--text-normal);
+        font-family: var(--oo-font-family);
+        font-size: var(--oo-font-size);
+        line-height: 1;
+        white-space: nowrap;
+        cursor: pointer;
+        user-select: none;
+        -webkit-user-select: none;
+    }
+
+    /* the borders between two choices are one line */
+    .oo-segmented > label + label {
+        margin-inline-start: calc(-1 * var(--oo-border-width));
+    }
+
+    .oo-segmented > label:first-of-type {
+        border-start-start-radius: var(--oo-radius-button);
+        border-end-start-radius: var(--oo-radius-button);
+    }
+
+    .oo-segmented > label:last-of-type {
+        border-start-end-radius: var(--oo-radius-button);
+        border-end-end-radius: var(--oo-radius-button);
+    }
+
+    /* the radio button itself is the whole choice, unseen */
+    .oo-segmented > label > input {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        opacity: 0;
+        cursor: inherit;
+    }
+
+    .oo-segmented > label > svg,
+    .oo-segmented > label > img {
+        display: block;
+        flex: none;
+        pointer-events: none;
+    }
+
+    .oo-segmented > label:hover {
+        background-color: var(--highlight-button-hover);
+    }
+
+    .oo-segmented > label:has(> input:checked) {
+        z-index: 1;
+        border-color: var(--highlight-button-pressed);
+        background-color: var(--highlight-button-pressed);
+        color: var(--text-normal-pressed);
+    }
+
+    .oo-segmented > label:has(> input:checked):hover {
+        border-color: var(--highlight-button-pressed-hover);
+        background-color: var(--highlight-button-pressed-hover);
+    }
+
+    .oo-segmented > label:has(> input:focus-visible) {
+        z-index: 2;
+        border-color: var(--border-control-focus);
+        box-shadow: var(--oo-shadow-focus);
+    }
+
+    .oo-segmented > label:has(> input:checked:focus-visible) {
+        border-color: var(--border-button-pressed-focus);
+    }
+
+    .oo-segmented > label:has(> input:disabled) {
+        opacity: var(--oo-disabled-opacity);
+        cursor: default;
+        pointer-events: none;
+    }
+
     /* ---------------- select (oo-select.js) ---------------- */
 
     oo-select {
@@ -918,10 +1202,6 @@
         z-index: 1000;
     }
 
-    .oo-popup[hidden] {
-        display: none;
-    }
-
     .oo-select__panel {
         box-sizing: border-box;
         display: flex;
@@ -933,10 +1213,6 @@
         background-color: var(--background-normal);
         box-shadow: var(--oo-menu-shadow);
         overflow: hidden;
-    }
-
-    .oo-select__panel[hidden] {
-        display: none;
     }
 
     .oo-select__search {
@@ -957,10 +1233,6 @@
         color: var(--text-secondary);
     }
 
-    .oo-select__empty[hidden] {
-        display: none;
-    }
-
     /* ---------------- list of options (oo-listbox.js) ---------------- */
 
     .oo-listbox {
@@ -976,10 +1248,6 @@
         color: var(--text-normal);
         white-space: pre;
         cursor: pointer;
-    }
-
-    .oo-listbox__group-label[hidden] {
-        display: none;
     }
 
     /* a long list has only the rows in view in the page;
@@ -1090,6 +1358,147 @@
 
     .oo-listbox__option--active > .oo-listbox__check {
         box-shadow: inset 0 0 0 var(--oo-border-width) var(--oo-check-border-hover);
+    }
+
+    /* ---------------- menu (oo-menu.js, dropdown-menu.less) ---------------- */
+
+    oo-menu {
+        display: inline-block;
+        vertical-align: middle;
+    }
+
+    /* The panel; without the module, a list under the button */
+    oo-menu menu {
+        box-sizing: border-box;
+        min-width: var(--oo-menu-min-width);
+        max-width: calc(100vw - 8px);
+        max-height: var(--oo-menu-max-height);
+        margin: 0;
+        padding: var(--oo-menu-padding-y) 0;
+        overflow-y: auto;
+        list-style: none;
+        border: var(--oo-border-width) solid var(--border-regular-control);
+        border-radius: var(--oo-radius-menu);
+        background-color: var(--background-normal);
+        box-shadow: var(--oo-menu-shadow);
+        color: var(--text-normal);
+        font-family: var(--oo-font-family);
+        font-size: var(--oo-font-size);
+    }
+
+    /* without the module a submenu is a part of the list, one step in */
+    oo-menu:not([data-oo-ready]) menu menu {
+        min-width: 0;
+        padding: 0;
+        padding-inline-start: var(--oo-tree-indent);
+        border: none;
+        box-shadow: none;
+    }
+
+    /* with it, a panel next to its item (.dropdown-submenu) */
+    oo-menu[data-oo-ready] menu menu {
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: 1;
+    }
+
+    oo-menu li {
+        display: block;
+        margin: 0;
+        padding: 0;
+    }
+
+    oo-menu li > :is(button, a[href]) {
+        box-sizing: border-box;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        width: 100%;
+        margin: 0;
+        padding: var(--oo-menu-item-padding);
+        border: none;
+        border-radius: 0;
+        background-color: transparent;
+        color: var(--text-normal);
+        font: inherit;
+        line-height: var(--oo-menu-item-line-height);
+        text-align: start;
+        text-decoration: none;
+        white-space: nowrap;
+        cursor: pointer;
+        outline: none;
+        user-select: none;
+        -webkit-user-select: none;
+    }
+
+    /* The item under the mouse has the focus too: one highlight, as in the editor */
+    oo-menu li > :is(button, a[href]):hover,
+    oo-menu li > :is(button, a[href]):focus,
+    oo-menu li > :is(button, a[href])[aria-expanded="true"] {
+        background-color: var(--highlight-button-hover);
+    }
+
+    oo-menu li > :is(button, a[href]):active {
+        background-color: var(--highlight-button-pressed);
+        color: var(--text-normal-pressed);
+    }
+
+    oo-menu li > :is(button, a[href]):disabled {
+        background-color: transparent;
+        color: var(--text-normal);
+        opacity: var(--oo-disabled-opacity);
+        cursor: default;
+    }
+
+    /* The plugin's icons, in a column of the editor's icon size. An
+       <svg fill="currentColor"> takes the theme's color for icons. */
+    oo-menu li > :is(button, a[href]) > :is(svg, img) {
+        flex: none;
+        width: var(--oo-menu-icon-size);
+        height: var(--oo-menu-icon-size);
+        margin-block: calc((var(--oo-menu-item-line-height) - var(--oo-menu-icon-size)) / 2);
+        color: var(--icon-normal);
+        pointer-events: none;
+    }
+
+    oo-menu li > :is(button, a[href]):active:not(:disabled) > :is(svg, img) {
+        color: inherit;
+    }
+
+    /* An icon before the text: every item of that menu makes room for one */
+    oo-menu menu:has(> li > :is(button, a[href]) > :is(svg, img):not(.oo-menu__end)) > li > :is(button, a[href]) {
+        padding-inline-start: calc(var(--oo-menu-icon-size) + 8px);
+    }
+
+    oo-menu li > :is(button, a[href]) > :is(svg, img):not(.oo-menu__end) {
+        margin-inline-start: calc(-4px - var(--oo-menu-icon-size));
+    }
+
+    /* an icon at the end, the same way */
+    oo-menu menu:has(> li > :is(button, a[href]) > .oo-menu__end) > li > :is(button, a[href]) {
+        padding-inline-end: calc(var(--oo-menu-icon-size) + 8px);
+    }
+
+    oo-menu li > :is(button, a[href]) > .oo-menu__end {
+        margin-inline-start: auto;
+        margin-inline-end: calc(-4px - var(--oo-menu-icon-size));
+    }
+
+    /* the caret of an item with a submenu */
+    oo-menu li > [aria-haspopup="menu"]::after {
+        content: "";
+        flex: none;
+        margin-inline-start: auto;
+        margin-inline-end: -7px;
+        border-block: 3px solid transparent;
+        border-inline-start: 3px solid var(--icon-normal);
+    }
+
+    oo-menu li[role="separator"] {
+        height: var(--oo-border-width);
+        margin: 4px 0;
+        background-color: var(--border-divider);
     }
 
     /* ---------------- toggle (switcher.less) ---------------- */
@@ -1301,10 +1710,6 @@
         line-height: 20px;
     }
 
-    .oo-loader[hidden] {
-        display: none;
-    }
-
     .oo-loader__spinner {
         flex: none;
         width: 20px;
@@ -1345,10 +1750,6 @@
 
     body > .oo-loadmask {
         position: fixed;
-    }
-
-    .oo-loadmask[hidden] {
-        display: none;
     }
 
     .oo-loadmask > .oo-loader {
@@ -1427,10 +1828,6 @@
         background-color: var(--background-normal);
         color: var(--text-normal);
         box-shadow: var(--oo-menu-shadow);
-    }
-
-    .oo-message[hidden] {
-        display: none;
     }
 
     .oo-message--inline {
@@ -1552,10 +1949,6 @@
         overflow-wrap: break-word;
         text-align: start;
         pointer-events: none;
-    }
-
-    .oo-tooltip[hidden] {
-        display: none;
     }
 
     /* <oo-tooltip><button type="button" class="oo-help" aria-label="Help" title="…"></button></oo-tooltip> */
@@ -1760,10 +2153,6 @@
         color: var(--text-tertiary);
     }
 
-    .oo-tree__empty[hidden] {
-        display: none;
-    }
-
     /* ---------------- list (oo-list.js, listview.less) ---------------- */
 
     /* <oo-list><select size="6" aria-label="…">…</select></oo-list>: the box is drawn with the tree's above */
@@ -1881,6 +2270,10 @@
         scrollbar-width: none;
     }
 
+    .oo-tabs__list::-webkit-scrollbar {
+        display: none;
+    }
+
     .oo-tabs__button {
         -webkit-appearance: none;
         appearance: none;
@@ -1943,10 +2336,6 @@
         opacity: var(--oo-disabled-opacity);
         cursor: default;
         background-color: transparent;
-    }
-
-    .oo-tabs__panel[hidden] {
-        display: none;
     }
 
     .oo-tabs__panel:focus-visible {
@@ -2055,17 +2444,108 @@
         .oo-toggle::before,
         .oo-tree__item[aria-expanded]:not([aria-busy="true"]) > .oo-tree__caret::before,
         .oo-details > summary::before,
+        .oo-split > .oo-btn + .oo-btn::after,
         .oo-progress::-webkit-progress-value {
             transition: none;
         }
 
         .oo-loader__spinner,
+        .oo-btn[aria-busy="true"]::after,
         .oo-tree__item[aria-busy="true"] > .oo-tree__caret {
             animation-duration: 2.4s;
         }
 
         .oo-progress:indeterminate {
             animation-duration: 4.5s;
+        }
+    }
+
+    /* ---------------- scrollbars (scroller.less) ---------------- */
+
+    /*
+     * The editor's scrollbars of panels and lists (.ps-container.oo): a
+     * 9px thumb 1px from the edge, with a border and a grip of seven
+     * lines, no arrows; under the mouse the thumb and its rail darken.
+     * Chromium and Safari draw them from these pseudo-elements, on
+     * .oo-ui and everything in it; Firefox has none of them and gets the
+     * theme's colors on its thin scrollbars. In forced colors the system
+     * draws its own.
+     */
+    @media (forced-colors: none) {
+        .oo-ui::-webkit-scrollbar,
+        .oo-ui ::-webkit-scrollbar {
+            width: var(--oo-scrollbar-size);
+            height: var(--oo-scrollbar-size);
+            background-color: transparent;
+        }
+
+        .oo-ui::-webkit-scrollbar-track,
+        .oo-ui ::-webkit-scrollbar-track {
+            border: var(--oo-border-width) solid transparent;
+            background-clip: padding-box;
+            background-color: transparent;
+        }
+
+        .oo-ui::-webkit-scrollbar-track:hover,
+        .oo-ui ::-webkit-scrollbar-track:hover {
+            background-color: var(--background-pane-additional);
+        }
+
+        .oo-ui::-webkit-scrollbar-thumb,
+        .oo-ui ::-webkit-scrollbar-thumb {
+            border: var(--oo-border-width) solid transparent;
+            border-radius: 3px;
+            background-color: var(--background-pane);
+            background-image: repeating-linear-gradient(to bottom, var(--canvas-scroll-arrow) 0 1px, transparent 1px 2px);
+            background-position: center;
+            background-size: 3px 13px;
+            background-repeat: no-repeat;
+            background-clip: padding-box;
+            box-shadow: inset 0 0 0 var(--oo-border-width) var(--border-regular-control);
+        }
+
+        .oo-ui::-webkit-scrollbar-thumb:horizontal,
+        .oo-ui ::-webkit-scrollbar-thumb:horizontal {
+            background-image: repeating-linear-gradient(to right, var(--canvas-scroll-arrow) 0 1px, transparent 1px 2px);
+            background-size: 13px 3px;
+        }
+
+        .oo-ui::-webkit-scrollbar-thumb:hover,
+        .oo-ui ::-webkit-scrollbar-thumb:hover,
+        .oo-ui::-webkit-scrollbar-thumb:active,
+        .oo-ui ::-webkit-scrollbar-thumb:active {
+            background-color: var(--canvas-scroll-thumb-hover);
+            background-image: repeating-linear-gradient(to bottom, var(--canvas-scroll-arrow-hover) 0 1px, transparent 1px 2px);
+        }
+
+        .oo-ui::-webkit-scrollbar-thumb:horizontal:hover,
+        .oo-ui ::-webkit-scrollbar-thumb:horizontal:hover,
+        .oo-ui::-webkit-scrollbar-thumb:horizontal:active,
+        .oo-ui ::-webkit-scrollbar-thumb:horizontal:active {
+            background-image: repeating-linear-gradient(to right, var(--canvas-scroll-arrow-hover) 0 1px, transparent 1px 2px);
+        }
+
+        /* while it is dragged, as .in-scrolling */
+        .oo-ui::-webkit-scrollbar-thumb:active,
+        .oo-ui ::-webkit-scrollbar-thumb:active {
+            box-shadow: inset 0 0 0 var(--oo-border-width) var(--canvas-scroll-thumb-border-hover);
+        }
+
+        .oo-ui::-webkit-scrollbar-corner,
+        .oo-ui ::-webkit-scrollbar-corner {
+            background-color: transparent;
+        }
+    }
+
+    @supports not selector(::-webkit-scrollbar) {
+        .oo-ui,
+        .oo-ui * {
+            scrollbar-width: thin;
+            scrollbar-color: var(--canvas-scroll-thumb-hover) transparent;
+        }
+
+        .oo-tabs__list {
+            scrollbar-width: none;
         }
     }
 
@@ -2084,6 +2564,7 @@
     @media (forced-colors: active) {
         .oo-btn:active,
         .oo-btn[aria-pressed="true"],
+        .oo-split > .oo-btn[aria-expanded="true"],
         .oo-btn--primary,
         .oo-checkbox,
         .oo-radio,
@@ -2093,12 +2574,36 @@
         .oo-search::before,
         .oo-input[type="search"]::-webkit-search-cancel-button,
         .oo-loader__spinner,
+        .oo-btn[aria-busy="true"],
         .oo-message__close::before,
         .oo-help::before,
         .oo-tabs__button::after,
         .oo-range,
-        .oo-progress {
+        .oo-progress,
+        oo-menu li > :is(button, a[href]),
+        oo-menu li[role="separator"],
+        .oo-segmented > label {
             forced-color-adjust: none;
+        }
+
+        .oo-segmented > label:hover {
+            border-color: Highlight;
+        }
+
+        .oo-segmented > label:has(> input:focus-visible) {
+            outline: 2px solid Highlight;
+            outline-offset: 1px;
+        }
+
+        /* the focus in a menu, which the mouse moves too */
+        oo-menu li > :is(button, a[href]):focus {
+            outline: 1px solid CanvasText;
+            outline-offset: -1px;
+        }
+
+        oo-menu li > :is(button, a[href]):disabled {
+            color: GrayText;
+            opacity: 1;
         }
 
         /* a hovered button has no background either */
@@ -2142,7 +2647,8 @@
         .oo-help:focus-visible,
         .oo-tabs__button:focus-visible,
         .oo-range:focus-visible,
-        .oo-details > summary:focus-visible {
+        .oo-details > summary:focus-visible,
+        .oo-link:focus-visible {
             outline: 2px solid Highlight;
             outline-offset: 1px;
         }
@@ -2155,5 +2661,21 @@
         oo-select > select[aria-invalid="true"] {
             border-style: dashed;
         }
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* hidden                                                              */
+/* ------------------------------------------------------------------ */
+
+/*
+ * The browser's own [hidden] { display: none } loses to any display of a
+ * component. After the components, in a layer of its own, it wins over
+ * them whatever their selectors; the plugin's CSS still wins over it.
+ * hidden="until-found" is not display: none in the browser either.
+ */
+@layer oo.hidden {
+    [hidden]:not([hidden="until-found" i]) {
+        display: none;
     }
 }

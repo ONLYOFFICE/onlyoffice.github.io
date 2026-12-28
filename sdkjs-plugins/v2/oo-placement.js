@@ -22,6 +22,9 @@ const OPPOSITE_SIDES = { top: "bottom", bottom: "top", left: "right", right: "le
  * there it goes to the opposite side if it fits better there, and when
  * it sticks out past its alignment edge it is aligned to the other
  * edge. Then it is moved along the side to stay inside the window.
+ * An element that fits neither on the left nor on the right, as in a
+ * narrow panel, goes below or above, as far to its side as the window
+ * lets it: it never covers the reference.
  *
  * @param {Element} reference
  * @param {HTMLElement} floating
@@ -60,7 +63,7 @@ export function computePlacement(reference, floating, options = {}) {
         return viewWidth - padding - r.right - offset;
     };
 
-    const isVertical = side === "top" || side === "bottom";
+    let isVertical = side === "top" || side === "bottom";
     if (canFlip) {
         const need = isVertical ? height : width;
         const opposite = OPPOSITE_SIDES[side];
@@ -68,8 +71,16 @@ export function computePlacement(reference, floating, options = {}) {
             side = opposite;
     }
 
+    const insideX = (left) => Math.max(padding, Math.min(left, viewWidth - padding - width));
     let x, y;
-    if (isVertical) {
+    if (canFlip && !isVertical && roomOn(side) < width) {
+        // No room on the opposite side either.
+        x = insideX(side === "right" ? r.right + offset : r.left - offset - width);
+        side = roomOn("bottom") >= height || roomOn("bottom") >= roomOn("top") ? "bottom" : "top";
+        y = side === "bottom" ? r.bottom + offset : r.top - offset - height;
+        alignment = "";
+        isVertical = true;
+    } else if (isVertical) {
         y = side === "bottom" ? r.bottom + offset : r.top - offset - height;
         // For top and bottom, start is the left edge in a left-to-right page.
         const xFor = (a) => {
@@ -87,7 +98,7 @@ export function computePlacement(reference, floating, options = {}) {
                 x = otherX;
             }
         }
-        x = Math.max(padding, Math.min(x, viewWidth - padding - width));
+        x = insideX(x);
     } else {
         x = side === "right" ? r.right + offset : r.left - offset - width;
         if (!alignment)

@@ -29,7 +29,7 @@
  *   show(), hide()
  */
 import { computePlacement, onLayoutChange } from "./oo-placement.js";
-import { whenDocumentParsed } from "./oo-when-parsed.js";
+import { startWithChildren } from "./oo-when-parsed.js";
 import "./oo-theme.js";
 
 /** How long the mouse rests on a control before its tooltip appears, ms. */
@@ -109,7 +109,7 @@ class OOTooltipElement extends HTMLElement {
 
     connectedCallback() {
         if (!this.#target)
-            whenDocumentParsed(() => this.#start());
+            startWithChildren(this, () => this.#start(), "the control the tooltip is for");
     }
 
     disconnectedCallback() {
@@ -159,12 +159,13 @@ class OOTooltipElement extends HTMLElement {
         this.#target.classList.remove("oo-help--active");
     }
 
+    /** @returns {boolean} false when there is no control yet */
     #start() {
         if (this.#target)
-            return;
+            return true;
         const target = this.firstElementChild;
         if (!(target instanceof HTMLElement) || target.classList.contains("oo-tooltip"))
-            return;
+            return false;
         this.#target = target;
 
         const tip = this.#tip = document.createElement("div");
@@ -189,6 +190,7 @@ class OOTooltipElement extends HTMLElement {
         target.addEventListener("blur", this.#onBlur);
         target.addEventListener("click", this.#onClick);
         this.setAttribute("data-oo-ready", "");
+        return true;
     }
 
     /** Moves the control's title into the tooltip, so the browser does not show it too. */

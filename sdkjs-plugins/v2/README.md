@@ -23,6 +23,8 @@ html { height: 100%; overflow: hidden; }
 body { box-sizing: border-box; height: 100%; overflow: auto; }
 ```
 
+Paddings and gaps between the components are the plugin's to set. The editor's right panel has 12px at both sides in the Modern themes, and 15px on the left and 10px on the right in the others.
+
 ### From the plugin's code
 
 The plugin's own code is a module too, and imports what it needs. An import map gives v2 a short name:
@@ -61,14 +63,16 @@ Each component is a module of its own that loads what it needs, so `oo-select.js
 | `oo-tabs.js` | `<oo-tabs>` |
 | `oo-tooltip.js` | `<oo-tooltip>` |
 | `oo-number.js` | `<oo-number>` |
+| `oo-menu.js` | `<oo-menu>` |
 | `oo-message.js` | closing of messages, `createMessage()`, `closeMessage()` |
 | `oo-theme.js` | the theme, `applyTheme()`; every module above loads it |
 | `oo-popup.js` | `Popup`: a panel next to a control, closed by a click outside, Escape and Tab |
 | `oo-listbox.js` | `Listbox`: a list of options with the keyboard |
 | `oo-check-tree.js` | `CheckTree`: the marks of a tree of checkboxes, without DOM |
 | `oo-placement.js` | `computePlacement()`, `onLayoutChange()`: where to put a panel next to a control |
+| `oo-markup-problems.js` | `findMarkupProblems()`: the names in a page that v2 does not have, see [Mistakes in the markup](#mistakes-in-the-markup) |
 
-Button, input, checkbox, radio, toggle, search field and loader are CSS only and need no module. `oo-ui.js` exports everything in the table; the custom elements' classes are exported as `SelectElement`, `ListElement`, `TreeElement`, `TabsElement`, `TooltipElement` and `NumberElement`.
+The other components are drawn by `oo-ui.css` alone and need no module: button, link, input, checkbox, radio, toggle, segmented buttons, slider, search field, loader, progress, section that opens, table and scrollbars. `oo-ui.js` exports everything in the table; the custom elements' classes are exported as `SelectElement`, `ListElement`, `TreeElement`, `TabsElement`, `TooltipElement`, `NumberElement` and `MenuElement`.
 
 ### In the plugin's archive
 
@@ -106,6 +110,19 @@ Until the theme arrives, `oo-ui.css` uses the editor's Light colors, or Dark one
 
 Sizes are not sent to plugins. They are `--oo-*` properties with the values of the classic themes; the Modern themes (`theme-white`, `theme-night`) get their own sizes, radii and font. A custom theme gets the classic sizes.
 
+The ones of use in the plugin's own CSS, all of them being at the top of `oo-ui.css`:
+
+| Property | Classic | Modern |
+| :--- | :--- | :--- |
+| `--oo-font-size` | 11px | 12px |
+| `--oo-control-height`: button, field | 22px | 24px |
+| `--oo-control-height-small`, `--oo-control-height-large` | 20px, 30px | 20px, 32px |
+| `--oo-radius-button`, `--oo-radius-control` | 2px | 4px |
+| `--oo-radius-menu`: menu, list that opens | 4px | 8px |
+| `--oo-menu-shadow`: the shadow of what opens over the page | | |
+| `--oo-color-error`: the text of an error | | |
+| `--oo-disabled-opacity` | 0.4 | 0.4 |
+
 ## High contrast, less motion
 
 In a Windows high contrast theme (`forced-colors: active`) the color properties above become the system colors (`Canvas`, `CanvasText`, `Highlight`, `HighlightText`, `GrayText`), so the plugin's own CSS that uses them follows too. What the browser drops in that mode is drawn again: the boxes and marks of checkboxes and radios, the toggle, the slider, the progress bar, the chosen rows, the icons and the spinner. The value of a slider and of a progress bar is `Highlight`. A pressed button and the main action are `Highlight`. The cursor in a list or a tree is outlined, a focused control gets an outline, and a field with an error a dashed border.
@@ -116,6 +133,28 @@ When the system asks for less motion (`prefers-reduced-motion: reduce`), carets,
 
 All classes go on native elements, so the page works before and without the modules.
 
+| The panel needs | Component |
+| :--- | :--- |
+| an action | [Button](#button); `oo-btn--icon` for only an icon, `oo-link` for one that should not stand out |
+| an action and other ways to do it | [Split button](#split-button) |
+| several actions behind one button | [Menu](#menu) |
+| on or off | [Checkbox](#checkbox-radio) or [Toggle](#toggle) |
+| one of two or three, all in view | [Segmented buttons](#segmented-buttons); [Radio](#checkbox-radio) for longer texts |
+| one of a list | [Select](#select), with `search` for a long one |
+| several of a list | [Select](#select) with `multiple`, or [List](#list) to have them in view |
+| what a search has found, page by page | [Search field](#search-field) and [List](#list) |
+| folders, anything with levels | [Tree](#tree), or a [Select](#select) with a tree in it |
+| a number | [Number field](#input-textarea); [Slider](#slider) when about right is enough |
+| text | [Input, textarea](#input-textarea) |
+| several panels in one place | [Tabs](#tabs) |
+| what is rarely needed | [Section that opens](#section-that-opens) |
+| data to read | [Table](#table) |
+| to explain a control | [Tooltip, help button](#tooltip-help-button) |
+| to tell the result, or an error | [Message](#message); `oo-field__error` for one field |
+| to show that work goes on | `aria-busy` on the [button](#button) that started it, [Loader](#loader), [Progress](#progress) when its length is known |
+
+`hidden` hides any of them.
+
 ### Button
 
 ```html
@@ -125,17 +164,47 @@ All classes go on native elements, so the page works before and without the modu
 <!-- dialog footer -->
 <button type="button" class="oo-btn oo-btn--dialog oo-btn--primary">OK</button>
 <button type="button" class="oo-btn oo-btn--dialog">Cancel</button>
+
+<!-- only an icon -->
+<button type="button" class="oo-btn oo-btn--icon" aria-label="Settings" title="Settings">
+  <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">…</svg>
+</button>
+
+<!-- an icon before the text -->
+<button type="button" class="oo-btn oo-btn--auto">
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">…</svg>
+  Insert citation
+</button>
 ```
 
 | Class | What it changes |
 | :--- | :--- |
 | `oo-btn` | normal button, 75px minimum width |
-| `oo-btn--primary` | the dialog's main action |
+| `oo-btn--primary` | the main action of a dialog or a panel, one in each |
 | `oo-btn--dialog` | a button in a dialog's footer (OK, Cancel, Apply): bold, 86px minimum width, as in the editor's dialogs. Buttons inside a panel stay without it |
 | `oo-btn--small`, `oo-btn--large` | height |
 | `oo-btn--auto` | width follows the text |
+| `oo-btn--icon` | only an icon, as the editor's toolbar buttons: a 20px square, 24px in the Modern themes, with no border or background until hovered |
 
 States: `:hover`, `:focus-visible`, `:active`, `aria-pressed="true"`, `disabled` or `aria-disabled="true"`.
+
+The icon of `oo-btn--icon` is the plugin's, in the middle of the button; in a button with text it stands before the text, 4px from it. An `<svg>` with `fill="currentColor"` takes the theme's color for icons and the pressed button's color, and the high contrast theme's; an `<img>` keeps its own colors. A button without text needs a name: `aria-label` gives it, and `title` or [`<oo-tooltip>`](#tooltip-help-button) shows the mouse what the button does.
+
+While its action runs, a button with `aria-busy="true"` shows the loader's spinner instead of its text and icon. It keeps its width and its name, and the mouse cannot press it:
+
+```html
+<button type="button" class="oo-btn oo-btn--dialog oo-btn--primary" aria-busy="true">OK</button>
+```
+
+`aria-busy` does not stop the keys: Enter and Space still send `click`, so the click handler returns while the button is busy.
+
+`oo-link` draws a button as the editor's links (`label.link`), for an action such as "Show advanced settings" or "Reset": the text in the panel's color, with a dotted line under it. It stays a `<button>` for the keys and screen readers.
+
+```html
+<button type="button" class="oo-link">Show advanced settings</button>
+```
+
+States: `:hover`, `:focus-visible`, `disabled` or `aria-disabled="true"`. Under the mouse the text pales to the color of the line, as in the plugins' design in Figma: the editor's own links stay as they are.
 
 ### Input, textarea
 
@@ -186,6 +255,19 @@ States: `:checked`, `:indeterminate` (set from JS), `:hover`, `:focus-visible`, 
 ```
 
 The editor's switcher: a checkbox drawn as a switch. States: `:checked`, `:hover`, `:focus-visible`, `disabled`.
+
+### Segmented buttons
+
+```html
+<fieldset class="oo-segmented">
+  <legend class="oo-field__label">Align</legend>
+  <label><input type="radio" name="align" value="left" checked>Left</label>
+  <label><input type="radio" name="align" value="center">Center</label>
+  <label><input type="radio" name="align" value="right">Right</label>
+</fieldset>
+```
+
+Two or three choices of one setting side by side, as the editor's groups of toggle buttons: radio buttons drawn as joined buttons, the chosen one pressed. The browser's radio buttons stay under the buttons, so the keys and the value are theirs: Tab goes to the chosen one, the arrows choose the next, `change` and the form's value come as from any radio button. An `<svg>` or an `<img>` in a label is its icon; a label with only an icon is named by `aria-label` on its `<input>`. States: `:checked`, `:hover`, `:focus-visible`, `disabled` on an input or on the whole fieldset. To switch between panels, use [tabs](#tabs).
 
 ### Slider
 
@@ -255,6 +337,8 @@ container.prepend(message);
 closeMessage(message);
 ```
 
+`createMessage()` sets the role: `alert` for an error, `status` for the rest. Without `closeLabel` the message has no close button.
+
 ### Tooltip, help button
 
 ```html
@@ -269,7 +353,49 @@ closeMessage(message);
 
 `<oo-tooltip>` wraps one control and takes its `title`; without the module the browser shows the title. The tooltip appears after the mouse rests on the control for half a second, and at once when the control gets the focus from the keyboard. It goes on Escape, when the mouse leaves and on blur. The control gets `aria-describedby`. A help button (`oo-help`) also opens and closes its tooltip on a click.
 
-`placement` on `<oo-tooltip>` is a side with an optional alignment: `top`, `bottom`, `left` or `right`, alone or with `-start` or `-end`, as `top-start`; `bottom-start` by default. Start and end follow the direction of the page's text. When the tooltip does not fit on its side it goes to the opposite one. Its `text` property changes the text, as does a new `title` on the control; `show()` and `hide()` work from code.
+`placement` on `<oo-tooltip>` is a side with an optional alignment: `top`, `bottom`, `left` or `right`, alone or with `-start` or `-end`, as `top-start`; `bottom-start` by default. Start and end follow the direction of the page's text. When the tooltip does not fit on its side it goes to the opposite one; one that fits neither on the left nor on the right, as in a narrow panel, goes below or above. Its `text` property changes the text, as does a new `title` on the control; `show()` and `hide()` work from code.
+
+### Menu
+
+```html
+<oo-menu>
+  <button type="button" class="oo-btn oo-btn--icon" aria-label="Actions">…</button>
+  <menu>
+    <li><button type="button"><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">…</svg>Rename</button></li>
+    <li><button type="button">Move to</button>
+      <menu>
+        <li><button type="button">Articles</button></li>
+        <li><button type="button">Books</button></li>
+      </menu>
+    </li>
+    <li role="separator"></li>
+    <li><button type="button" disabled>Delete</button></li>
+  </menu>
+</oo-menu>
+```
+
+The editor's menu of actions, such as the one behind the "⋯" of a row in a list. The button right before the `<menu>` in `<oo-menu>` opens it, under the button, or above it when there is more room there. Nothing goes between or around the two, `<oo-tooltip>` neither: `title` on the button shows its name. The items are the plugin's buttons, or links (`<a href>`): their `click` is the action, and then the menu closes. An item with a `<menu>` after it opens that one next to itself as a submenu and gets a caret; in a panel too narrow for the two the submenu goes below its item or above it. `<li role="separator">` is a line between groups of items, `disabled` turns an item off. Without the module the menu is a list of the same buttons under the button.
+
+An `<svg>` or an `<img>` first in an item is its icon, in a column of the editor's icon size: 20px, 24px in the Modern themes. Every item of that menu then starts its text after the column. `class="oo-menu__end"` puts an icon at the end the same way. An `<svg>` with `fill="currentColor"` takes the theme's color for icons, and the pressed item's color.
+
+`isOpen`, `open()` and `close()` work from code. The button gets `aria-haspopup`, `aria-expanded` and `aria-controls`; the menus, items and rows get the roles `menu`, `menuitem` and `none`, also those the plugin adds later. Keys on the button: Enter, Space and ↓ open the menu on its first item, ↑ on its last. In the menu: ↑ ↓ Home End move, Enter and Space act, → opens a submenu and ← closes it (mirrored in RTL), letters jump to the next item starting with them, Escape closes a submenu or the menu and gives the focus back to the button, Tab closes the menu and moves on. The mouse takes the focus along, and an item with a submenu opens it when the mouse is on it.
+
+### Split button
+
+```html
+<oo-menu class="oo-split">
+  <button type="button" class="oo-btn">Insert citation</button>
+  <button type="button" class="oo-btn" aria-label="More ways to insert"></button>
+  <menu>
+    <li><button type="button">As a footnote</button></li>
+    <li><button type="button">Without the author</button></li>
+  </menu>
+</oo-menu>
+```
+
+The editor's split button: the action first, then a narrow button with a caret that opens a [menu](#menu) of the other ways to do it, under the whole of them. The two are separate buttons, each with its own click and its own stop for Tab; the second one needs a name in `aria-label`. While the menu is open both have the focus border, and the caret button is pressed with its caret turned up. It needs `oo-menu.js`; without it the menu is a list under the two buttons.
+
+The states are those of two buttons too: to turn the whole of it off put `disabled` on both, while the action runs put `aria-busy="true"` on the first and `disabled` on the second. `oo-btn--primary` goes on the first only.
 
 ### Tree
 
@@ -323,9 +449,13 @@ Branches that are not loaded are not searched. `CheckTree` from `oo-check-tree.j
 </oo-list>
 ```
 
-A list on the page, as the editor's list views. As with `<oo-select>`, the native `<select>` keeps the value and sends `change`; without the module the native list box works. `size` sets how many rows are seen (or set the height of `<oo-list>`), `multiple` gives checkboxes. `value`, `nativeSelect` and `refresh()` work as on `<oo-select>`. Keys: ↑ ↓ Home End PageUp PageDown move, Space and Enter choose, letters jump.
+A list on the page, as the editor's list views. As with `<oo-select>`, the native `<select>` keeps the value and sends `change`; without the module the native list box works. `multiple` gives checkboxes. `value`, `nativeSelect` and `refresh()` work as on `<oo-select>`. What names and describes the list goes on the select: `<label for>`, `aria-label`, `aria-labelledby`, `aria-describedby`, `aria-invalid`, and `disabled`. Keys: ↑ ↓ Home End PageUp PageDown move, Space and Enter choose, letters jump.
 
 Only text options, with a second line from `title` as in [Select](#select): an item with an icon needs its own markup.
+
+`size` sets how many rows of one line are seen. A row with a second line is 36px high, not 20px, so fewer of them are: seven take `size="13"`. `max-height` of `<oo-list>` sets the height in pixels instead; `flex: 1; max-height: none` fills the rest of a column.
+
+An empty list shows nothing. When a search finds nothing, put `hidden` on the list and show a line of the plugin's own, such as `<p class="oo-field__hint" role="status">Nothing found</p>`.
 
 #### Page by page
 
@@ -344,7 +474,7 @@ list.loadMore = async () => {
 
 The list calls it when the user scrolls, turns the wheel or moves with the keys to less than a view from its end; never by itself, as each page may be a request against a rate limit. One call at a time: meanwhile the list has `aria-busy` and a spinner in the row at its end, which is there while more may come. The view and the keyboard's place stay where they are when the options arrive. Until the last page the options have `aria-setsize="-1"`: the size is not known.
 
-The paging ends when the function returns anything but `true`, or throws: the error goes to the console, a message to the user is the plugin's. Setting `loadMore` starts the paging again, also with the same function, as for a new search; a call still running is then not waited for. The function adds the options itself, so a late page of an old search is the plugin's to drop.
+The paging ends when the function returns anything but `true`, or throws: the error goes to the console, a message to the user is the plugin's. Setting `loadMore` starts the paging again, also with the same function, as for a new search; a call still running is then not waited for. The function adds the options itself, so a late page of an old search is the plugin's to drop. `loadMore = null` ends the paging: set it before a new search, and leave it so when the first page is the only one.
 
 `<oo-select>` has no `loadMore`: its search looks through the options it has.
 
@@ -382,6 +512,10 @@ The search options of the editor's search panel: the tree's caret before the tit
 ```
 
 For data to read: the box of the editor's lists and the header of its lists with columns. A `<th scope="row">` in the body is the name of its row, as in a table of properties; a `<caption>` goes above. Rows are not chosen: for that, `<oo-list>`.
+
+### Scrollbars
+
+The scrollbars of `.oo-ui` and of everything in it are the editor's ones of panels and lists, with no class to add: a 9px thumb 1px from the edge, with a border and a grip, no arrows; under the mouse the thumb and its rail darken. Firefox cannot draw them that way and shows its thin scrollbars in the theme's colors. In high contrast the system draws its own. `--oo-scrollbar-size` is their width with the gaps, 11px.
 
 ### Select
 
@@ -438,17 +572,32 @@ A tree instead of a list:
 </oo-select>
 ```
 
-The nodes come from the tree's `setNodes()` and `loadChildren`; read them with its `getCheckedIds()` or `value`, listen to its `change`. The field shows the checked items, or the chosen one. A tree with checkboxes stays open while they are checked; a tree without them closes on a choice. The search shows the found items with their parents. In the search field ← and → open and close branches while the field is empty. The `<oo-tree>` gives the field its `aria-label`, `aria-labelledby` and `aria-describedby`; `disabled` goes on `<oo-select>`. The select's `tree` property is the `<oo-tree>`.
+The nodes come from the tree's `setNodes()` and `loadChildren`; read them with its `getCheckedIds()` or `value`, listen to its `change`. The field shows the checked items, or the chosen one, also after `setCheckedIds()` or `value` from code. A tree with checkboxes stays open while they are checked; a tree without them closes on a choice. The search shows the found items with their parents. In the search field ← and → open and close branches while the field is empty. The `<oo-tree>` gives the field its `aria-label`, `aria-labelledby` and `aria-describedby`; `disabled` goes on `<oo-select>`. The select's `tree` property is the `<oo-tree>`.
 
 `Popup`, `Listbox` and `Tree` can be used on their own; their modules describe them.
 
+## Mistakes in the markup
+
+The browser passes over a class or an element that it does not know in silence. v2 names it in the console, as an error:
+
+- A component without the child it needs says what to put inside: `<oo-list>: put a <select> inside`. One that a script adds later says it too.
+- Once the page has loaded, `oo-ui.js` names the elements and classes that start with `oo-` and are not v2's, a class such as `oo-btn--primary` without its `oo-btn`, and `oo-ui.css` when it is not on the page.
+
+For what comes into the page later there is `findMarkupProblems()`, also on `window.OOUI`: it returns the same as an array of strings, for the whole page or for the element given. An empty array is what a test of the plugin expects.
+
+Names that start with `oo-` are v2's: start the plugin's own classes with something else.
+
+Two things are not named, as they may be meant: `<body>` without `class="oo-ui"`, and an `<oo-tooltip>` without a text.
+
 ## Overriding
 
-The styles sit in the CSS layers `oo.tokens`, `oo.base`, `oo.components`. Any rule of the plugin outside a layer wins over them without `!important`. This also means a plugin's bare `button { … }` changes `.oo-btn`.
+The styles sit in the CSS layers `oo.tokens`, `oo.base`, `oo.components`, `oo.hidden`. Any rule of the plugin outside a layer wins over them without `!important`. This also means a plugin's bare `button { … }` changes `.oo-btn`, and its own `display` wins over `hidden`, as anywhere in CSS: `.my-row { display: flex }` needs `.my-row[hidden] { display: none }`.
 
 ## Showcase
 
 `sdkjs-plugins/content/ui-showcase` shows every component and state in the current theme.
+
+It also opens without the editor, at [onlyoffice.github.io/sdkjs-plugins/content/ui-showcase](https://onlyoffice.github.io/sdkjs-plugins/content/ui-showcase/): with the editor's themes to choose from, and the code of each section from this README.
 
 ## Tests
 
@@ -475,13 +624,17 @@ The tests build their pages themselves and serve the files of v2 from disk: no s
 | `list.spec.mjs` | `<oo-list>` |
 | `long-list.spec.mjs` | a long `<oo-select>` and `<oo-list>`: only the rows in view in the page, keys, the wheel, search, width, groups |
 | `load-more.spec.mjs` | `<oo-list>` page by page: the wheel and the keys ask, one call at a time, the end of the paging, a new search, a failure, a list that grows long |
-| `css-components.spec.mjs` | the slider, the progress bar, the section that opens and the table: what they draw, read from the screen, keys and the mouse, RTL |
+| `css-components.spec.mjs` | the icon button, the busy button, the link, the segmented buttons, the slider, the progress bar, the section that opens and the table: what they draw, read from the screen, keys and the mouse, RTL; `hidden` on every component |
+| `menu.spec.mjs` | `<oo-menu>`: keys, mouse, submenus and where they stand, also in a narrow panel, closing, the icon column, a menu without the module |
+| `scrollbars.spec.mjs` | the scrollbars: what they draw, read from the screen, under the mouse, in a theme, in forced colors |
 | `tabs.spec.mjs` | `<oo-tabs>` |
 | `number.spec.mjs` | `<oo-number>`: the buttons, holding one down (on Playwright's clock), RTL |
 | `tooltip.spec.mjs` | `<oo-tooltip>` and the help button |
 | `message.spec.mjs` | closing of messages, `createMessage()` |
+| `markup-problems.spec.mjs` | what the console says about a component without its child and about names v2 does not have; the list of the classes against the styles, the modules, this README and the showcase |
 | `aria.spec.mjs` | what assistive technology is told: roles, names and states, as ARIA snapshots |
 | `system.spec.mjs` | high contrast (forced colors) and less motion |
+| `showcase.spec.mjs` | the showcase without the editor: the themes to choose from, the code from this README, the copy button; in a frame, as in the editor, none of that |
 | `page.spec.mjs` | the theme, the page without modules, `oo-ui.js` and `window.OOUI`, one component's module, a module that runs while the page is read, v2 loaded twice |
 
 A test also fails on any error in the page's console.

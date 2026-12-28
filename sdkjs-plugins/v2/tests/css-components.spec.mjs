@@ -1,6 +1,7 @@
-// The components that oo-ui.css draws alone: the slider, the progress bar,
-// the section that opens and the table. What a slider and a progress bar
-// draw is read from the screen.
+// The components that oo-ui.css draws alone: the icon button, the busy
+// button, the link, the segmented buttons, the slider, the progress bar,
+// the section that opens and the table. What an icon button, a busy button, a slider and a
+// progress bar draw is read from the screen.
 import { test, expect, openPage, colorsAt, cssColor } from "./helpers.mjs";
 
 // The colors of the Modern Light theme that the editor sends.
@@ -28,6 +29,273 @@ const WIDTH = 300;
 async function colorsAlong(locator, fractions, dy = 0) {
     const box = await locator.boundingBox();
     return colorsAt(locator, fractions.map((f) => [f * box.width, box.height / 2 + dy]));
+}
+
+test.describe("icon button", () => {
+    // A square icon, so that its middle has the icon's color on the screen.
+    const ICON = `<svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><rect width="14" height="14"/></svg>`;
+    const BUTTONS = `
+        <button type="button" class="oo-btn oo-btn--icon" id="settings" aria-label="Settings">${ICON}</button>
+        <button type="button" class="oo-btn oo-btn--icon" id="pin" aria-label="Pin" aria-pressed="true">${ICON}</button>
+        <button type="button" class="oo-btn oo-btn--icon" id="off" aria-label="Off" disabled>${ICON}</button>`;
+    // Colors that differ from each other, to tell which one is used.
+    const COLORS = {
+        name: "theme-test",
+        type: "light",
+        "icon-normal": "#112233",
+        "text-normal-pressed": "#aa0011",
+        "highlight-button-hover": "#00aa22",
+        "highlight-button-pressed": "#2200aa",
+        "border-control-focus": "#ff8800"
+    };
+    const TRANSPARENT = "rgba(0, 0, 0, 0)";
+
+    /** The button's size, corner and colors, and on the screen the color of the icon's middle and of the button's corner. */
+    async function look(page, selector) {
+        const button = page.locator(selector);
+        const style = await button.evaluate((element) => {
+            const style = getComputedStyle(element);
+            return { width: element.offsetWidth, height: element.offsetHeight, radius: style.borderTopLeftRadius, background: style.backgroundColor, border: style.borderTopColor };
+        });
+        const [icon, corner] = await colorsAt(button, [[style.width / 2, style.height / 2], [2, 2]]);
+        return { ...style, icon, corner };
+    }
+
+    test("the editor's toolbar button: 20px, 24px in the Modern themes, no border or background, the icon in the color for icons", async ({ page }) => {
+        await openPage(page, BUTTONS);
+        const panel = (await colorsAt(page.locator("body"), [[1, 1]]))[0];
+        expect(await look(page, "#settings")).toEqual({
+            width: 20, height: 20, radius: "1px", background: TRANSPARENT, border: TRANSPARENT,
+            icon: await cssColor(page, "var(--icon-normal)"), corner: panel
+        });
+
+        await page.evaluate((theme) => OOUI.applyTheme(theme), WHITE);
+        expect(await look(page, "#settings")).toMatchObject({ width: 24, height: 24, radius: "4px", background: TRANSPARENT, border: TRANSPARENT, icon: WHITE["icon-normal"] });
+
+        await expect(page.getByRole("button", { name: "Settings" })).toBeVisible();
+        await expect(page.locator("#off")).toHaveCSS("opacity", "0.4");
+    });
+
+    test("hovered and pressed it has the editor's backgrounds, a pressed icon the pressed color, the focus from the keyboard a ring", async ({ page }) => {
+        await openPage(page, BUTTONS);
+        await page.evaluate((theme) => OOUI.applyTheme(theme), COLORS);
+
+        await page.locator("#settings").hover();
+        expect(await look(page, "#settings")).toMatchObject({ icon: COLORS["icon-normal"], corner: COLORS["highlight-button-hover"] });
+
+        await page.mouse.move(0, 0);
+        expect(await look(page, "#pin")).toMatchObject({ icon: COLORS["text-normal-pressed"], corner: COLORS["highlight-button-pressed"] });
+
+        await page.keyboard.press("Tab");
+        await expect(page.locator("#settings")).toBeFocused();
+        await expect(page.locator("#settings")).toHaveCSS("border-top-color", "rgb(255, 136, 0)");
+        expect(await page.locator("#settings").evaluate((button) => getComputedStyle(button).boxShadow)).toContain("rgb(255, 136, 0)");
+    });
+});
+
+test.describe("busy button", () => {
+    const BUSY = `
+<button type="button" class="oo-btn" id="sync">Synchronize all the citations</button>
+<button type="button" class="oo-btn oo-btn--icon" id="icon" aria-label="Settings"><svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><rect width="14" height="14"/></svg></button>`;
+
+    /** The screen's colors along the middle of the button, left of the spinner. */
+    async function textLine(page) {
+        const box = await page.locator("#sync").boundingBox();
+        const points = [];
+        for (let x = 6; x < box.width / 2 - 10; x += 1)
+            points.push([x, box.height / 2]);
+        return colorsAt(page.locator("#sync"), points);
+    }
+
+    test("a spinner instead of the text, at the same width and with the same name; the mouse cannot press it", async ({ page }) => {
+        await openPage(page, BUSY);
+        const sync = page.locator("#sync");
+        const width = (await sync.boundingBox()).width;
+        const background = await cssColor(page, "var(--background-normal)");
+        expect((await textLine(page)).some((color) => color !== background), "the text before").toBe(true);
+
+        await page.evaluate(() => document.querySelectorAll("button").forEach((b) => b.setAttribute("aria-busy", "true")));
+        expect((await sync.boundingBox()).width).toBe(width);
+        expect(await textLine(page), "no text while busy").toEqual((await textLine(page)).map(() => background));
+        await expect(page.getByRole("button", { name: "Synchronize all the citations" })).toBeVisible();
+        const spinner = await sync.evaluate((b) => {
+            const after = getComputedStyle(b, "::after");
+            return { width: after.width, height: after.height, color: after.backgroundColor, animation: after.animationName };
+        });
+        expect(spinner).toEqual({ width: "16px", height: "16px", color: await sync.evaluate((b) => getComputedStyle(b).color), animation: "oo-rotation" });
+        await expect(page.locator("#icon svg")).toHaveCSS("visibility", "hidden");
+
+        await page.evaluate(() => {
+            window.clicks = 0;
+            document.getElementById("sync").addEventListener("click", () => window.clicks++);
+        });
+        await sync.click({ force: true });
+        expect(await page.evaluate(() => window.clicks), "a click of the mouse").toBe(0);
+    });
+
+    test("in forced colors the text is gone too and the spinner is drawn", async ({ page }) => {
+        await page.emulateMedia({ forcedColors: "active" });
+        await openPage(page, BUSY);
+        await page.locator("#sync").evaluate((b) => b.setAttribute("aria-busy", "true"));
+        const canvas = await cssColor(page, "Canvas");
+        expect(await textLine(page)).toEqual((await textLine(page)).map(() => canvas));
+        // The browser would bring the text back; the tokens give the system colors.
+        await expect(page.locator("#sync")).toHaveCSS("forced-color-adjust", "none");
+        await expect(page.locator("#sync")).toHaveCSS("color", await cssRgb(page, "CanvasText"));
+        await expect(page.locator("#sync")).toHaveCSS("border-top-color", await cssRgb(page, "CanvasText"));
+    });
+});
+
+test.describe("link", () => {
+    const LINK = `<p>Text <button type="button" class="oo-link" id="more">Show advanced settings</button> <button type="button" class="oo-link" id="off" disabled>Reset</button></p>`;
+
+    test("the text in the panel's color with a dotted line under it, as the editor's links; paler under the mouse", async ({ page }) => {
+        await openPage(page, LINK);
+        const more = page.locator("#more");
+        await expect(more).toHaveCSS("color", await cssRgb(page, "var(--text-normal)"));
+        await expect(more).toHaveCSS("border-bottom-style", "dotted");
+        await expect(more).toHaveCSS("border-bottom-width", "1px");
+        await expect(more).toHaveCSS("border-bottom-color", await cssRgb(page, "var(--text-secondary)"));
+        await expect(more).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+        await expect(more).toHaveCSS("padding-left", "0px");
+        await expect(more).toHaveCSS("font-size", await page.locator("p").evaluate((p) => getComputedStyle(p).fontSize));
+        // Figma's hover: the text takes the line's color.
+        await more.hover();
+        await expect(more).toHaveCSS("color", await cssRgb(page, "var(--text-secondary)"));
+        await expect(more).toHaveCSS("border-bottom-color", await cssRgb(page, "var(--text-secondary)"));
+        await expect(page.locator("#off")).toHaveCSS("opacity", "0.4");
+        await expect(page.getByRole("button", { name: "Show advanced settings" })).toBeVisible();
+    });
+
+    test("the focus from the keyboard has a ring, Highlight in forced colors", async ({ page }) => {
+        await openPage(page, LINK);
+        await page.keyboard.press("Tab");
+        await expect(page.locator("#more")).toBeFocused();
+        await expect(page.locator("#more")).toHaveCSS("outline-style", "solid");
+        await expect(page.locator("#more")).toHaveCSS("outline-color", await cssRgb(page, "var(--border-control-focus)"));
+        await page.emulateMedia({ forcedColors: "active" });
+        await expect(page.locator("#more")).toHaveCSS("outline-color", await cssRgb(page, "Highlight"));
+        await expect(page.locator("#more")).toHaveCSS("outline-width", "2px");
+    });
+});
+
+test.describe("segmented buttons", () => {
+    const ALIGN = `
+<button id="before">Before</button>
+<fieldset class="oo-segmented">
+    <legend class="oo-field__label">Align</legend>
+    <label><input type="radio" name="align" value="left" checked>Left</label>
+    <label><input type="radio" name="align" value="center">Center</label>
+    <label><input type="radio" name="align" value="right" disabled>Right</label>
+</fieldset>
+<fieldset class="oo-segmented" id="off" disabled>
+    <legend>Off</legend>
+    <label><input type="radio" name="off" value="a" checked>A</label>
+    <label><input type="radio" name="off" value="b">B</label>
+</fieldset>`;
+
+    const label = (page, name) => page.locator("label", { hasText: name });
+
+    test("a group of radio buttons named by its legend, the browser's keys and value", async ({ page }) => {
+        await openPage(page, ALIGN);
+        await expect(page.getByRole("group", { name: "Align" })).toBeVisible();
+        await expect(page.getByRole("radio", { name: "Left" })).toBeChecked();
+        await expect(page.getByRole("radio", { name: "Right" })).toBeDisabled();
+        await page.evaluate(() => {
+            window.changes = [];
+            document.addEventListener("change", (event) => window.changes.push(event.target.value));
+        });
+
+        await page.locator("#before").focus();
+        await page.keyboard.press("Tab");
+        await expect(page.getByRole("radio", { name: "Left" })).toBeFocused();
+        await page.keyboard.press("ArrowRight");
+        await expect(page.getByRole("radio", { name: "Center" })).toBeChecked();
+        // The one that is off is skipped.
+        await page.keyboard.press("ArrowRight");
+        await expect(page.getByRole("radio", { name: "Left" })).toBeChecked();
+
+        await label(page, "Center").click();
+        await expect(page.getByRole("radio", { name: "Center" })).toBeChecked();
+        expect(await page.evaluate(() => window.changes)).toEqual(["center", "left", "center"]);
+        // The radio button covers its button inside the border, unseen.
+        const box = await label(page, "Center").boundingBox();
+        const input = await page.getByRole("radio", { name: "Center" }).boundingBox();
+        expect(input).toEqual({ x: box.x + 1, y: box.y + 1, width: box.width - 2, height: box.height - 2 });
+        await expect(page.getByRole("radio", { name: "Center" })).toHaveCSS("opacity", "0");
+    });
+
+    test("joined buttons of the button's size, the chosen one pressed; hover, focus and off", async ({ page }) => {
+        await openPage(page, ALIGN);
+        const left = await label(page, "Left").boundingBox();
+        const center = await label(page, "Center").boundingBox();
+        const right = await label(page, "Right").boundingBox();
+        const button = await page.evaluate(() => {
+            const probe = document.createElement("button");
+            probe.className = "oo-btn";
+            probe.textContent = "Center";
+            document.body.append(probe);
+            const box = probe.getBoundingClientRect();
+            const radius = getComputedStyle(probe).borderTopLeftRadius;
+            probe.remove();
+            return { height: box.height, radius: radius };
+        });
+        expect(left.height).toBe(button.height);
+        // One border between two buttons.
+        expect(center.x).toBe(left.x + left.width - 1);
+        expect(right.x).toBe(center.x + center.width - 1);
+        // The button's radius on the outer corners only.
+        await expect(label(page, "Left")).toHaveCSS("border-top-left-radius", button.radius);
+        await expect(label(page, "Left")).toHaveCSS("border-top-right-radius", "0px");
+        await expect(label(page, "Right")).toHaveCSS("border-bottom-right-radius", button.radius);
+        await expect(label(page, "Center")).toHaveCSS("border-top-left-radius", "0px");
+        // The legend above, as a field's label.
+        const legend = await page.locator("legend").first().boundingBox();
+        expect(left.y).toBeGreaterThanOrEqual(legend.y + legend.height + 4 - 0.5);
+
+        await expect(label(page, "Left")).toHaveCSS("background-color", await cssRgb(page, "var(--highlight-button-pressed)"));
+        await expect(label(page, "Left")).toHaveCSS("color", await cssRgb(page, "var(--text-normal-pressed)"));
+        await expect(label(page, "Center")).toHaveCSS("background-color", await cssRgb(page, "var(--background-normal)"));
+        await expect(label(page, "Center")).toHaveCSS("border-top-color", await cssRgb(page, "var(--border-regular-control)"));
+
+        await label(page, "Center").hover();
+        await expect(label(page, "Center")).toHaveCSS("background-color", await cssRgb(page, "var(--highlight-button-hover)"));
+        await label(page, "Left").hover();
+        await expect(label(page, "Left")).toHaveCSS("background-color", await cssRgb(page, "var(--highlight-button-pressed-hover)"));
+
+        await page.locator("#before").focus();
+        await page.keyboard.press("Tab");
+        await expect(label(page, "Left")).toHaveCSS("border-top-color", await cssRgb(page, "var(--border-button-pressed-focus)"));
+        await expect(label(page, "Left")).not.toHaveCSS("box-shadow", "none");
+
+        await expect(label(page, "Right")).toHaveCSS("opacity", "0.4");
+        await expect(page.locator("#off label").first()).toHaveCSS("opacity", "0.4");
+        await expect(page.locator("#off label").first()).toHaveCSS("pointer-events", "none");
+    });
+
+    test("in forced colors the chosen one is Highlight and the focus an outline", async ({ page }) => {
+        await page.emulateMedia({ forcedColors: "active" });
+        await openPage(page, ALIGN);
+        await expect(label(page, "Left")).toHaveCSS("background-color", await cssRgb(page, "Highlight"));
+        await expect(label(page, "Left")).toHaveCSS("color", await cssRgb(page, "HighlightText"));
+        await expect(label(page, "Center")).toHaveCSS("color", await cssRgb(page, "CanvasText"));
+        await page.locator("#before").focus();
+        await page.keyboard.press("Tab");
+        await expect(label(page, "Left")).toHaveCSS("outline-style", "solid");
+        await expect(label(page, "Left")).toHaveCSS("outline-color", await cssRgb(page, "Highlight"));
+    });
+});
+
+/** A CSS color as rgb(), as getComputedStyle gives it. */
+function cssRgb(page, value) {
+    return page.evaluate((value) => {
+        const probe = document.createElement("span");
+        probe.style.color = value;
+        document.body.append(probe);
+        const color = getComputedStyle(probe).color;
+        probe.remove();
+        return color;
+    }, value);
 }
 
 test.describe("slider", () => {
@@ -231,4 +499,40 @@ test("the table has the box of a list and the header of the editor's lists", asy
     });
     expect(cell.x + cell.width - (text.x + text.width)).toBeLessThan(8);
     expect(cell.x + cell.width).toBeGreaterThan(table.x + table.width - 4);
+});
+
+test("hidden hides every component; the plugin's own display wins over it", async ({ page }) => {
+    const components = [
+        `<button type="button" class="oo-btn">a</button>`, `<button type="button" class="oo-btn oo-btn--icon" aria-label="a"></button>`,
+        `<button type="button" class="oo-link">a</button>`, `<button type="button" class="oo-help" aria-label="a"></button>`,
+        `<div class="oo-field"><label class="oo-field__label">a</label></div>`, `<span class="oo-field__label">a</span>`,
+        `<span class="oo-field__hint">a</span>`, `<span class="oo-field__error">a</span>`,
+        `<input class="oo-input" aria-label="a">`, `<textarea class="oo-textarea" aria-label="a"></textarea>`,
+        `<label class="oo-check"><input type="checkbox" class="oo-checkbox">a</label>`, `<input type="checkbox" class="oo-checkbox" aria-label="a">`,
+        `<input type="radio" class="oo-radio" aria-label="a">`, `<input type="checkbox" class="oo-toggle" aria-label="a">`,
+        `<fieldset class="oo-check-group oo-check-group--row">a</fieldset>`, `<fieldset class="oo-segmented"><label><input type="radio">a</label></fieldset>`,
+        `<input type="range" class="oo-range" aria-label="a">`, `<div class="oo-search"><input type="search" class="oo-input" aria-label="a"></div>`,
+        `<div class="oo-loader"><span class="oo-loader__spinner"></span></div>`, `<div class="oo-loadmask"></div>`,
+        `<progress class="oo-progress" aria-label="a"></progress>`, `<div class="oo-message oo-message--info">a</div>`,
+        `<details class="oo-details"><summary>a</summary></details>`, `<table class="oo-table"><tbody><tr><td>a</td></tr></tbody></table>`,
+        `<oo-select><select aria-label="a"><option>a</option></select></oo-select>`, `<oo-list><select size="3" aria-label="a"><option>a</option></select></oo-list>`,
+        `<oo-tree aria-label="a"><ul><li>a</li></ul></oo-tree>`, `<oo-tabs aria-label="a"><h3 class="oo-tabs__tab">a</h3><div class="oo-tabs__panel">a</div></oo-tabs>`,
+        `<oo-tooltip><button type="button" class="oo-btn" title="b">a</button></oo-tooltip>`, `<oo-number><input type="number" class="oo-input" aria-label="a"></oo-number>`,
+        `<oo-menu><button type="button" class="oo-btn">a</button><menu><li><button type="button">b</button></li></menu></oo-menu>`,
+        `<oo-menu class="oo-split"><button type="button" class="oo-btn">a</button><button type="button" class="oo-btn" aria-label="b"></button><menu><li><button type="button">b</button></li></menu></oo-menu>`
+    ];
+    for (const modules of [["oo-ui.js"], []]) {
+        await openPage(page, components.map((html) => `<div class="case">${html}</div>`).join("\n"), { modules, head: `<style>.mine { display: block; }</style>` });
+        const displays = (hidden) => page.evaluate((hidden) => Array.from(document.querySelectorAll(".case > :first-child"), (element) => {
+            element.hidden = hidden;
+            return getComputedStyle(element).display === "none" ? "" : element.outerHTML.slice(0, 60);
+        }), hidden);
+        expect((await displays(true)).filter(Boolean), "still there").toEqual([]);
+        expect((await displays(false)).every(Boolean), "shown again").toBe(true);
+    }
+    await page.locator(".oo-btn").first().evaluate((button) => {
+        button.classList.add("mine");
+        button.hidden = true;
+    });
+    await expect(page.locator(".oo-btn").first()).toBeVisible();
 });

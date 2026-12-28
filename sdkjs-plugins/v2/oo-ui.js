@@ -8,8 +8,10 @@
  *   <script type="module" src="https://onlyoffice.github.io/sdkjs-plugins/v2/oo-ui.js"></script>
  *
  * It applies the editor's theme to the page (oo-theme.js) and defines
- * <oo-select>, <oo-list>, <oo-tree>, <oo-tabs>, <oo-tooltip> and
- * <oo-number>. What the other modules of v2 export is exported here too.
+ * <oo-select>, <oo-list>, <oo-tree>, <oo-tabs>, <oo-tooltip>, <oo-number>
+ * and <oo-menu>. What the other modules of v2 export is exported here too.
+ * When the page has loaded it names in the console the oo- elements and
+ * classes that v2 does not have (oo-markup-problems.js).
  *
  * For plain scripts the same is on window.OOUI once this module has run,
  * which is after the page is read: use it from Asc.plugin.init or after
@@ -26,7 +28,9 @@ import { ListElement } from "./oo-list.js";
 import { TabsElement } from "./oo-tabs.js";
 import { TooltipElement } from "./oo-tooltip.js";
 import { NumberElement } from "./oo-number.js";
+import { MenuElement } from "./oo-menu.js";
 import { createMessage, closeMessage } from "./oo-message.js";
+import { findMarkupProblems } from "./oo-markup-problems.js";
 
 export const version = "2.0.0";
 
@@ -44,9 +48,16 @@ export {
     TabsElement,
     TooltipElement,
     NumberElement,
+    MenuElement,
     createMessage,
-    closeMessage
+    closeMessage,
+    findMarkupProblems
 };
+
+function reportMarkupProblems() {
+    for (const problem of findMarkupProblems())
+        console.error("Plugin UI v2: " + problem);
+}
 
 if (!window.OOUI) {
     window.OOUI = Object.freeze({
@@ -64,7 +75,13 @@ if (!window.OOUI) {
         TabsElement,
         TooltipElement,
         NumberElement,
+        MenuElement,
         createMessage,
-        closeMessage
+        closeMessage,
+        findMarkupProblems
     });
+    if (document.readyState === "complete")
+        reportMarkupProblems();
+    else
+        window.addEventListener("load", reportMarkupProblems, { once: true });
 }

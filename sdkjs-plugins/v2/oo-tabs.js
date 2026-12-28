@@ -22,7 +22,7 @@
  * Keys on a tab: ← → go to the next tab and show it (mirrored in RTL),
  * Home and End go to the first and the last.
  */
-import { whenDocumentParsed } from "./oo-when-parsed.js";
+import { startWithChildren } from "./oo-when-parsed.js";
 import "./oo-theme.js";
 
 let nextTabsNumber = 1;
@@ -36,7 +36,7 @@ class OOTabsElement extends HTMLElement {
 
     connectedCallback() {
         if (!this.#buttons.length)
-            whenDocumentParsed(() => this.#start());
+            startWithChildren(this, () => this.#start(), "headings with class=\"oo-tabs__tab\", each before its class=\"oo-tabs__panel\",");
     }
 
     get selectedIndex() {
@@ -47,12 +47,13 @@ class OOTabsElement extends HTMLElement {
         this.#select(Number(index), false);
     }
 
+    /** @returns {boolean} false when there are no headings yet */
     #start() {
         if (this.#buttons.length)
-            return;
+            return true;
         const headings = Array.from(this.querySelectorAll(":scope > .oo-tabs__tab"));
         if (!headings.length)
-            return;
+            return false;
         const baseId = this.id || "oo-tabs-" + nextTabsNumber++;
 
         const list = document.createElement("div");
@@ -98,6 +99,7 @@ class OOTabsElement extends HTMLElement {
         if (this.#buttons[selected].disabled)
             selected = this.#nextEnabled(selected, 1);
         this.#select(selected, false);
+        return true;
     }
 
     #copyAttribute(target, name) {

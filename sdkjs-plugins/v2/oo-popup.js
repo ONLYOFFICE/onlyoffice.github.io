@@ -10,11 +10,15 @@
  *
  * The panel is placed under the anchor, or above it when there is no
  * room below, and its height is limited to the room in the window.
+ * reference, when given, is the element to place it at instead, such as
+ * the whole of a split button whose part opens the panel.
  *
  * The popup closes itself on a click outside the anchor and the panel,
  * on Escape, on Tab, when the plugin frame loses focus and when another
  * popup opens. onClose receives the reason: "escape", "tab", "outside",
- * "blur", "other", or the one given to close().
+ * "blur", "other", or the one given to close(). onEscape, when given, is
+ * asked first on Escape: false keeps the popup open, for a panel that
+ * closes something of its own first, such as a submenu.
  */
 import { computePlacement, onLayoutChange } from "./oo-placement.js";
 
@@ -46,6 +50,8 @@ export class Popup {
             // The editor and the plugin must not also act on this Escape.
             event.preventDefault();
             event.stopPropagation();
+            if (this.#options.onEscape && this.#options.onEscape() === false)
+                return;
             this.close("escape");
         } else if (event.key === "Tab") {
             this.close("tab");
@@ -59,10 +65,12 @@ export class Popup {
     /**
      * @param {HTMLElement} anchor - the control the panel belongs to
      * @param {HTMLElement} panel - the element to show; it is hidden until open()
-     * @param {{placement?: string, offset?: number, matchWidth?: boolean, onClose?: function(string): void}} [options]
+     * @param {{placement?: string, offset?: number, matchWidth?: boolean, reference?: HTMLElement, onClose?: function(string): void, onEscape?: function(): boolean}} [options]
      *  placement: as for computePlacement in oo-placement.js, "bottom-start" by default;
      *  offset: gap between the anchor and the panel, px;
-     *  matchWidth: make the panel at least as wide as the anchor (true by default).
+     *  matchWidth: make the panel at least as wide as the anchor (true by default);
+     *  reference: the element the panel is placed at, the anchor by default;
+     *  onEscape: called on Escape before the popup closes; false keeps it open.
      */
     constructor(anchor, panel, options) {
         this.#anchor = anchor;
@@ -71,7 +79,9 @@ export class Popup {
             placement: "bottom-start",
             offset: 2,
             matchWidth: true,
-            onClose: null
+            reference: null,
+            onClose: null,
+            onEscape: null
         }, options);
         panel.classList.add("oo-popup");
         panel.hidden = true;
@@ -120,12 +130,12 @@ export class Popup {
     }
 
     #startPlacement() {
-        const anchor = this.#anchor;
+        const reference = this.#options.reference || this.#anchor;
         const panel = this.#panel;
         const options = this.#options;
         const placementOptions = { placement: options.placement, offset: options.offset, padding: WINDOW_PADDING };
 
-        this.#stopAutoUpdate = onLayoutChange(anchor, panel, () => {
+        this.#stopAutoUpdate = onLayoutChange(reference, panel, () => {
             if (!this.#isOpen)
                 return;
             // Measured at the window's corner and at full height: in its old
@@ -134,11 +144,11 @@ export class Popup {
             panel.style.left = "0px";
             panel.style.top = "0px";
             panel.style.maxHeight = "";
-            panel.style.minWidth = options.matchWidth ? anchor.getBoundingClientRect().width + "px" : "";
-            const chosen = computePlacement(anchor, panel, placementOptions);
+            panel.style.minWidth = options.matchWidth ? reference.getBoundingClientRect().width + "px" : "";
+            const chosen = computePlacement(reference, panel, placementOptions);
             panel.style.maxHeight = Math.max(MIN_HEIGHT, Math.floor(chosen.availableHeight)) + "px";
-            // The height may be smaller now, which moves a panel above the anchor.
-            const result = computePlacement(anchor, panel, Object.assign({}, placementOptions, { placement: chosen.placement, flip: false }));
+            // The height may be smaller now, which moves a panel above the reference.
+            const result = computePlacement(reference, panel, Object.assign({}, placementOptions, { placement: chosen.placement, flip: false }));
             panel.style.left = result.x + "px";
             panel.style.top = result.y + "px";
             panel.setAttribute("data-placement", result.placement);

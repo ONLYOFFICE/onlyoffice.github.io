@@ -9,6 +9,7 @@ const CONTROLS = `
 <button class="oo-btn" id="plain">Plain</button>
 <button class="oo-btn" aria-pressed="true" id="pressed">Pressed</button>
 <button class="oo-btn oo-btn--primary" id="primary">OK</button>
+<button class="oo-btn oo-btn--icon" aria-pressed="true" id="icon-pressed" aria-label="Pin"><svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><rect width="14" height="14"/></svg></button>
 <input class="oo-input" aria-invalid="true" id="error" value="Wrong">
 <div class="oo-loader" role="status"><span class="oo-loader__spinner"></span><span class="oo-loader__text">Loading…</span></div>
 <oo-select><select aria-label="Style"><option>APA</option><option>MLA</option></select></oo-select>
@@ -103,15 +104,19 @@ test.describe("forced colors", () => {
         }
     });
 
-    test("a pressed button and the main action are Highlight, their text is not on a plate", async ({ page }) => {
+    test("a pressed button and the main action are Highlight, their text and icon are not on a plate", async ({ page }) => {
         await openPage(page, CONTROLS);
         const colors = await systemColors(page);
-        for (const selector of ["#pressed", "#primary"]) {
+        for (const selector of ["#pressed", "#primary", "#icon-pressed"]) {
             const style = await styleOf(page, selector);
             expect(style.backgroundColor, selector).toBe(colors.Highlight);
             expect(style.color, selector).toBe(colors.HighlightText);
             expect(await page.locator(selector).evaluate((element) => getComputedStyle(element).forcedColorAdjust), selector).toBe("none");
         }
+        // The icon's fill is currentColor: HighlightText on Highlight.
+        const icon = page.locator("#icon-pressed");
+        const size = (await icon.boundingBox()).width;
+        expect(await colorsAt(icon, [[size / 2, size / 2], [2, 2]])).toEqual([await cssColor(page, "HighlightText"), await cssColor(page, "Highlight")]);
     });
 
     test("the focus is an outline, as its shadow is not drawn", async ({ page }) => {

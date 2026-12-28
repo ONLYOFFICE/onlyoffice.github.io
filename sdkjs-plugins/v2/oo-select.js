@@ -111,6 +111,11 @@ class OOSelectElement extends HTMLElement {
                     }
                 });
                 this.#waitForContent.observe(this, { childList: true });
+                setTimeout(() => {
+                    // Empty is not a mistake: what it needs may still come.
+                    if (!this.#popup && this.childElementCount)
+                        console.error("<oo-select>: put a <select> or an <oo-tree> inside");
+                });
             }
         });
     }

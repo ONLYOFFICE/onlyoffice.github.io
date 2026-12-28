@@ -46,7 +46,7 @@
  */
 import { Listbox } from "./oo-listbox.js";
 import { itemsFromSelect, selectedIndexes, setSelectedIndexes, onSelectionChange } from "./oo-native-select.js";
-import { whenDocumentParsed } from "./oo-when-parsed.js";
+import { startWithChildren } from "./oo-when-parsed.js";
 import "./oo-theme.js";
 
 let nextListNumber = 1;
@@ -63,7 +63,7 @@ class OOListElement extends HTMLElement {
 
     connectedCallback() {
         if (!this.#select)
-            whenDocumentParsed(() => this.#start());
+            startWithChildren(this, () => this.#start(), "a <select>");
     }
 
     get nativeSelect() {
@@ -98,12 +98,13 @@ class OOListElement extends HTMLElement {
             this.#render();
     }
 
+    /** @returns {boolean} false when there is no <select> yet */
     #start() {
         if (this.#select)
-            return;
+            return true;
         const select = this.querySelector(":scope > select");
         if (!select)
-            return;
+            return false;
         this.#select = select;
         select.tabIndex = -1;
         select.setAttribute("aria-hidden", "true");
@@ -149,6 +150,7 @@ class OOListElement extends HTMLElement {
         });
         this.setAttribute("data-oo-ready", "");
         this.#render();
+        return true;
     }
 
     #render() {

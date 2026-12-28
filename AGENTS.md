@@ -8,6 +8,7 @@ This repository is the ONLYOFFICE plugin marketplace, published as `onlyoffice.g
 - `sdkjs-plugins/v1/` - the plugin runtime (`plugins.js`, `plugins-ui.js`, styles). Plugins load it from `https://onlyoffice.github.io/sdkjs-plugins/v1/`, so a change here reaches every one of them.
 - `store/` - the Plugin Manager. `store/config.json` lists the plugins it shows.
 - `packer/pack.py` - packs each plugin into a `.plugin` archive for the release that the `pack-plugins` workflow publishes.
+  A plugin that uses Plugin UI v2 (`sdkjs-plugins/v2/`) gets a copy of it in the archive, see `sdkjs-plugins/v2/README.md`. After a change to the packer: `python -m unittest discover packer`.
 
 ## Working on a plugin
 

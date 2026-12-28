@@ -237,6 +237,22 @@ test("setting loadMore again starts the paging over; the call before it is not w
     await expect(native).toHaveJSProperty("length", 3);
 });
 
+test("loadMore = null ends the paging, a call still running too", async ({ page }) => {
+    const { list, more, spinner } = await openPagedList(page);
+    await wheel(page, list, 1000);
+    await expect.poll(() => calls(page)).toBe(1);
+    await page.evaluate(() => { document.querySelector("oo-list").loadMore = null; });
+    await expect(more).toHaveCount(0);
+    await expect(spinner).toHaveCount(0);
+    await expect(list).not.toHaveAttribute("aria-busy");
+    await page.evaluate(() => window.pending.shift().resolve(true));
+    await settle(page);
+    await wheel(page, list, 1000);
+    await settle(page);
+    await expect(more).toHaveCount(0);
+    expect(await calls(page)).toBe(1);
+});
+
 test("a failed page ends the paging until loadMore is set again", async ({ page }) => {
     const { list, more } = await openPagedList(page);
     await wheel(page, list, 1000);

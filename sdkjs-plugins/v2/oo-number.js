@@ -23,7 +23,7 @@
  *
  * Property: nativeInput, the <input> inside.
  */
-import { whenDocumentParsed } from "./oo-when-parsed.js";
+import { startWithChildren } from "./oo-when-parsed.js";
 import "./oo-theme.js";
 
 /**
@@ -54,7 +54,7 @@ class OONumberElement extends HTMLElement {
 
     connectedCallback() {
         if (!this.#input)
-            whenDocumentParsed(() => this.#start());
+            startWithChildren(this, () => this.#start(), "an <input type=\"number\">");
     }
 
     disconnectedCallback() {
@@ -65,14 +65,13 @@ class OONumberElement extends HTMLElement {
         return this.#input;
     }
 
+    /** @returns {boolean} false when there is no <input> yet */
     #start() {
         if (this.#input)
-            return;
+            return true;
         const input = this.querySelector(":scope > input[type=number]");
-        if (!input) {
-            console.error("<oo-number>: put an <input type=\"number\"> inside");
-            return;
-        }
+        if (!input)
+            return false;
         this.#input = input;
 
         const buttons = document.createElement("span");
@@ -81,6 +80,7 @@ class OONumberElement extends HTMLElement {
         buttons.append(this.#createButton(1), this.#createButton(-1));
         input.after(buttons);
         this.setAttribute("data-oo-ready", "");
+        return true;
     }
 
     /** @param {number} direction - 1 for the button up, -1 for the one down */

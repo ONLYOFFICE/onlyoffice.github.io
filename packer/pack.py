@@ -4,6 +4,7 @@ Plugin Packer - Utility for packaging plugins with configurable exclusions
 """
 
 import os
+import posixpath
 import shutil
 import json
 import time
@@ -21,11 +22,22 @@ class PluginPacker:
     RETRY_DELAY = 1
     OLD_PATH_PATTERN = r'https://onlyoffice\.github\.io/sdkjs-plugins/v1/[\w\-\./\*]*'
     NEW_PATH = './../v1/'
-    
+
+    # Plugin UI v2 is not in the editors, unlike v1: a plugin that uses it
+    # gets a copy in its archive, and its pages and modules load that copy.
+    V2_URL_PATTERN = r'https://onlyoffice\.github\.io/sdkjs-plugins/v2/([\w\-\./]*)'
+    V2_ATTRIBUTE_PATTERN = r'''(\b(?:src|href)\s*=\s*)(["'])([^"']*)\2'''
+    # The specifier of import ... from, export ... from, import "..." and import("...").
+    V2_IMPORT_PATTERN = r'''(\bimport\s*\(\s*|\b(?:from|import)\s*)(["'])([^"'\n]*)\2'''
+    V2_SCRIPT_EXTENSIONS = ('.js', '.mjs')
+    V2_FOLDER = 'oo-ui-v2'
+    V2_EXCLUDES = ['tests', 'tests/*', 'README.md']
+
     def __init__(self, old_mode=False):
         self.old_mode = old_mode
         self.content_dir = "sdkjs-plugins/content/"
         self.artifacts_dir = "artifacts"
+        self.v2_dir = "sdkjs-plugins/v2"
 
     def parse_arguments(self):
         """Parse command line arguments"""
@@ -66,6 +78,119 @@ class PluginPacker:
                     if self.replace_html_paths(file_path):
                         html_files_processed += 1
         return html_files_processed
+
+    def v2_link(self, v2_path, from_dir):
+        """The path from a file's folder to a file or folder of the bundled v2.
+
+        It starts with ./ or ../, as a module specifier and an import map
+        need, and a folder keeps its trailing slash."""
+        link = posixpath.relpath(posixpath.join(self.V2_FOLDER, v2_path), from_dir or '.')
+        if not link.startswith('../'):
+            link = './' + link
+        if v2_path == '' or v2_path.endswith('/'):
+            link += '/'
+        return link
+
+    def v2_path_of(self, value, source_dir):
+        """The path inside v2 that a relative path points to, or None.
+
+        A path to a folder keeps its trailing slash; v2 itself is ''."""
+        if not value or re.match(r'^([a-z][a-z0-9+.\-]*:|/|#)', value, re.I):
+            return None
+        path = re.split(r'[?#]', value, maxsplit=1)[0]
+        is_folder = path.endswith('/')
+        target = os.path.abspath(os.path.join(source_dir, path))
+        v2_root = os.path.abspath(self.v2_dir)
+        if os.path.commonpath([target, v2_root]) != v2_root:
+            return None
+        if target == v2_root:
+            return '' if is_folder else None
+        v2_path = os.path.relpath(target, v2_root).replace('\\', '/')
+        return v2_path + '/' if is_folder else v2_path
+
+    def v2_has(self, v2_path):
+        """Whether this repository's v2 has the file, or the folder ending with /"""
+        full_path = os.path.join(self.v2_dir, v2_path)
+        if v2_path == '' or v2_path.endswith('/'):
+            return os.path.isdir(full_path)
+        return os.path.isfile(full_path)
+
+    def bundle_v2(self, source_dir, temp_dir, plugin_name):
+        """Point the pages and modules at a copy of Plugin UI v2 in the archive, and add the copy.
+
+        Rewritten are https://onlyoffice.github.io/sdkjs-plugins/v2/... anywhere
+        in an .html file (attributes, import maps, inline modules) and in the
+        import specifiers of .js and .mjs files, and a relative path into this
+        repository's sdkjs-plugins/v2 in src and href attributes and in import
+        specifiers. Returns False when the plugin cannot be packed this way."""
+        used = set()
+        rewrites = []
+
+        def link_to(v2_path, from_dir):
+            used.add(v2_path)
+            return self.v2_link(v2_path, from_dir)
+
+        for root, dirs, files in os.walk(temp_dir):
+            file_dir = os.path.relpath(root, temp_dir).replace('\\', '/')
+            file_dir = '' if file_dir == '.' else file_dir
+            source_file_dir = os.path.join(source_dir, file_dir)
+
+            def relative(match):
+                value = match.group(3)
+                absolute_match = re.match(self.V2_URL_PATTERN, value)
+                if absolute_match:
+                    rest = value[absolute_match.end():]
+                    return match.group(1) + match.group(2) + link_to(absolute_match.group(1), file_dir) + rest + match.group(2)
+                v2_path = self.v2_path_of(value, source_file_dir)
+                if v2_path is None:
+                    return match.group(0)
+                rest = value[len(re.split(r'[?#]', value, maxsplit=1)[0]):]
+                return match.group(1) + match.group(2) + link_to(v2_path, file_dir) + rest + match.group(2)
+
+            for file in files:
+                name = file.lower()
+                is_html = name.endswith('.html')
+                if not is_html and not name.endswith(self.V2_SCRIPT_EXTENSIONS):
+                    continue
+                file_path = os.path.join(root, file)
+                with open(file_path, 'rb') as f:
+                    data = f.read()
+                # A path to v2 has "v2" in it; most scripts do not, and some are not UTF-8.
+                if b'v2' not in data:
+                    continue
+                try:
+                    content = data.decode('utf-8')
+                except UnicodeDecodeError:
+                    continue
+                if is_html:
+                    # As text mode reads it: the pages were always written with \n.
+                    content = content.replace('\r\n', '\n').replace('\r', '\n')
+
+                if is_html:
+                    new_content = re.sub(self.V2_URL_PATTERN, lambda m: link_to(m.group(1), file_dir), content)
+                    new_content = re.sub(self.V2_ATTRIBUTE_PATTERN, relative, new_content)
+                else:
+                    new_content = re.sub(self.V2_IMPORT_PATTERN, relative, content)
+                if new_content != content:
+                    rewrites.append((file_path, new_content))
+
+        if not used:
+            return True
+
+        missing = sorted(p or './' for p in used if not self.v2_has(p))
+        if missing:
+            print(f"[{plugin_name}] Not in sdkjs-plugins/v2: {', '.join(missing)}")
+            return False
+        destination = os.path.join(temp_dir, self.V2_FOLDER)
+        if os.path.exists(destination):
+            print(f"[{plugin_name}] Has its own {self.V2_FOLDER} folder, where the copy of Plugin UI v2 goes")
+            return False
+
+        for file_path, new_content in rewrites:
+            with open(file_path, 'w', encoding='utf-8', newline='') as f:
+                f.write(new_content)
+        self.copy_filtered_files(os.path.abspath(self.v2_dir), destination, self.V2_EXCLUDES)
+        return True
 
     def safe_rename(self, src, dst, max_retries=MAX_RETRIES, delay=RETRY_DELAY):
         """Safely rename file with retry logic for locked files"""
@@ -172,6 +297,9 @@ class PluginPacker:
             
             # Process HTML files in temp directory (before archiving)
             self.process_html_files(temp_dir)
+            if not self.bundle_v2(source_dir, temp_dir, plugin_name):
+                print(f"❌ Failed to create: {plugin_name}")
+                return False
 
             
             # Create and rename archive
