@@ -1,0 +1,125 @@
+/* Layout only. The look comes from ONLYOFFICE's plugins.css; colours are the editor theme's, copied to variables by panel.js. */
+body {
+  padding: 0 14px 14px;
+  margin: 0;
+  overflow: hidden auto;
+  line-height: 1.5;
+}
+
+[hidden] {
+  display: none;
+}
+
+.line {
+  display: flex;
+  place-content: space-between;
+  place-items: center;
+  margin-block: 6px;
+}
+
+.top {
+  gap: 6px;
+  padding-block: 8px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--border-divider, #cbcbcb);
+}
+
+.top strong {
+  margin-inline-end: auto;
+}
+
+.quiet {
+  color: var(--text-secondary, #666);
+}
+
+.bad,
+#warning {
+  color: #b5202e;
+}
+
+.dark :is(.bad, #warning) {
+  color: #ff9c94;
+}
+
+a {
+  color: inherit;
+}
+
+#lock {
+  all: unset;
+  display: block;
+}
+
+#connect > label,
+#lock > label:not(.pick),
+#lock > strong {
+  display: block;
+  margin: 14px 0 5px;
+  font-weight: 700;
+}
+
+.form-control:not([type="checkbox"], [type="radio"]) {
+  width: 100%;
+  background-color: var(--background-normal, #fff);
+}
+
+.wide {
+  width: 100%;
+  height: 28px;
+  margin-block: 8px;
+}
+
+.btn-text-default:focus-visible,
+.form-control:focus-visible {
+  outline: 1px solid var(--border-control-focus, #848484);
+}
+
+#parts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#parts textarea {
+  font-family: inherit;
+  min-height: 40px;
+  padding: 6px;
+  line-height: 1.45;
+}
+
+.pick {
+  display: grid;
+  grid-template-columns: 14px 1fr;
+  gap: 7px;
+  padding-block: 3px;
+  overflow-wrap: anywhere;
+}
+
+.pick > input {
+  margin-top: 1px !important;
+}
+
+#picture {
+  max-width: 60%;
+  max-height: 90px;
+}
+
+#message {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+#message:not(:empty) {
+  padding: 8px 10px;
+  background: var(--background-normal, #fff);
+  border: 1px solid var(--border-regular-control, #cfcfcf);
+}
+
+#message[data-tone="bad"] {
+  border-color: currentcolor;
+  color: #b5202e;
+}
+
+.dark #message[data-tone="bad"] {
+  color: #ff9c94;
+}

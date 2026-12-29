@@ -1,0 +1,85 @@
+{
+  "$schema": "https://raw.githubusercontent.com/ONLYOFFICE/doceditor-plugin-types/refs/heads/master/schemas/config.schema.json",
+  "name": "SupaBird",
+  "offered": "SupaBird",
+  "guid": "asc.{330F71F0-2102-4B38-9618-AF1F5389B9E6}",
+  "help": "https://github.com/ONLYOFFICE/onlyoffice.github.io/tree/master/sdkjs-plugins/content/supabird#readme",
+  "version": "1.0.0",
+  "minVersion": "8.3.0",
+  "variations": [
+    {
+      "description": "Sends text from your document to SupaBird, as a draft or a scheduled post for your social networks. Needs a SupaBird account, which is paid after a trial.",
+      "url": "index.html",
+      "icons": [
+        "resources/light/icon.png",
+        "resources/light/icon@2x.png"
+      ],
+      "icons2": [
+        {
+          "style": "light",
+          "100%": {
+            "normal": "resources/light/icon.png"
+          },
+          "125%": {
+            "normal": "resources/light/icon@1.25x.png"
+          },
+          "150%": {
+            "normal": "resources/light/icon@1.5x.png"
+          },
+          "175%": {
+            "normal": "resources/light/icon@1.75x.png"
+          },
+          "200%": {
+            "normal": "resources/light/icon@2x.png"
+          }
+        },
+        {
+          "style": "dark",
+          "100%": {
+            "normal": "resources/dark/icon.png"
+          },
+          "125%": {
+            "normal": "resources/dark/icon@1.25x.png"
+          },
+          "150%": {
+            "normal": "resources/dark/icon@1.5x.png"
+          },
+          "175%": {
+            "normal": "resources/dark/icon@1.75x.png"
+          },
+          "200%": {
+            "normal": "resources/dark/icon@2x.png"
+          }
+        }
+      ],
+      "isViewer": false,
+      "EditorsSupport": [
+        "word"
+      ],
+      "type": "panelRight",
+      "isVisual": true,
+      "isInsideMode": true,
+      "isModal": false,
+      "initDataType": "none",
+      "buttons": [],
+      "store": {
+        "background": {
+          "light": "#EDEFF1",
+          "dark": "#3A3F44"
+        },
+        "icons": {
+          "light": "resources/store/icons/light",
+          "dark": "resources/store/icons/dark"
+        },
+        "categories": [
+          "work"
+        ],
+        "screenshots": [
+          "resources/store/screenshots/screen_1.png",
+          "resources/store/screenshots/screen_2.png",
+          "resources/store/screenshots/screen_3.png"
+        ]
+      }
+    }
+  ]
+}
