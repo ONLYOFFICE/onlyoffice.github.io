@@ -79,7 +79,7 @@ To stop using the secret, clear the `Secret (optional)` field and press `Login`:
 
 ONLYOFFICE Desktop Editors need the secret.
 
-1. Register the application as described above. The redirect URL shown in the plugin is `https://onlyoffice.github.io/sdkjs-plugins/content/mendeley/oauth.html`.
+1. Register the application as described above.
 
 2. Insert both the Application ID and the secret into the plugin and press `Login`.
 
