@@ -12,6 +12,7 @@ function useDocument(fonts) {
     /** @param {string | undefined} font */
     const range = (font) => (font === undefined ? null : { GetTextPr: () => textPr(font) });
     globalThis.Api = {
+        CreateRun: () => {},
         GetDocument: () => ({
             GetRangeBySelect: () => range(fonts.selection),
             GetCurrentParagraph: () => ({

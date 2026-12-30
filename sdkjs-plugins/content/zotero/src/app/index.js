@@ -60,6 +60,7 @@ import { Button, Loader } from "@shared/components";
 import { EditCitationMenuItem } from "@shared/ui/edit-citation-menu-item";
 import { CitationShortcut } from "@shared/ui/citation-shortcut";
 import { InsertCitationButton } from "@shared/ui/insert-citation-button";
+import { repeatCancelledCommands } from "@shared/document/pending-changes";
 import { focusPanel } from "@shared/ui/focus-panel";
 import { AutoUpdatePreferences } from "./auto-update-preferences";
 
@@ -161,6 +162,7 @@ import "../styles.css";
     }
 
     window.Asc.plugin.init = function () {
+        repeatCancelledCommands();
         Loader.show();
         initElements();
 

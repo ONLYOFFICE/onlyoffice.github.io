@@ -24,6 +24,7 @@ function openDocument(paragraphs, fields) {
     const read = () => paragraphs.map((paragraph) => paragraph.formatted).join("\n");
 
     vi.stubGlobal("Api", {
+        CreateRun: () => {},
         GetDocument: () => ({
             GetRangeBySelect: () => {
                 if (!selected) return null;

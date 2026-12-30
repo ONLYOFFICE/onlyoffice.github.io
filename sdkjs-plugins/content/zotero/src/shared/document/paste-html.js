@@ -32,6 +32,8 @@
 
 // @ts-check
 
+import { changeDocument } from "./pending-changes";
+
 /**
  * Pastes HTML into the document in the font of the place it goes to.
  *
@@ -48,9 +50,7 @@ async function pasteHtml(html, options) {
     const fontHtml = applyFontToHtml(html, fontFamily);
     /** @type {any} */
     const args = options ? [fontHtml, options] : [fontHtml];
-    await new Promise(function (resolve) {
-        window.Asc.plugin.executeMethod("PasteHtml", args, resolve);
-    });
+    await changeDocument("PasteHtml", args);
 }
 
 /**

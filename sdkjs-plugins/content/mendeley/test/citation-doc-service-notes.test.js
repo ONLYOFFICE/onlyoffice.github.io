@@ -31,7 +31,7 @@ function installEditor(inNote, cursorInNote = false) {
         GetCurrentParagraph: () => null,
         GetDefaultTextPr: () => null,
     };
-    /** @type {any} */ (globalThis).Api = { GetDocument: () => doc };
+    /** @type {any} */ (globalThis).Api = { GetDocument: () => doc, CreateRun: () => {} };
     window.Asc.plugin.callCommand = /** @type {any} */ (
         (/** @type {Function} */ fn, /** @type {any} */ c, /** @type {any} */ r, /** @type {Function} */ callback) => callback(fn())
     );

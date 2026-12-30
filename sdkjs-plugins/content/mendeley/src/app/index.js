@@ -56,6 +56,7 @@ import { Button, Loader } from "@shared/components";
 import { EditCitationMenuItem } from "@shared/ui/edit-citation-menu-item";
 import { CitationShortcut } from "@shared/ui/citation-shortcut";
 import { InsertCitationButton } from "@shared/ui/insert-citation-button";
+import { repeatCancelledCommands } from "@shared/document/pending-changes";
 import { focusPanel } from "@shared/ui/focus-panel";
 
 import "@shared/components.css";
@@ -202,6 +203,7 @@ const DESKTOP_SIGN_IN_ENABLED = true;
             window.Asc.plugin.onTranslate = applyTranslations;
             return;
         }
+        repeatCancelledCommands();
         Loader.show();
         initElements();
 

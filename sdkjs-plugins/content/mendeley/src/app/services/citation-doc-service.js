@@ -41,6 +41,7 @@
 import { CslHtmlParser } from "@shared/services/csl-html-parser";
 import { isInNote } from "@shared/document/is-in-note";
 import { pasteHtml } from "@shared/document/paste-html";
+import { changeDocument } from "@shared/document/pending-changes";
 
 /** @typedef {import("@onlyoffice/doceditor-plugin-types/word").Word.ApiHyperlink} ApiHyperlink */
 /** @typedef {import("@onlyoffice/doceditor-plugin-types/word").Word.ApiParagraph} ApiParagraph */
@@ -604,16 +605,10 @@ class CitationDocService {
      * @returns {Promise<void>}
      */
     #addContentControl(control, type) {
-        return new Promise(function (resolve) {
-            if (typeof type !== "number") {
-                type = 2;
-            }
-            window.Asc.plugin.executeMethod(
-                "AddContentControl",
-                [type, control],
-                resolve,
-            );
-        });
+        if (typeof type !== "number") {
+            type = 2;
+        }
+        return changeDocument("AddContentControl", [type, control]);
     }
 
     /**
@@ -678,24 +673,12 @@ class CitationDocService {
      * @returns {Promise<void>}
      */
     #removeFieldWrapper(fieldId) {
-        return new Promise((resolve) => {
-            window.Asc.plugin.executeMethod(
-                "RemoveFieldWrapper",
-                [fieldId],
-                resolve,
-            );
-        });
+        return changeDocument("RemoveFieldWrapper", [fieldId]);
     }
 
     /** @returns {Promise<void>} */
     #removeSelectedContent() {
-        return new Promise((resolve) => {
-            window.Asc.plugin.executeMethod(
-                "RemoveSelectedContent",
-                undefined,
-                resolve,
-            );
-        });
+        return changeDocument("RemoveSelectedContent");
     }
     /**
      * @param {string} fieldId

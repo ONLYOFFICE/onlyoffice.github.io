@@ -41,6 +41,7 @@
 import { CslHtmlParser } from "@shared/services/csl-html-parser";
 import { isInNote } from "@shared/document/is-in-note";
 import { pasteHtml } from "@shared/document/paste-html";
+import { changeDocument } from "@shared/document/pending-changes";
 import { CslDocFormatter } from "./csl-doc-formatter";
 import { mayBeInNotes } from "@shared/csl/citation/note-numbers";
 import { CursorService } from "@shared/services/cursor-service";
@@ -716,27 +717,16 @@ class CitationDocService {
 
     /** @returns {Promise<boolean>} */
     saveAsText() {
-        return this.getAddinZoteroFields().then(function (arrFields) {
+        return this.getAddinZoteroFields().then(async function (arrFields) {
             let count = arrFields.length;
             if (!count) {
                 window.Asc.plugin.executeCommand("close", "");
                 return false;
             }
-            const promises = arrFields.map(function (field) {
-                return new Promise(function (resolve) {
-                    window.Asc.plugin.executeMethod(
-                        "RemoveFieldWrapper",
-                        [field.FieldId],
-                        resolve,
-                    );
-                });
-            });
-            return Promise.all(promises).then(() => {
-                return true;
-            }).catch(e => {
-                console.error(e);
-                return false;
-            });
+            for (const field of arrFields) {
+                await changeDocument("RemoveFieldWrapper", [field.FieldId]);
+            }
+            return true;
         });
     }
 
@@ -901,13 +891,7 @@ class CitationDocService {
      * @returns {Promise<void>}
      */
     #writeFields(fields) {
-        return new Promise(function (resolve) {
-            window.Asc.plugin.executeMethod(
-                "UpdateAddinFields",
-                [fields],
-                () => resolve(),
-            );
-        });
+        return changeDocument("UpdateAddinFields", [fields]);
     }
 
     /**
@@ -1395,9 +1379,7 @@ class CitationDocService {
      * @returns {Promise<AddinFieldData | null>}
      */
     #addAddinField(field) {
-        return new Promise(function (resolve) {
-            window.Asc.plugin.executeMethod("AddAddinField", [field], resolve);
-        });
+        return changeDocument("AddAddinField", [field]);
     }
 
     /**
@@ -1517,13 +1499,7 @@ class CitationDocService {
 
     /** @returns {Promise<void>} */
     #removeSelectedContent() {
-        return new Promise((resolve) => {
-            window.Asc.plugin.executeMethod(
-                "RemoveSelectedContent",
-                undefined,
-                () => resolve(),
-            );
-        });
+        return changeDocument("RemoveSelectedContent");
     }
     /**
      * @param {string} fieldId
