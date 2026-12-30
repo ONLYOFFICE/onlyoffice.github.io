@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>SupaBird panel</title>
+<link href="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins.css" rel="stylesheet">
+<link href="styles/panel.css" rel="stylesheet">
+<script src="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins.js"></script>
+<script src="scripts/text.js" defer></script>
+<script src="scripts/service.js" defer></script>
+<script src="scripts/panel.js" defer></script>
+</head>
+<body>
+<div class="line top">
+  <img id="feather" src="resources/light/icon@2x.png" width="24" height="24" alt="">
+  <strong>SupaBird</strong>
+  <button id="forget" class="btn-text-default" type="button" hidden>Sign out</button>
+</div>
+<p id="account" class="quiet" hidden></p>
+
+<div id="connect" hidden>
+  <p>Post to your social networks from this document. The panel hands the text to SupaBird, a separate web service that is paid after a trial.</p>
+  <label for="key">Your SupaBird API key</label>
+  <input id="key" class="form-control" type="password" autocomplete="off">
+  <p class="quiet">You find it at x.supabird.io: open Profile, then API &amp; Apps. The key stays in this browser until you sign out.</p>
+  <button id="check" class="btn-text-default submit primary wide" type="button">Sign in</button>
+  <p>
+    <a href="https://x.supabird.io" target="_blank" rel="noopener">Go to SupaBird</a><br>
+    <a href="https://supabird.io/privacy" target="_blank" rel="noopener">What SupaBird does with data</a>
+  </p>
+</div>
+
+<form id="write" hidden>
+  <fieldset id="lock">
+    <div class="line">
+      <strong id="source">Text of the document</strong>
+      <button id="read" class="btn-text-default" type="button" title="Reads the selected text, or everything if you selected nothing">Read again</button>
+    </div>
+    <ol id="parts"></ol>
+    <button id="toThread" class="btn-text-default" type="button" hidden>Cut into a thread</button>
+    <button id="toSingle" class="btn-text-default" type="button" hidden>Make it one post</button>
+
+    <div id="pictureRow" hidden>
+      <label class="pick"><input id="withPicture" class="form-control" type="checkbox" name="picture"> Send this picture too</label>
+      <img id="picture" alt="Picture from the document">
+    </div>
+    <p class="quiet">Want a picture in the post? Click it in the document, then press Read again.</p>
+
+    <label for="set">Social set</label>
+    <select id="set" name="set" class="form-control"></select>
+
+    <strong>Post on</strong>
+    <div id="networks"></div>
+
+    <strong>Then</strong>
+    <label class="pick"><input id="draft" class="form-control" type="radio" name="when" value="draft" checked> Keep it as a draft</label>
+    <label class="pick"><input class="form-control" type="radio" name="when" value="slot"> Use my next open slot</label>
+    <label class="pick"><input class="form-control" type="radio" name="when" value="moment"> Post at a set time</label>
+    <input id="moment" name="moment" class="form-control" type="datetime-local" aria-label="When to post" hidden>
+
+    <p id="warning"></p>
+    <p id="obstacle" class="quiet"></p>
+    <button id="go" class="btn-text-default submit primary wide" type="button">Save the draft</button>
+  </fieldset>
+</form>
+
+<p id="message" role="status"></p>
+
+<template id="partRow"><li>
+  <textarea name="part" class="form-control"></textarea>
+  <div class="line"><output class="quiet"></output><button class="btn-text-default" type="button">Leave out</button></div>
+</li></template>
+<template id="networkRow"><label class="pick"><input class="form-control" type="checkbox" name="network"> <span></span></label></template>
+<template id="visit"><a href="https://x.supabird.io" target="_blank" rel="noopener">See it in SupaBird</a></template>
+</body>
+</html>
