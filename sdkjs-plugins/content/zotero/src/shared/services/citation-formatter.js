@@ -180,11 +180,11 @@ class CitationFormatter {
                 if (!item) {
                     const extra = self.#extraItem(String(id));
                     return extra
-                        ? withSystemId(extra.toFlatJSON(0, self.#skipUrlForPaperArticles))
+                        ? prepareForCiteproc(extra.toFlatJSON(0, self.#skipUrlForPaperArticles))
                         : null;
                 }
                 const index = self.#storage.getItemIndex(id);
-                return withSystemId(item.toFlatJSON(index, self.#skipUrlForPaperArticles));
+                return prepareForCiteproc(item.toFlatJSON(index, self.#skipUrlForPaperArticles));
             },
             // Called with apply_citation_wrapper on, see citedSources().
             wrapCitationEntry: function (/** @type {string} */ str, /** @type {string | undefined} */ id) {
@@ -418,12 +418,32 @@ class CitationFormatter {
 }
 
 /**
- * citeproc marks a source in a citation only if its item has a system_id.
- * @param {any} item
+ * citeproc marks a source in a citation only if its item has a system_id, and
+ * writes https://doi.org/ before a DOI that has an address already.
+ * @param {any} item - a copy, not the one the document keeps
  */
-function withSystemId(item) {
+function prepareForCiteproc(item) {
     item.system_id = String(item.id);
+    if (item.DOI) item.DOI = removeDoiAddress(item.DOI);
     return item;
+}
+
+/**
+ * @param {string} doi - as the user keeps it: "10.1000/xyz",
+ *  "http://dx.doi.org/10.1000/xyz", "doi:10.1000/xyz"
+ * @returns {string} the DOI alone; an address of another site as it is
+ */
+function removeDoiAddress(doi) {
+    const start = /^\s*(?:doi:?\s*)?((?:https?:\/\/)?(?:(?:dx|www)\.)?doi\.org\/)?(?=10[./])/i.exec(doi);
+    if (!start) return doi;
+    const bare = doi.slice(start[0].length).trim();
+    if (!start[1]) return bare;
+    try {
+        return decodeURIComponent(bare);
+    } catch (e) {
+        // Not encoded, though in an address.
+        return bare;
+    }
 }
 
 /**

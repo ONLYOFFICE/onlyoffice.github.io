@@ -132,6 +132,64 @@ describe("bibliography", () => {
         expect(apa.links).toEqual([{ href: address, text: address }]);
     });
 
+    /** @param {string} doi */
+    const withDoi = (doi) =>
+        item("DOI", {
+            type: "article-journal",
+            author: [{ family: "Doe", given: "C." }],
+            title: "DOI as the user keeps it",
+            "container-title": "Journal",
+            DOI: doi,
+        });
+
+    it.each([
+        "https://doi.org/10.1000/xyz",
+        "http://dx.doi.org/10.1000/xyz",
+        "https://www.doi.org/10.1000/xyz",
+        "doi.org/10.1000/xyz",
+        "doi:10.1000/xyz",
+        "DOI: https://doi.org/10.1000/xyz",
+        " 10.1000/xyz ",
+    ])("links a DOI kept as \"%s\" as one without an address", async (doi) => {
+        const address = "https://doi.org/10.1000/xyz";
+        const apa = await bibliographyLinks("apa", "author-date", withDoi(doi));
+        expect(apa.links).toEqual([{ href: address, text: address }]);
+        const ieee = await bibliographyLinks("ieee", "numeric", withDoi(doi));
+        expect(ieee.links).toEqual([{ href: address, text: "10.1000/xyz" }]);
+    });
+
+    it("links a DOI kept as an encoded address once encoded", async () => {
+        const doi = siciAddress.replace("https://doi.org", "http://dx.doi.org");
+        const { links } = await bibliographyLinks("apa", "author-date", withDoi(doi));
+        expect(links).toEqual([{ href: siciAddress, text: siciAddress }]);
+    });
+
+    it("links a short DOI", async () => {
+        const { links } = await bibliographyLinks("apa", "author-date", withDoi("http://dx.doi.org/10/abc"));
+        expect(links).toEqual([{ href: "https://doi.org/10/abc", text: "https://doi.org/10/abc" }]);
+    });
+
+    it("leaves an address of another site in the DOI field as it is", async () => {
+        const address = "https://example.org/10.1000/xyz";
+        const { links } = await bibliographyLinks("apa", "author-date", withDoi(address));
+        expect(links).toEqual([{ href: address, text: address }]);
+    });
+
+    it("writes the address of a DOI once in a note, and keeps the DOI as the user has it", async () => {
+        const doi = "http://dx.doi.org/10.1000/xyz";
+        const { service, doc } = makeService({
+            styleId: "chicago-notes-bibliography",
+            format: "note",
+            fields: [citationField("1", "c1", [withDoi(doi)])],
+        });
+
+        await service.updateCslItems(false);
+
+        const note = doc.written.find((field) => field.FieldId === "1");
+        expect(note.Content).toMatch(/, https:\/\/doi\.org\/10\.1000\/xyz\.$/);
+        expect(citationOf(note).citationItems[0].itemData.DOI).toBe(doi);
+    });
+
     it("leaves the citations without links", async () => {
         const { citation } = await bibliographyLinks("ieee", "numeric");
         expect(citation).not.toContain("<a");
