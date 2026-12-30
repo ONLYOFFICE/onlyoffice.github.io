@@ -206,6 +206,8 @@ LoginPage.prototype._addEventListeners = function () {
     });
     this._logoutLink.onclick = function (e) {
         self._sdk.clearSettings();
+        self._apiKeyLoginField.setValue("");
+        self._saveApiKeyBtn.disable();
         self._show();
         return true;
     };

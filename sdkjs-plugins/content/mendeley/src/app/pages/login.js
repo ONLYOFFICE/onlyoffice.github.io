@@ -271,6 +271,7 @@ class LoginPage {
             localStorage.removeItem("mendToken");
             localStorage.removeItem("mendRefreshToken");
             localStorage.removeItem(CATALOG_ONLY_KEY);
+            self._forgetSecret();
             self._show();
             return true;
         };
@@ -345,8 +346,7 @@ class LoginPage {
         }
         // signing in without the secret again: what it left would renew a
         // sign-in the user no longer wants
-        this._mendAppSecret = "";
-        localStorage.removeItem("mendAppSecret");
+        this._forgetSecret();
         localStorage.removeItem("mendRefreshToken");
 
         this._loginStateHash = this._createLoginStamp();
@@ -361,6 +361,12 @@ class LoginPage {
             this._loginStateHash;
 
         this._openSignInWindow(link);
+    }
+
+    _forgetSecret() {
+        this._mendAppSecret = "";
+        localStorage.removeItem("mendAppSecret");
+        this._appSecretField.setValue("");
     }
 
     /**

@@ -185,6 +185,23 @@ describe("LoginPage web sign-in", () => {
         expect(localStorage.getItem("mendRefreshToken")).toBe(null);
     });
 
+    it("forgets the secret on logout, but not the application ID", () => {
+        localStorage.setItem("mendAppSecret", "S");
+        localStorage.setItem("mendAppId", "123");
+        window.happyDOM.setURL(PAGE + "index.html");
+        new LoginPage(/** @type {any} */ ({ openMain() {}, openLogin() {} }), false).init();
+        const field = (/** @type {string} */ id) => /** @type {HTMLInputElement} */ (document.getElementById(id));
+        expect(field("appSecretField").value).toBe("S");
+
+        field("logoutLink").click();
+        field("catalogLoginBtn").click();
+
+        expect(localStorage.getItem("mendAppSecret")).toBe(null);
+        expect(field("appSecretField").value).toBe("");
+        expect(field("appIdField").value).toBe("123");
+        expect(seen.tokenRequests).toEqual([]);
+    });
+
     it("marks the secret optional", () => {
         pressLogin(PAGE + "index.html", false, "");
         expect(/** @type {HTMLElement} */ (document.querySelector("#appSecretWrapper span")).textContent).toBe("Secret (optional)");

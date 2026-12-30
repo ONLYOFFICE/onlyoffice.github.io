@@ -73,7 +73,7 @@ The secret is optional in the web editors:
 * Without the secret, Mendeley gives the plugin access for one hour. After that, press `Login` again.
 * With the secret, the plugin gets a refresh token and renews its access by itself, so you sign in only once.
 
-To stop using the secret, clear the `Secret (optional)` field and press `Login`: the plugin forgets the stored secret and refresh token.
+To stop using the secret, clear the `Secret (optional)` field and press `Login`: the plugin forgets the stored secret and refresh token. `Logout` makes it forget them too.
 
 ### Desktop Editors
 
