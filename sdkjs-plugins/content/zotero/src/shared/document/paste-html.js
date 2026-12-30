@@ -32,6 +32,19 @@
 
 // @ts-check
 
+import { changeDocument } from "./pending-changes";
+
+/**
+ * How the text at the cursor looks. A property the editor does not tell, as
+ * for a selection with several values of it, is left out.
+ * @typedef {Object} TextFormat
+ * @property {string} [fontFamily]
+ * @property {number} [fontSize] - in points
+ * @property {boolean} [bold]
+ * @property {boolean} [italic]
+ * @property {string} [color] - as in CSS
+ */
+
 /**
  * Pastes HTML into the document in the font of the place it goes to.
  *
@@ -45,12 +58,10 @@
  */
 async function pasteHtml(html, options) {
     const fontFamily = await readFontFamily();
-    const fontHtml = applyFontToHtml(html, fontFamily);
+    const fontHtml = applyFontToHtml(replaceSupAndSub(html), fontFamily);
     /** @type {any} */
     const args = options ? [fontHtml, options] : [fontHtml];
-    await new Promise(function (resolve) {
-        window.Asc.plugin.executeMethod("PasteHtml", args, resolve);
-    });
+    await changeDocument("PasteHtml", args);
 }
 
 /**
@@ -120,4 +131,68 @@ function applyFontToHtml(html, fontFamily) {
     return container.innerHTML;
 }
 
-export { pasteHtml, applyFontToHtml };
+/**
+ * For HTML to be pasted into an empty content control: read before the
+ * control is there, as PasteHtml would take the look of its grey placeholder.
+ * @returns {Promise<TextFormat>}
+ */
+function readTextFormat() {
+    return new Promise(function (resolve) {
+        Asc.plugin.callCommand(
+            function () {
+                const range = Api.GetDocument().GetRangeBySelect();
+                const textPr = range && range.GetTextPr();
+                if (!textPr) return null;
+                const halfPoints = textPr.GetFontSize();
+                // GetColor() gives a theme colour without its shade.
+                const color = JSON.parse(textPr.ToJSON(false)).color;
+                return {
+                    fontFamily: textPr.GetFontFamily() || undefined,
+                    fontSize: halfPoints ? halfPoints / 2 : undefined,
+                    bold: textPr.GetBold(),
+                    italic: textPr.GetItalic(),
+                    color: color ? "rgb(" + [color.r, color.g, color.b].join(", ") + ")" : undefined,
+                };
+            },
+            false,
+            false,
+            (/** @type {any} */ format) => resolve(format || {}),
+        );
+    });
+}
+
+/**
+ * @param {string} html - of a part of a paragraph
+ * @param {TextFormat} format
+ * @returns {string}
+ */
+function applyFormatToHtml(html, format) {
+    const span = document.createElement("span");
+    if (format.fontFamily) span.style.fontFamily = '"' + format.fontFamily.replace(/["\\]/g, "") + '"';
+    if (format.fontSize) span.style.fontSize = format.fontSize + "pt";
+    if (typeof format.bold === "boolean") span.style.fontWeight = format.bold ? "bold" : "normal";
+    if (typeof format.italic === "boolean") span.style.fontStyle = format.italic ? "italic" : "normal";
+    if (format.color) span.style.color = format.color;
+    span.innerHTML = html;
+    return span.outerHTML;
+}
+
+/**
+ * Replaces <sup> and <sub> with spans placed the same way: a browser shows
+ * the tags smaller, and the editor writes that size into the text.
+ * @param {string} html
+ * @returns {string}
+ */
+function replaceSupAndSub(html) {
+    const container = document.createElement("div");
+    container.innerHTML = html;
+    container.querySelectorAll("sup, sub").forEach(function (element) {
+        const span = document.createElement("span");
+        span.style.verticalAlign = element.nodeName === "SUP" ? "super" : "sub";
+        while (element.firstChild) span.appendChild(element.firstChild);
+        element.replaceWith(span);
+    });
+    return container.innerHTML;
+}
+
+export { pasteHtml, applyFontToHtml, readTextFormat, applyFormatToHtml };

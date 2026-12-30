@@ -59,6 +59,33 @@ describe("purifyHtml", () => {
     it("drops a style that hides something in a value", () => {
         expect(CslHtmlParser.purifyHtml('<div style="font-weight:expression(alert(1))">x</div>')).toBe("<div>x</div>");
     });
+
+    // As citeproc links them with wrap_url_and_doi.
+    const doiLink = '<a href="https://doi.org/10.1000/xyz">10.1000/xyz</a>';
+    const urlLink = '<a href="https://example.org/page">https://example.org/page</a>';
+
+    it("turns every link into text by default", () => {
+        expect(CslHtmlParser.purifyHtml("doi: " + doiLink + ". " + urlLink))
+            .toBe("doi: 10.1000/xyz. https://example.org/page");
+    });
+
+    it("keeps only the links to doi.org with keepDoiLinks", () => {
+        expect(CslHtmlParser.purifyHtml("doi: " + doiLink + ". " + urlLink, { keepDoiLinks: true }))
+            .toBe("doi: " + doiLink + ". https://example.org/page");
+    });
+
+    it("keeps no more than the address of a DOI link", () => {
+        const html = '<a href="https://doi.org/10.1000/xyz" onclick="alert(1)" target="_top" style="color:red"><i>x</i></a>';
+        expect(CslHtmlParser.purifyHtml(html, { keepDoiLinks: true }))
+            .toBe('<a href="https://doi.org/10.1000/xyz"><i>x</i></a>');
+    });
+
+    it("does not take a link for a DOI one by doi.org in the middle of it", () => {
+        const html = '<a href="javascript:alert(1)//https://doi.org/">x</a>'
+            + '<a href="https://doi.org.evil.example/10.1">y</a>'
+            + '<a href="http://doi.org/10.1">z</a>';
+        expect(CslHtmlParser.purifyHtml(html, { keepDoiLinks: true })).toBe("xyz");
+    });
 });
 
 describe("escapeHtml", () => {

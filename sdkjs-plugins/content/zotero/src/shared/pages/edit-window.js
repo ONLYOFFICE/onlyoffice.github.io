@@ -63,7 +63,6 @@ import "./edit-window.css";
 
 /**
  * @typedef {Object} EditWindowForm
- * @property {string} id
  * @property {HTMLFormElement} element
  * @property {Checkbox} omitAuthorInput
  * @property {InputField} prefixInput
@@ -103,12 +102,16 @@ import "./edit-window.css";
             this._keepSortedInput = null;
             /** @type {HTMLElement | null} */
             this._keepSortedWrapper = null;
-            /** @type {EditWindowForm[]} */
+            /**
+             * One for each item of the citation, in the same order. A source
+             * may be cited twice, so its id does not tell its form.
+             * @type {EditWindowForm[]}
+             */
             this.forms = [];
             this._hasRemovedItems = false;
             /**
-             * The item order the window was opened with
-             * @type {string[]}
+             * The items in the order the window was opened with
+             * @type {CitationItem[]}
              */
             this._initialOrder = [];
             /** @type {{entry: EditWindowForm, startY: number, moved: boolean} | null} */
@@ -133,7 +136,7 @@ import "./edit-window.css";
             deleteBtn.setAttribute("title", "Remove");
             deleteBtn.setAttribute("type", "button");
 
-            deleteBtn.onclick = this.removeItem.bind(this, form, citationItem.id);
+            deleteBtn.onclick = this.removeItem.bind(this, form);
             form.appendChild(deleteBtn);
 
             const header = document.createElement("div");
@@ -149,7 +152,7 @@ import "./edit-window.css";
             title.textContent = citationItem.itemData.title;
             header.appendChild(title);
 
-            header.onmousedown = this.onDragStart.bind(this, citationItem.id);
+            header.onmousedown = this.onDragStart.bind(this, form);
             form.appendChild(header);
             const params = document.createDocumentFragment();
             const prefixSuffixContainer = document.createElement("div");
@@ -217,7 +220,6 @@ import "./edit-window.css";
             });
 
             this.forms.push({
-                id: citationItem.id,
                 element: form,
                 omitAuthorInput,
                 prefixInput,
@@ -227,6 +229,29 @@ import "./edit-window.css";
             });
 
             form.appendChild(params);
+        }
+
+        focusFirstField() {
+            if (this.forms.length) {
+                this.forms[0].locatorInput.focus();
+            }
+        }
+
+        /**
+         * Escape leaves the control that has the focus, which may use the key
+         * itself, and pressed outside the controls cancels the editing.
+         * @param {KeyboardEvent} event
+         */
+        onKeyDown(event) {
+            if (event.key !== "Escape" || event.repeat) {
+                return;
+            }
+            const focused = document.activeElement;
+            if (focused instanceof HTMLElement && focused !== document.body) {
+                focused.blur();
+            } else {
+                window.Asc.plugin.sendToPlugin("onCancel", {});
+            }
         }
 
         updateItemControlsVisibility() {
@@ -296,23 +321,20 @@ import "./edit-window.css";
             if (!this.citationObject) {
                 return false;
             }
-            const current = this.citationObject.citationItems.map(
-                (/** @type {CitationItem} */ item) => item.id,
-            );
-            return (
-                current.join("\u0000") !== this._initialOrder.join("\u0000")
+            return this.citationObject.citationItems.some(
+                (item, index) => item !== this._initialOrder[index],
             );
         }
 
         /**
-         * @param {string} id
+         * @param {HTMLFormElement} form
          * @param {MouseEvent} event
          */
-        onDragStart(id, event) {
+        onDragStart(form, event) {
             if (event.button !== 0 || this.forms.length < 2 || this._drag) {
                 return;
             }
-            const entry = this.forms.find(form => form.id === id);
+            const entry = this.forms.find(({ element }) => element === form);
             if (!entry) {
                 return;
             }
@@ -401,18 +423,13 @@ import "./edit-window.css";
             });
         }
 
-        /**
-         * @param {HTMLFormElement} form
-         * @param {string} id
-         */
-        removeItem(form, id) {
+        /** @param {HTMLFormElement} form */
+        removeItem(form) {
             if (!this.citationObject) {
                 return;
             }
 
-            const index = this.citationObject.citationItems.findIndex(
-                item => item.id === id
-            );
+            const index = this.forms.findIndex(({ element }) => element === form);
             if (index === -1) {
                 return;
             }
@@ -476,9 +493,7 @@ import "./edit-window.css";
             if (!this.citationObject) {
                 return;
             }
-            this._initialOrder = this.citationObject.citationItems.map(
-                (/** @type {CitationItem} */ item) => item.id,
-            );
+            this._initialOrder = this.citationObject.citationItems.slice();
             // First in the container: reordering appends the forms after it.
             this.createKeepSorted(this.citationObject);
             this.citationObject.citationItems.forEach(
@@ -488,6 +503,7 @@ import "./edit-window.css";
             );
             this.updateItemControlsVisibility();
             this.updateWindowHeight();
+            window.Asc.plugin.sendToPlugin("onFieldsReady", {});
 
             for (let i = 0; i < 10; i++) {
                 if (window.Asc.plugin.translateManager) {
@@ -503,9 +519,7 @@ import "./edit-window.css";
             let bHasChanges = this._hasRemovedItems || this.isOrderChanged();
             for (let i = 0; i < this.forms.length; i++) {
                 const form = this.forms[i];
-                const citationItem = this.citationObject?.citationItems.find(
-                    (item) => item.id === form.id,
-                );
+                const citationItem = this.citationObject?.citationItems[i];
                 if (!citationItem) {
                     continue;
                 }
@@ -558,6 +572,7 @@ import "./edit-window.css";
     }
 
     const editWindow = new EditWindow();
+    window.addEventListener("keydown", editWindow.onKeyDown.bind(editWindow));
 
     window.Asc.plugin.init = function () {
         window.Asc.plugin.sendToPlugin("onWindowReady", {});
@@ -571,6 +586,10 @@ import "./edit-window.css";
     window.Asc.plugin.attachEvent(
         "onAttachedContent",
         editWindow.onAttachedContent.bind(editWindow),
+    );
+    window.Asc.plugin.attachEvent(
+        "onWindowActivated",
+        editWindow.focusFirstField.bind(editWindow),
     );
     window.Asc.plugin.attachEvent("onClickSave", () => {
         let bHasChanges = editWindow.onClickSave();

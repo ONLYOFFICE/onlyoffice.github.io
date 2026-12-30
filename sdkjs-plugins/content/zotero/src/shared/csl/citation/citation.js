@@ -132,33 +132,24 @@ class CSLCitation {
             return 0;
         }
 
-        const existingIds = this._citationItems.map(function (item) {
-            return item.id;
-        });
-
         citationObject.citationItems.forEach(function (
             /** @type {CitationItem} */ item
         ) {
             let id = item.id;
-            let citationItem;
-            if (existingIds.indexOf(id) >= 0) {
-                citationItem = self._citationItems[existingIds.indexOf(id)];
-            } else {
-                citationItem = new CitationItem(id);
-                existingIds.push(id);
-            }
 
-            if (typeof id === "number") {
-                // Word 365 or wps
+            if (typeof id === "number" || String(id).indexOf("/") !== -1) {
                 id = self.#extractIdFromWord365Citation(item);
             }
+            // Not looked up by its id: a source may be cited twice, each
+            // time with a page of its own.
+            const citationItem = new CitationItem(id);
 
             citationItem.fillFromObject(item);
 
-            self.#addCitationItem(citationItem);
+            self._citationItems.push(citationItem);
         },
         this);
-        return existingIds.length;
+        return citationObject.citationItems.length;
     }
 
     /**
@@ -419,7 +410,9 @@ class CSLCitation {
         });
 
         if (this._properties && Object.keys(this._properties).length > 0) {
-            result.properties = this._properties;
+            // A copy: citeproc writes the place of the citation in the
+            // document into it, which is not to get into the stored data.
+            result.properties = Object.assign({}, this._properties);
         }
         if (this._manualOverride && Object.keys(this._manualOverride).length > 0) {
             result.manualOverride = this._manualOverride;

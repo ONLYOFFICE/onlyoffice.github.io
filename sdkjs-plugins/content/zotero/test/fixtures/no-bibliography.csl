@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <info>
+    <title>No bibliography</title>
+    <id>http://www.zotero.org/styles/no-bibliography</id>
+    <updated>2026-12-24T00:00:00+00:00</updated>
+  </info>
+  <citation>
+    <layout prefix="[" suffix="]" delimiter="; ">
+      <text variable="title"/>
+    </layout>
+  </citation>
+</style>

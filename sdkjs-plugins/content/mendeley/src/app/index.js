@@ -36,22 +36,29 @@
 /// <reference path="../../vendor/mendeley-sdk/standalone.min.js" />
 
 /** @typedef {import("@onlyoffice/doceditor-plugin-types").AscTheme} AscTheme */
+/** @typedef {import("@shared/keyboard-shortcut").KeyboardShortcut} KeyboardShortcut */
 
 import { Theme } from "@shared/theme";
 import { Router } from "@shared/router";
 import { Sdk } from "./sdk";
-import { SettingsPage } from "@shared/pages/settings";
+import { SettingsPage, isReformattingNeeded } from "@shared/pages/settings";
+import { ShortcutSettings } from "@shared/pages/shortcut-settings";
 import { LoginPage } from "./pages/login";
 import { translate, CursorService } from "./services";
 import { CitationService } from "@shared/services/citation-service";
 import { AdditionalWindow } from "@shared/pages/additional-window";
 import { ContentControlCitationDocument } from "./document/content-control-citation-document";
 import { MendeleyDesktopFields } from "./document/mendeley-desktop-fields";
+import { MendeleyDocumentPreferences } from "./document/mendeley-document-preferences";
 import { SelectCitationsComponent } from "@shared/ui/select-citation";
 import { CitedItemKeys } from "@shared/item-keys";
-import { SearchFilterComponents } from "./ui";
+import { SearchFilterComponents, MY_LIBRARY, PUBLIC_CATALOG } from "./ui";
 import { Button, Loader } from "@shared/components";
 import { EditCitationMenuItem } from "@shared/ui/edit-citation-menu-item";
+import { CitationShortcut } from "@shared/ui/citation-shortcut";
+import { InsertCitationButton } from "@shared/ui/insert-citation-button";
+import { repeatCancelledCommands } from "@shared/document/pending-changes";
+import { focusPanel } from "@shared/ui/focus-panel";
 
 import "@shared/components.css";
 import "../styles.css";
@@ -61,7 +68,7 @@ import "../styles.css";
  * released yet: until then the plugin tells desktop users it is web-only.
  * The sign-in code stays in LoginPage; turn this on to ship it.
  */
-const DESKTOP_SIGN_IN_ENABLED = false;
+const DESKTOP_SIGN_IN_ENABLED = true;
 
 (function () {
     const displayNoneClass = "hidden";
@@ -73,7 +80,12 @@ const DESKTOP_SIGN_IN_ENABLED = false;
                 .indexOf("ascdesktopeditor") < 0
         )
             return false;
-        if (window.location && window.location.protocol == "file:") return true;
+        if (
+            window.location &&
+            (window.location.protocol == "file:" ||
+                window.location.protocol == "onlyoffice:")
+        )
+            return true;
         const src = window.document.currentScript
             ? window.document.currentScript.getAttribute("src")
             : "";
@@ -95,6 +107,8 @@ const DESKTOP_SIGN_IN_ENABLED = false;
     let citationService;
     /** @type {ContentControlCitationDocument} */
     let citationDocument;
+    /** @type {MendeleyDocumentPreferences} */
+    let documentPreferences;
 
     /** @type {LastSearch} */
     const lastSearch = {
@@ -129,7 +143,7 @@ const DESKTOP_SIGN_IN_ENABLED = false;
     let selectCitation;
     /** @type {Button} */
     let saveAsTextBtn;
-    /** @type {Button} */
+    /** @type {InsertCitationButton} */
     let insertLinkBtn;
     /** @type {Button} */
     let openSettingsBtn;
@@ -160,9 +174,7 @@ const DESKTOP_SIGN_IN_ENABLED = false;
         saveAsTextBtn = new Button("saveAsTextBtn", {
             variant: "secondary"
         });
-        insertLinkBtn = new Button("insertLinkBtn", {
-            disabled: true,
-        });
+        insertLinkBtn = new InsertCitationButton("insertLinkBtn", isCitationAtCursor);
         openSettingsBtn = new Button("settingsBtn", {
             variant: "icon-only",
             size: "small",
@@ -194,6 +206,7 @@ const DESKTOP_SIGN_IN_ENABLED = false;
             window.Asc.plugin.onTranslate = applyTranslations;
             return;
         }
+        repeatCancelledCommands();
         Loader.show();
         initElements();
 
@@ -203,13 +216,27 @@ const DESKTOP_SIGN_IN_ENABLED = false;
         sdk = new Sdk({
             authFlow: loginPage.getAuthFlow()
         });
+        const citationShortcut = new CitationShortcut(
+            isCitationAtCursor,
+            editCitationAtCursor,
+            openSearch,
+        );
+        /** @param {KeyboardShortcut | null} shortcut */
+        const setCitationShortcut = (shortcut) => {
+            citationShortcut.set(shortcut);
+            insertLinkBtn.setTooltip(shortcut ? shortcut.label : "");
+        };
+        const shortcutSettings = new ShortcutSettings("mendCitationShortcut", setCitationShortcut);
         settings = new SettingsPage(router, displayNoneClass, {
             styleKey: "mendStyleId",
             styleCopyKey: "mendLastStyleCopy",
+            linkCitationsKey: "mendLinkCitations",
+            sections: [shortcutSettings],
         });
         // Mendeley works online only.
         settings.setRestApiAvailable(true);
-        citationDocument = new ContentControlCitationDocument();
+        documentPreferences = new MendeleyDocumentPreferences(settings.getLocalesManager());
+        citationDocument = new ContentControlCitationDocument(documentPreferences);
         citedItems = new CitedItemKeys(citationDocument);
         citationService = new CitationService({
             name: "Mendeley",
@@ -217,13 +244,15 @@ const DESKTOP_SIGN_IN_ENABLED = false;
             localesManager: settings.getLocalesManager(),
             cslStylesManager: settings.getStyleManager(),
             abbreviationsManager: settings.getAbbreviationsManager(),
+            shouldLinkCitations: () => settings.shouldLinkCitations(),
         });
         let isInit = false;
 
         addEventListeners();
         // The editor fills its context menu only when every plugin that
         // listens to it has answered, so the plugin answers from the start.
-        addContextMenuButtons();
+        new EditCitationMenuItem(isCitationAtCursor, editCitationAtCursor);
+        setCitationShortcut(shortcutSettings.getSaved());
 
         loginPage
             .init()
@@ -231,26 +260,32 @@ const DESKTOP_SIGN_IN_ENABLED = false;
                 Loader.hide();
             })
             .onAuthorized(function () {
-                if (isInit) return;
+                sdk.setCatalogOnly(loginPage.isCatalogOnly());
+                searchFilter.setPlaces(loginPage.isCatalogOnly());
+                if (isInit) {
+                    // signed in again, maybe to the other kind of access
+                    showStartList();
+                    return;
+                }
                 isInit = true;
                 Loader.show();
 
-                let loadGroupsPromise = loadGroups().catch((e) => {
-                    console.error(e);
-                    showError(translate("An error occurred while loading library groups. Try restarting the plugin."));
-                });
-                let initSettingsPromise = settings.init().catch((e) => {
-                    console.error(e);
-                    showError(translate("An error occurred while loading settings. Try restarting the plugin."));
-                    settings.show();
-                });
+                openSearch();
+
+                let initSettingsPromise = loadDocumentPreferences()
+                    .catch((e) => console.error("Failed to read the document preferences:", e))
+                    .then(() => settings.init())
+                    .catch((e) => {
+                        console.error(e);
+                        showError(translate("An error occurred while loading settings. Try restarting the plugin."));
+                        settings.show();
+                    });
 
                 Promise.all([
-                    loadGroupsPromise,
                     initSettingsPromise,
                     upgradeMendeleyDesktopFields(),
                     showCitationsAtTheStartFromMyLibrary()
-                ]).then(function ([g, s, isUpdateOldVersion, c]) {
+                ]).then(function ([s, isUpdateOldVersion, c]) {
                     if (isUpdateOldVersion) {
                         settings.show();
                     }
@@ -269,6 +304,42 @@ const DESKTOP_SIGN_IN_ENABLED = false;
         });
     };
     
+    /**
+     * Takes up the style, language and note type of the document, and says so
+     * when its style cannot be had. A document without them keeps the user's.
+     * @returns {Promise<void>}
+     */
+    async function loadDocumentPreferences() {
+        const result = await documentPreferences.load(settings.getStyleManager());
+        if (result.unavailableStyle) {
+            citationService.showWarningMessage(
+                "The citation style of this document is not available. Your current style is used instead.",
+            );
+        }
+    }
+
+    /**
+     * Loads the document's preferences again if a co-author, Undo or Redo
+     * changed them.
+     * @returns {Promise<void>}
+     */
+    async function followDocumentPreferences() {
+        try {
+            if (await documentPreferences.haveChanged()) {
+                await loadDocumentPreferences();
+                await settings.loadSavedSettings();
+            }
+        } catch (e) {
+            console.error("Failed to read the document preferences:", e);
+        }
+    }
+
+    /** @returns {Promise<void>} */
+    function saveDocumentPreferences() {
+        const locale = settings.getLocalesManager().getLastUsedLanguage();
+        return documentPreferences.save(settings.getStyleManager(), locale);
+    }
+
     /** @param {string} error */
     // @ts-ignore
     window.OAuthError = function (error) {
@@ -329,18 +400,8 @@ const DESKTOP_SIGN_IN_ENABLED = false;
         return showCitationsAtTheStartFromMyLibrary();
     }
 
-    /** @returns {Promise<UserGroupInfo[]>} */
-    function loadGroups() {
-        return sdk
-            .getUserGroups()
-            .then(function (/** @type {Array<UserGroupInfo>} */ groups) {
-                searchFilter.addGroups(groups);
-                return groups;
-            });
-    }
-
     function addEventListeners() {
-        selectCitation.subscribe(checkSelected);
+        selectCitation.subscribe((/** @type {number} */ count) => insertLinkBtn.setSelectedCount(count));
 
         /**
          * @param {string} text
@@ -366,9 +427,25 @@ const DESKTOP_SIGN_IN_ENABLED = false;
                     );
                 });*/
 
-                promises.push(
-                    loadLibrary(sdk.getItems(text), false),
-                );
+                /** @type {boolean} */
+                const searchesLibrary = loginPage.isCatalogOnly() ||
+                    selectedGroups.indexOf(MY_LIBRARY) !== -1;
+                const searchesCatalog = !loginPage.isCatalogOnly() &&
+                    selectedGroups.indexOf(PUBLIC_CATALOG) !== -1;
+                /** @type {Promise<number>} */
+                let libraryShown = Promise.resolve(0);
+                if (searchesLibrary) {
+                    libraryShown = loadLibrary(sdk.getItems(text), false);
+                    promises.push(libraryShown);
+                }
+                if (searchesCatalog) {
+                    // shown after the library's, which come first
+                    const catalogFound = sdk.searchCatalog(text);
+                    promises.push(loadLibrary(
+                        libraryShown.catch(() => 0).then(() => catalogFound),
+                        true,
+                    ));
+                }
 
                 /*for (let i = 0; i < groups.length; i++) {
                     promises.push(
@@ -405,8 +482,9 @@ const DESKTOP_SIGN_IN_ENABLED = false;
             const groupsHash = selectedGroups.join(",");
             if (
                 (text == lastSearch.text &&
-                    groupsHash === lastSearch.groupsHash) /*||
-                selectedGroups.length === 0*/
+                    groupsHash === lastSearch.groupsHash) ||
+                // nowhere to search: the filter opens for the user to choose
+                (selectedGroups.length === 0 && !loginPage.isCatalogOnly())
             )
                 return;
 
@@ -448,6 +526,9 @@ const DESKTOP_SIGN_IN_ENABLED = false;
                         if (numOfShown === 0) {
                             updateHeaderText("empty");
                             selectCitation.displayNothingFound();
+                            if (!searchFilter.searchesEverywhere()) {
+                                searchFilter.openFilter();
+                            }
                         } else {
                             updateHeaderText("not-empty");
                         }
@@ -469,6 +550,7 @@ const DESKTOP_SIGN_IN_ENABLED = false;
             }
 
             await onStartAction(true, "Mendeley (" + translate("Updating citations") + ")");
+            await followDocumentPreferences();
             let updateFn = citationService.updateCslItems.bind(
                 citationService,
                 false
@@ -483,6 +565,8 @@ const DESKTOP_SIGN_IN_ENABLED = false;
             }
 
             updateFn()
+                .then(() => citationService.updateCitationLinks())
+                .then(saveDocumentPreferences)
                 .catch(function (error) {
                     console.error(error);
                     let message = translate("Failed to refresh");
@@ -509,8 +593,10 @@ const DESKTOP_SIGN_IN_ENABLED = false;
                 return;
             }
             await onStartAction(true, "Mendeley (" + translate("Inserting bibliography") + ")");
+            await followDocumentPreferences();
             citationService
                 .insertBibliography()
+                .then(() => citationService.updateCitationLinks())
                 .catch(function (error) {
                     console.error(error);
                     citationService.showWarningMessage("Failed to insert bibliography");
@@ -529,6 +615,12 @@ const DESKTOP_SIGN_IN_ENABLED = false;
             if (event.type !== "button:click") {
                 return;
             }
+            if (!selectCitation.count()) {
+                // The second click of a double one opens no second window.
+                insertLinkBtn.lock();
+                await editCitationAtCursor().finally(() => insertLinkBtn.unlock());
+                return;
+            }
             if (!settings.getLastUsedStyleId()) {
                 showError(translate("Style is not selected"));
                 return;
@@ -538,6 +630,7 @@ const DESKTOP_SIGN_IN_ENABLED = false;
                 return;
             }
             await onStartAction(true, "Mendeley (" + translate("Inserting citation") + ")");
+            await followDocumentPreferences();
             const items = selectCitation.getSelectedItems();
             let internalId = "";
 
@@ -597,10 +690,23 @@ const DESKTOP_SIGN_IN_ENABLED = false;
                     if (result.hasNotes) {
                         await citationService.updateCslItemsInNotes(
                             settings.getStyleManager().getLastUsedNotesStyle(),
+                            { keepFormatting: true },
                         );
                     } else {
-                        await citationService.updateCslItems();
+                        await citationService.updateCslItems(undefined, {
+                            insertedCitationID: result.citationID,
+                            keepFormatting: true,
+                        });
                     }
+                    await citationService.updateCitationLinks();
+                })
+                .then(async () => {
+                    // Citations made elsewhere are left as they are, which
+                    // the settings do not describe: kept from "Refresh" on.
+                    const bDescribesDocument =
+                        documentPreferences.areInUse ||
+                        (await citationDocument.readCitationData()).length === 1;
+                    if (bDescribesDocument) await saveDocumentPreferences();
                 })
                 .then(async () => {
                     if (internalId) {
@@ -620,10 +726,11 @@ const DESKTOP_SIGN_IN_ENABLED = false;
                 });
         });
 
-        openSettingsBtn.subscribe(function (event) {
+        openSettingsBtn.subscribe(async function (event) {
             if (event.type !== "button:click") {
                 return;
             }
+            await followDocumentPreferences();
             settings.show();
         });
 
@@ -632,21 +739,33 @@ const DESKTOP_SIGN_IN_ENABLED = false;
                 return;
             }
             await onStartAction(false, "Mendeley (" + translate("Saving as text") + ")");
-            citationService.saveAsText().then(function () {
-                onEndAction(false, "Mendeley (" + translate("Saving as text") + ")");
-            });
+            try {
+                await citationService.saveAsText();
+            } finally {
+                await onEndAction(false, "Mendeley (" + translate("Saving as text") + ")");
+            }
         });
 
         settings.onChangeState(async function (newState, oldState) {
+            const bReformat = isReformattingNeeded(newState, oldState);
+            const bLinksToggled = newState.linkCitations !== oldState.linkCitations;
+            if (!bReformat && !bLinksToggled) {
+                return;
+            }
+
             // Citations edited by hand keep their text; asked here, the new
             // settings reach them too.
-            const manualEdits = await citationService.countManualEdits();
+            const manualEdits = bReformat ? await citationService.countManualEdits() : 0;
             const options = {
                 discardManualEdits:
                     manualEdits > 0 &&
                     (await citationService.confirmDiscardManualEdits(manualEdits)),
             };
 
+            // The settings page is closed by now, while every citation of
+            // the document may be written anew, which can take a while.
+            Loader.setText("Mendeley (" + translate("Updating citations") + ")");
+            Loader.show();
             await onStartAction(
                 true,
                 "Mendeley (" + translate("Updating citations") + ")",
@@ -687,7 +806,14 @@ const DESKTOP_SIGN_IN_ENABLED = false;
                 }
             }
 
-            updateFn()
+            // Updating the links keeps those the document has, so they are
+            // taken out here.
+            if (bLinksToggled && !newState.linkCitations) {
+                await citationService.unlinkCitations();
+            }
+
+            (bReformat ? updateFn().then(saveDocumentPreferences) : Promise.resolve())
+                .then(() => citationService.updateCitationLinks())
                 .catch(function (error) {
                     console.error(error);
                     let message = translate("Failed to refresh");
@@ -696,11 +822,13 @@ const DESKTOP_SIGN_IN_ENABLED = false;
                     }
                     showError(message);
                 })
-                .finally(function () {
-                    onEndAction(
+                .finally(async function () {
+                    await onEndAction(
                         false,
                         "Mendeley (" + translate("Updating citations") + ")",
                     );
+                    Loader.hide();
+                    Loader.setText(translate("Loading..."));
                 });
         });
     }
@@ -810,7 +938,10 @@ const DESKTOP_SIGN_IN_ENABLED = false;
         bInProgress = true;
         insertBibBtn.disable();
         refreshBtn.disable();
-        insertLinkBtn.disable();
+        insertLinkBtn.lock();
+        openSettingsBtn.disable();
+        saveAsTextBtn.disable();
+        settings.lock();
 
         const editorVersion = window.Asc.scope.editorVersion;
         if (editorVersion && editorVersion < 9004000) {
@@ -839,7 +970,10 @@ const DESKTOP_SIGN_IN_ENABLED = false;
         citedItems.invalidate();
         insertBibBtn.enable();
         refreshBtn.enable();
-        checkSelected();
+        insertLinkBtn.unlock();
+        openSettingsBtn.enable();
+        saveAsTextBtn.enable();
+        settings.unlock();
         
         const editorVersion = window.Asc.scope.editorVersion;
         if (editorVersion && editorVersion < 9004000) {
@@ -906,23 +1040,31 @@ const DESKTOP_SIGN_IN_ENABLED = false;
     }
 
     function loadMore() {
-        console.warn("Loading more...");
+        /** @type {Array<Promise<number>>} */
+        const pages = [];
+        // The library is read to its end first, then the public catalog.
+        const group = lastSearch.groups.find(function (group) {
+            return !!group.next;
+        });
         if (lastSearch.obj && lastSearch.obj.next) {
-            loadLibrary(lastSearch.obj.next(), false);
+            const next = lastSearch.obj.next;
+            delete lastSearch.obj.next;
+            pages.push(loadLibrary(next(), false));
+        } else if (group && group.next) {
+            const next = group.next;
+            delete group.next;
+            pages.push(loadLibrary(next(), true));
         }
 
-        for (
-            let i = 0;
-            i < lastSearch.groups.length && lastSearch.groups[i].next;
-            i++
-        ) {
-            loadLibrary(
-                sdk.getGroupItems(
-                    lastSearch.groups[i].next(),
-                    lastSearch.groups[i].id,
-                ),
-                true,
-            );
+        if (pages.length) {
+            const generation = searchGeneration;
+            libLoader.show();
+            Promise.allSettled(pages).then(function () {
+                // A newer search shows the loader for its own requests.
+                if (generation === searchGeneration) {
+                    libLoader.hide();
+                }
+            });
         }
     }
 
@@ -932,15 +1074,15 @@ const DESKTOP_SIGN_IN_ENABLED = false;
      */
     function shouldLoadMore(holder) {
         if (router.getRoute() != "main") return false;
-        if (holder.scrollTop + holder.clientHeight < holder.scrollHeight) {
+        if (holder.scrollTop + holder.clientHeight < holder.scrollHeight - 1) {
             return false;
         }
 
-        let flag = true;
-        lastSearch.groups.forEach(function (el) {
-            if (el.next) flag = false;
-        });
-        if (!lastSearch.obj || !lastSearch.obj.next || !flag) return false;
+        const hasNextPage = (lastSearch.obj && lastSearch.obj.next) ||
+            lastSearch.groups.some(function (group) {
+                return !!group.next;
+            });
+        if (!hasNextPage) return false;
         if (
             !lastSearch.obj &&
             !lastSearch.text.trim() &&
@@ -1002,8 +1144,9 @@ const DESKTOP_SIGN_IN_ENABLED = false;
                 delete lastSearch.obj.next;
             }
         } else {
-            if (isGroup && res && res.next) lastSearch.groups.push(res);
-            else lastSearch.obj = res && res.items.length ? res : null;
+            if (isGroup) {
+                if (res && res.next) lastSearch.groups.push(res);
+            } else lastSearch.obj = res && res.items.length ? res : null;
         }
         /**
          * @param {SearchResultItem} item
@@ -1051,29 +1194,6 @@ const DESKTOP_SIGN_IN_ENABLED = false;
             return Promise.resolve(citedItems.known);
         }
         return citedItems.read();
-    }
-
-    /**
-     * @param {number} [numOfSelected]
-     */
-    function checkSelected(numOfSelected) {
-        if (typeof numOfSelected === "undefined") {
-            numOfSelected = selectCitation.count();
-        }
-        if (numOfSelected <= 0) {
-            insertLinkBtn.disable();
-            insertLinkBtn.setText(translate("Insert/Edit Citation"));
-        } else {
-            !bInProgress && insertLinkBtn.enable();
-            if (numOfSelected > 1) {
-                // TODO: add translate
-                insertLinkBtn.setText(
-                    translate("Insert " + numOfSelected + " Citations"),
-                );
-            } else {
-                insertLinkBtn.setText(translate("Insert/Edit Citation"));
-            }
-        }
     }
 
     /**
@@ -1141,26 +1261,37 @@ const DESKTOP_SIGN_IN_ENABLED = false;
         return isUserAgree;
     }
 
-    function addContextMenuButtons() {
-        new EditCitationMenuItem(
-            async function () {
-                // A document action owns the editor: the menu does not wait for it.
-                if (bInProgress) return false;
-                const current = await citationService.getCurrent();
-                return !!current && current.kind === "citation";
-            },
-            async function () {
-                if (!canEditCitations) {
-                    citationService.showWarningMessage("Sign in to Mendeley and wait until your library loads to edit citations.");
-                    return;
-                }
-                const current = await citationService.getCurrent();
+    /** @returns {Promise<boolean>} */
+    async function isCitationAtCursor() {
+        // A document action owns the editor: nobody waits for it.
+        if (bInProgress) return false;
+        const current = await citationService.getCurrent();
+        return !!current && current.kind === "citation";
+    }
 
-                await onStartAction(true, "Mendeley (" + translate("Updating citations") + ")");
-                await showEditCitationWindow(current);
-                onEndAction(false, "Mendeley (" + translate("Updating citations") + ")");
-            },
-        );
+    async function editCitationAtCursor() {
+        if (!canEditCitations) {
+            citationService.showWarningMessage("Sign in to Mendeley and wait until your library loads to edit citations.");
+            return;
+        }
+        const current = await citationService.getCurrent();
+
+        await onStartAction(true, "Mendeley (" + translate("Updating citations") + ")");
+        try {
+            await followDocumentPreferences();
+            await showEditCitationWindow(current);
+        } finally {
+            onEndAction(false, "Mendeley (" + translate("Updating citations") + ")");
+        }
+    }
+
+    /** Opens the panel with the cursor in the search field. */
+    async function openSearch() {
+        // A document action owns the editor: the panel does not get in its way.
+        if (bInProgress) return;
+        if (router.getRoute() === "settings") settings.closeIfUnchanged();
+        await focusPanel();
+        if (router.getRoute() === "main") searchFilter.focus();
     }
 
     /**
@@ -1194,6 +1325,7 @@ const DESKTOP_SIGN_IN_ENABLED = false;
 
         let updateFn = citationService.updateItem.bind(
             citationService,
+            current,
             updatedObject
         );
 
@@ -1204,6 +1336,7 @@ const DESKTOP_SIGN_IN_ENABLED = false;
             // this way, because "SelectAddinField" does not work with notes
             updateFn = citationService.updateItem.bind(
                 citationService,
+                current,
                 updatedObject,
                 notesStyle
             );
@@ -1217,11 +1350,12 @@ const DESKTOP_SIGN_IN_ENABLED = false;
                 // The text of a citation in a note is in the note, not in
                 // its control: notes are rewritten on their own.
                 if (bIsNotesFormat) {
-                    await citationService.updateCslItemsInNotes(notesStyle);
+                    await citationService.updateCslItemsInNotes(notesStyle, { keepFormatting: true });
                 } else {
-                    await citationService.updateCslItems();
+                    await citationService.updateCslItems(undefined, { keepFormatting: true });
                 }
             })
+            .then(() => citationService.updateCitationLinks())
             .then(() => true)
             .catch(function (error) {
                 console.error(error);

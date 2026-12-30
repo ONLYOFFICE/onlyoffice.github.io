@@ -12,7 +12,7 @@ function roundTrip(source) {
     return citation.toJSON();
 }
 
-const CITATION_ITEM_KEYS = ["id", "locator", "label", "prefix", "suffix", "suppress-author", "author-only", "uris"];
+const CITATION_ITEM_KEYS = ["locator", "label", "prefix", "suffix", "suppress-author", "author-only", "uris"];
 
 /** @param {any} citationItem */
 const itemProperties = (citationItem) =>
@@ -28,6 +28,11 @@ describe("a field of Zotero for Word", () => {
         expect(result.properties).toEqual(zoteroWordCitation.properties);
     });
 
+    // Zotero finds a source by its URI, its id is of no use elsewhere.
+    it("names each source by the key in its URI", () => {
+        expect(result.citationItems.map((/** @type {any} */ i) => i.id)).toEqual(["SMITHKEY", "DOEKEY"]);
+    });
+
     it("keeps page, label, prefix, suffix, author left out and URIs", () => {
         expect(result.citationItems.map(itemProperties)).toEqual(
             zoteroWordCitation.citationItems.map(itemProperties),
@@ -36,8 +41,17 @@ describe("a field of Zotero for Word", () => {
 
     it("keeps the data of each source", () => {
         expect(result.citationItems.map((/** @type {any} */ i) => i.itemData)).toEqual(
-            zoteroWordCitation.citationItems.map((i) => i.itemData),
+            zoteroWordCitation.citationItems.map((i) => ({
+                ...i.itemData,
+                id: i.uris[0].slice(i.uris[0].lastIndexOf("/") + 1),
+            })),
         );
+    });
+
+    it("keeps the id of a source without a URI", () => {
+        const [{ uris, ...withoutUri }] = zoteroWordCitation.citationItems;
+        const kept = roundTrip({ ...zoteroWordCitation, citationItems: [withoutUri] });
+        expect(kept.citationItems[0].id).toBe(1234);
     });
 });
 

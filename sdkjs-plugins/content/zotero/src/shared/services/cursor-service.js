@@ -34,6 +34,15 @@
 
 /// <reference path="../types-global.js" />
 
+/**
+ * What is selected. The positions are counted from the start of a paragraph,
+ * so that they hold when the text before it changes.
+ * @typedef {Object} DocSelection
+ * @property {string} paragraph - the internal id of the one the cursor is in
+ * @property {number} start
+ * @property {number} end - the start again for a cursor alone
+ */
+
 class CursorService {
     
     /** @returns {Promise<number>} */
@@ -83,6 +92,88 @@ class CursorService {
                 isClose,
                 isCalc,
                 resolve,
+            );
+        });
+    }
+
+    /**
+     * The selection, or the cursor where there is none, exact to the
+     * character and in a note or a table too. Changes nothing.
+     * @returns {Promise<DocSelection | null>} null outside of text
+     */
+    static getSelection() {
+        return new Promise(function (resolve) {
+            Asc.plugin.callCommand(
+                () => {
+                    const doc = Api.GetDocument();
+                    const run = doc.GetCurrentRun();
+                    const paragraph = doc.GetCurrentParagraph();
+                    const paragraphStart = paragraph && paragraph.GetRange(0, 0);
+                    if (!paragraph || !paragraphStart) return null;
+                    const origin = paragraphStart.GetStartPos();
+
+                    const selected = doc.GetRangeBySelect();
+                    if (selected && selected.GetStartPos() !== selected.GetEndPos()) {
+                        return {
+                            paragraph: paragraph.GetInternalId(),
+                            start: selected.GetStartPos() - origin,
+                            end: selected.GetEndPos() - origin,
+                        };
+                    }
+
+                    const runStart = run && run.GetRange(0, 0);
+                    if (!run || !runStart) return null;
+                    let position = runStart.GetStartPos();
+                    // The place of a cursor in its run is told only by a
+                    // selection that ends at it.
+                    doc.MoveCursorLeft(1, true);
+                    const left = doc.GetRangeBySelect();
+                    // At the start of a paragraph, the selection goes out of
+                    // it: in a table, over the whole cells.
+                    if (left && Math.min(left.GetStartPos(), left.GetEndPos()) >= origin) {
+                        position = Math.max(position, left.GetStartPos(), left.GetEndPos());
+                    }
+                    run.MoveCursorToPos(position - runStart.GetStartPos());
+                    return {
+                        paragraph: paragraph.GetInternalId(),
+                        start: position - origin,
+                        end: position - origin,
+                    };
+                },
+                false,
+                false,
+                (selection) => resolve(selection || null),
+            );
+        });
+    }
+
+    /**
+     * @param {DocSelection} selection
+     * @returns {Promise<void>}
+     */
+    static setSelection(selection) {
+        return new Promise(function (resolve) {
+            Asc.scope.docSelection = selection;
+            Asc.plugin.callCommand(
+                () => {
+                    /** @type {DocSelection} */
+                    const selection = Asc.scope.docSelection;
+                    const paragraph = /** @type {any} */ (Api.GetByInternalId(selection.paragraph));
+                    const range = paragraph && paragraph.GetRange(0, 0);
+                    if (!range) return;
+                    if (selection.start === selection.end) {
+                        range.MoveCursorToPos(selection.start);
+                        return;
+                    }
+                    const origin = range.GetStartPos();
+                    // The end first: the start may not go beyond it.
+                    range.SetEndPos(origin + selection.end);
+                    range.SetStartPos(origin + selection.start);
+                    range.Select();
+                },
+                false,
+                false,
+                () => resolve(),
             );
         });
     }

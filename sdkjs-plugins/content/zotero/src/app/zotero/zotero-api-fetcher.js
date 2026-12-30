@@ -2,8 +2,11 @@
 
 /// <reference path="../../shared/types-global.js" />
 
+/** How many requests may be on their way at the same time. */
+const MAX_SENT = 2;
+
 /**
- * Sends requests to the Zotero web API one at a time. The API limits how
+ * Sends requests to the Zotero web API two at a time. The API limits how
  * fast a client may ask, and a search across several libraries would
  * otherwise fire one request per library at once.
  * A request that can be cancelled is a search's; one that cannot is for an
@@ -23,8 +26,9 @@ class RateLimitedFetcher {
      * @type {Array<{urgent: boolean, start: () => void}>}
      */
     #waiting;
-    /** A request is being sent. */
-    #busy;
+    /** How many requests wait for an answer. */
+    #numOfSent;
+    /** When the last request was sent, or is about to be. */
     #lastRequestTime;
     /** Time before which the server asked not to be called (Backoff). */
     #backoffUntil;
@@ -42,18 +46,18 @@ class RateLimitedFetcher {
             options.minInterval !== undefined ? options.minInterval : 300;
 
         this.#waiting = [];
-        this.#busy = false;
+        this.#numOfSent = 0;
         this.#lastRequestTime = 0;
         this.#backoffUntil = 0;
     }
 
     /**
-     * Sends the request once every request queued before it has finished,
-     * or every action's request for one without a signal.
+     * Sends the request after those queued before it, or after the actions'
+     * ones for a request without a signal.
      * An answer the server asks to repeat later (429, 5xx) is retried after
-     * the delay it names, still holding the queue; any other answer is
-     * returned as it is, for the caller to judge. Network errors are not
-     * retried: offline, the search should fail at once.
+     * the delay it names, and no other request is sent until then; any other
+     * answer is returned as it is, for the caller to judge. Network errors
+     * are not retried: offline, the search should fail at once.
      * A request whose signal is aborted while it waits is dropped without
      * reaching the server, so a replaced search costs nothing more.
      * @param {URL} url
@@ -67,10 +71,9 @@ class RateLimitedFetcher {
             const request = {
                 urgent: urgent,
                 start: () => {
-                    // The next request waits for this one, whatever its
-                    // outcome.
+                    // Whatever its outcome, it makes way for the next one.
                     const done = () => {
-                        this.#busy = false;
+                        this.#numOfSent--;
                         this.#startNext();
                     };
                     this.#send(url, headers, signal)
@@ -93,14 +96,14 @@ class RateLimitedFetcher {
     }
 
     #startNext() {
-        if (this.#busy) {
+        if (this.#numOfSent >= MAX_SENT) {
             return;
         }
         const request = this.#waiting.shift();
         if (!request) {
             return;
         }
-        this.#busy = true;
+        this.#numOfSent++;
         request.start();
     }
 
@@ -142,21 +145,26 @@ class RateLimitedFetcher {
                     this.#maxRetries
                 }. Retrying in ${delay}ms`
             );
-            await this.#delay(delay);
+            this.#holdFor(delay);
         }
     }
 
     async #waitForTurn() {
         const now = Date.now();
-        const wait = Math.max(
-            this.#lastRequestTime + this.#minInterval - now,
-            this.#backoffUntil - now,
-            0
+        const turn = Math.max(
+            this.#lastRequestTime + this.#minInterval,
+            this.#backoffUntil,
+            now
         );
-        if (wait > 0) {
-            await this.#delay(wait);
+        // Told before the wait, for the other request to come after it.
+        this.#lastRequestTime = turn;
+        if (turn > now) {
+            await this.#delay(turn - now);
         }
-        this.#lastRequestTime = Date.now();
+        // The answer to the other request may have asked to hold on.
+        if (this.#backoffUntil > Date.now()) {
+            await this.#waitForTurn();
+        }
     }
 
     /**
@@ -166,11 +174,16 @@ class RateLimitedFetcher {
     #applyBackoff(response) {
         const backoff = parseInt(response.headers.get("Backoff") || "", 10);
         if (backoff > 0) {
-            this.#backoffUntil = Math.max(
-                this.#backoffUntil,
-                Date.now() + backoff * 1000
-            );
+            this.#holdFor(backoff * 1000);
         }
+    }
+
+    /**
+     * Sends nothing for a time.
+     * @param {number} ms
+     */
+    #holdFor(ms) {
+        this.#backoffUntil = Math.max(this.#backoffUntil, Date.now() + ms);
     }
 
     /**

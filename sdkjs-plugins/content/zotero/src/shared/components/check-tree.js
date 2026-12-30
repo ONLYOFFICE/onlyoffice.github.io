@@ -35,10 +35,10 @@
 /// <reference path="./types.js" />
 
 /**
- * The marks of a tree of checkboxes. A node with children is checked when
- * all of them are, unchecked when none is, and indeterminate otherwise;
- * marking it marks its whole subtree. Children may be loaded later: until
- * then the node keeps a mark of its own, and the children it gets inherit it.
+ * The marks of a tree of checkboxes. A node has a mark of its own, next to
+ * those of its children, unless its spec tells otherwise, see
+ * CheckTreeNodeSpec. Children may be loaded later: they get the mark of a
+ * node that holds all that is beneath it.
  */
 class CheckTree {
     /** @type {Array<CheckTreeNode>} */
@@ -52,7 +52,7 @@ class CheckTree {
      */
     setRoots(specs) {
         this.#byId.clear();
-        this.#roots = specs.map((spec) => this.#create(spec, null, false));
+        this.#roots = specs.map((spec) => this.#create(spec, null));
     }
 
     /** @returns {Array<CheckTreeNode>} */
@@ -69,129 +69,122 @@ class CheckTree {
     }
 
     /**
-     * Gives a node its children. They take its mark; under an indeterminate
-     * node (children given again) the marks inside are kept where the ids
-     * are still there.
+     * Gives a lazy node its children.
      * @param {string} id
      * @param {Array<CheckTreeNodeSpec>} specs
      */
     setChildren(id, specs) {
         const node = this.#byId.get(id);
-        if (!node) {
-            return;
+        if (node && !node.children) {
+            node.children = specs.map((spec) => this.#create(spec, node));
+            if (node.checked) this.#mark(node, true);
         }
-        const state = this.getState(node);
-        const keep =
-            state === "indeterminate"
-                ? this.#checkedAmong(node.children || [])
-                : [];
-        this.#forget(node);
-        const checked = state === "checked";
-        node.checked = checked;
-        node.children = specs.map((spec) =>
-            this.#create(spec, node, checked)
-        );
-        keep.forEach((keptId) => {
-            const kept = this.#byId.get(keptId);
-            if (kept) {
-                this.#mark(kept, true);
-            }
-        });
     }
 
     /**
-     * @param {CheckTreeNode|string} nodeOrId
+     * @param {string} id
      * @returns {CheckState}
      */
-    getState(nodeOrId) {
-        const node =
-            typeof nodeOrId === "string" ? this.#byId.get(nodeOrId) : nodeOrId;
+    getState(id) {
+        const node = this.#byId.get(id);
         if (!node) {
             return "unchecked";
         }
-        if (!node.children || node.children.length === 0) {
-            return node.checked ? "checked" : "unchecked";
+        if (this.#isChecked(node)) {
+            return "checked";
         }
-        let all = true;
-        let none = true;
-        for (let i = 0; i < node.children.length; i++) {
-            const state = this.getState(node.children[i]);
-            if (state !== "checked") all = false;
-            if (state !== "unchecked") none = false;
-            if (!all && !none) {
-                return "indeterminate";
-            }
-        }
-        return all ? "checked" : "unchecked";
+        return this.#hasCheckedChild(node) ? "indeterminate" : "unchecked";
     }
 
     /**
-     * Checks or unchecks a node with its whole subtree.
-     * @param {string} id
-     * @param {boolean} checked
+     * What is checked, from the roots down. A node checked with all that is
+     * beneath it stands for it.
+     * @returns {Array<{node: CheckTreeNode, isWhole: boolean}>}
      */
-    setChecked(id, checked) {
-        const node = this.#byId.get(id);
-        if (node) {
-            this.#mark(node, checked);
-        }
-    }
-
-    /**
-     * A checked node is unchecked; an unchecked or indeterminate one is
-     * checked whole.
-     * @param {string} id
-     * @returns {boolean} whether the node is checked now
-     */
-    toggle(id) {
-        const checked = this.getState(id) !== "checked";
-        this.setChecked(id, checked);
+    getChecked() {
+        /** @type {Array<{node: CheckTreeNode, isWhole: boolean}>} */
+        const checked = [];
+        /** @param {Array<CheckTreeNode>} nodes */
+        const collect = (nodes) => {
+            nodes.forEach((node) => {
+                const isWhole = this.#isWhole(node);
+                if (isWhole || this.#isChecked(node)) checked.push({ node, isWhole });
+                if (!isWhole) collect(node.children || []);
+            });
+        };
+        collect(this.#roots);
         return checked;
     }
 
     /**
-     * Checks exactly the given nodes with their subtrees. Unknown ids are
-     * skipped.
-     * @param {Array<string>} ids
+     * Checks a node with all that is beneath it.
+     * @param {string} id
      */
-    setCheckedIds(ids) {
-        this.#roots.forEach((root) => this.#mark(root, false));
-        ids.forEach((id) => this.setChecked(id, true));
+    check(id) {
+        const node = this.#byId.get(id);
+        if (node) this.#mark(node, true);
     }
 
     /**
-     * The checked nodes nearest the roots: a checked node stands for its
-     * subtree, so its children are not listed. setCheckedIds() takes the
-     * list back.
-     * @returns {Array<string>}
+     * Checks a node without what is beneath it, where the two are told apart.
+     * @param {string} id
      */
-    getCheckedIds() {
-        return this.#checkedAmong(this.#roots);
+    checkAlone(id) {
+        const node = this.#byId.get(id);
+        if (node) {
+            if (node.holds === "own") node.checked = true;
+            else this.#mark(node, true);
+        }
+    }
+
+    /**
+     * Unchecks a node with all that is beneath it.
+     * @param {string} id
+     */
+    uncheck(id) {
+        const node = this.#byId.get(id);
+        if (!node) {
+            return;
+        }
+        this.#mark(node, false);
+        for (let parent = node.parent; parent; parent = parent.parent) {
+            // It has not all of its content checked any more.
+            if (parent.holds === "all") parent.checked = false;
+        }
+    }
+
+    /**
+     * Unchecks a node and leaves what is beneath it as it is.
+     * @param {string} id
+     */
+    uncheckAlone(id) {
+        const node = this.#byId.get(id);
+        if (node) node.checked = false;
+    }
+
+    uncheckAll() {
+        this.#roots.forEach((root) => this.#mark(root, false));
     }
 
     /**
      * @param {CheckTreeNodeSpec} spec
      * @param {CheckTreeNode|null} parent
-     * @param {boolean} checked
      * @returns {CheckTreeNode}
      */
-    #create(spec, parent, checked) {
+    #create(spec, parent) {
         /** @type {CheckTreeNode} */
         const node = {
             id: spec.id,
             text: spec.text,
             data: spec.data,
+            holds: spec.holds || "own",
             parent: parent,
             children: null,
-            checked: checked,
+            checked: false,
         };
         this.#byId.set(node.id, node);
-        if (spec.children) {
-            node.children = spec.children.map((child) =>
-                this.#create(child, node, checked)
-            );
-        } else if (!spec.lazy) {
-            node.children = [];
+        if (!spec.lazy) {
+            node.children = (spec.children || []).map((child) => this.#create(child, node));
         }
         return node;
     }
@@ -202,42 +195,40 @@ class CheckTree {
      */
     #mark(node, checked) {
         node.checked = checked;
-        if (node.children) {
-            node.children.forEach((child) => this.#mark(child, checked));
-        }
+        (node.children || []).forEach((child) => this.#mark(child, checked));
     }
 
     /**
-     * The checked nodes nearest the given ones, the given ones included.
-     * @param {Array<CheckTreeNode>} nodes
-     * @returns {Array<string>}
-     */
-    #checkedAmong(nodes) {
-        /** @type {Array<string>} */
-        const ids = [];
-        nodes.forEach((node) => {
-            const state = this.getState(node);
-            if (state === "checked") {
-                ids.push(node.id);
-            } else if (state === "indeterminate" && node.children) {
-                Array.prototype.push.apply(
-                    ids,
-                    this.#checkedAmong(node.children)
-                );
-            }
-        });
-        return ids;
-    }
-
-    /**
-     * Drops the descendants of a node from the index.
      * @param {CheckTreeNode} node
+     * @returns {boolean}
      */
-    #forget(node) {
-        (node.children || []).forEach((child) => {
-            this.#forget(child);
-            this.#byId.delete(child.id);
-        });
+    #isChecked(node) {
+        if (node.holds === "children") {
+            const children = node.children || [];
+            return children.length > 0 && children.every((child) => this.#isChecked(child));
+        }
+        return node.checked;
+    }
+
+    /**
+     * @param {CheckTreeNode} node
+     * @returns {boolean} whether it is checked with all that is beneath it
+     */
+    #isWhole(node) {
+        return (
+            this.#isChecked(node) &&
+            (node.children || []).every((child) => this.#isWhole(child))
+        );
+    }
+
+    /**
+     * @param {CheckTreeNode} node
+     * @returns {boolean}
+     */
+    #hasCheckedChild(node) {
+        return (node.children || []).some(
+            (child) => this.#isChecked(child) || this.#hasCheckedChild(child),
+        );
     }
 }
 

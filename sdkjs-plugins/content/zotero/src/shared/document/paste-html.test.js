@@ -1,6 +1,6 @@
 // Pasting HTML in the font of the place it goes to.
 import { describe, expect, it } from "vitest";
-import { pasteHtml, applyFontToHtml } from "./paste-html.js";
+import { pasteHtml, applyFontToHtml, applyFormatToHtml, readTextFormat } from "./paste-html.js";
 
 /**
  * Runs callCommand's function against a fake document API.
@@ -12,6 +12,7 @@ function useDocument(fonts) {
     /** @param {string | undefined} font */
     const range = (font) => (font === undefined ? null : { GetTextPr: () => textPr(font) });
     globalThis.Api = {
+        CreateRun: () => {},
         GetDocument: () => ({
             GetRangeBySelect: () => range(fonts.selection),
             GetCurrentParagraph: () => ({
@@ -88,9 +89,63 @@ describe("pasteHtml", () => {
         expect(pasted[0][1]).toContain("Calibri");
     });
 
+    it("pastes superscript and subscript without the tags that a browser shows smaller", async () => {
+        const pasted = useDocument({});
+        await pasteHtml("H<sub>2</sub>O<sup><i>1</i>,2</sup>");
+        expect(pasted[0][1]).toBe(
+            'H<span style="vertical-align: sub;">2</span>O<span style="vertical-align: super;"><i>1</i>,2</span>',
+        );
+    });
+
     it("pastes the HTML unchanged when no font is found", async () => {
         const pasted = useDocument({});
         await pasteHtml("<p>Entry</p>");
         expect(pasted).toEqual([["PasteHtml", "<p>Entry</p>"]]);
+    });
+});
+
+describe("the format of the text at the cursor", () => {
+    /** @param {Object | null} textPr - as the editor gives it */
+    function useTextPr(textPr) {
+        globalThis.Api = {
+            GetDocument: () => ({ GetRangeBySelect: () => (textPr ? { GetTextPr: () => textPr } : null) }),
+        };
+        window.Asc.plugin.callCommand = (fn, isClose, isCalc, callback) => callback(fn());
+    }
+
+    it("is put on the HTML", async () => {
+        useTextPr({
+            GetFontFamily: () => "PT Serif",
+            GetFontSize: () => 28,
+            GetBold: () => true,
+            GetItalic: () => false,
+            ToJSON: () => '{"color":{"auto":false,"r":15,"g":71,"b":97}}',
+        });
+
+        const container = document.createElement("div");
+        container.innerHTML = applyFormatToHtml("(Smith, <i>2020</i>)", await readTextFormat());
+
+        const span = /** @type {HTMLElement} */ (container.firstChild);
+        expect(container.childNodes.length).toBe(1);
+        expect(span.innerHTML).toBe("(Smith, <i>2020</i>)");
+        expect(span.style.fontFamily.replace(/["']/g, "")).toBe("PT Serif");
+        expect(span.style.fontSize).toBe("14pt");
+        expect(span.style.fontWeight).toBe("bold");
+        expect(span.style.fontStyle).toBe("normal");
+        expect(span.style.color).toBe("rgb(15, 71, 97)");
+    });
+
+    it("leaves out what the editor does not tell", async () => {
+        useTextPr({
+            GetFontFamily: () => undefined,
+            GetFontSize: () => undefined,
+            GetBold: () => undefined,
+            GetItalic: () => null,
+            ToJSON: () => "{}",
+        });
+        expect(applyFormatToHtml("x", await readTextFormat())).toBe("<span>x</span>");
+
+        useTextPr(null);
+        expect(applyFormatToHtml("x", await readTextFormat())).toBe("<span>x</span>");
     });
 });

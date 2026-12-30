@@ -34,493 +34,468 @@
 
 /// <reference path="./types.js" />
 
-/**
- * @param {string | HTMLButtonElement} button
- * @param {ButtonOptionsType} [options]
- */
-function Button(button, options) {
-    const self = this;
-    if (typeof button === "string") {
-        var temp = document.getElementById(button);
-        if (temp instanceof HTMLButtonElement) {
-            button = temp;
-        }
-    }
-    if (button instanceof HTMLButtonElement) {
-        this._button = button;
-    } else {
-        throw new Error("Invalid button");
-    }
-
-    this._container = document.createElement("div");
-    this._options = options || {};
-
-    this._options.text = this._options.text || button.textContent.trim();
-    this._options.type = this._options.type || "button";
-    this._options.variant = this._options.variant || "primary";
-    this._options.size = this._options.size || "medium";
-    this._options.iconPosition = this._options.iconPosition || "left";
-
-    this.isLoading = false;
-    this._originalText = this._options.text;
-    /** @type {Function[]} */
-    this._subscribers = [];
+class Button {
+    /** @type {HTMLButtonElement} */
+    #button;
+    #container = document.createElement("div");
+    /** @type {ButtonOptionsType} */
+    #options;
+    /** @type {HTMLSpanElement | null} */
+    #buttonText = null;
+    /** @type {HTMLSpanElement | null} */
+    #spinner = null;
+    /** @type {HTMLSpanElement | null} */
+    #badgeElement = null;
+    #originalText;
+    /** @type {Array<(event: ButtonEventType) => void>} */
+    #subscribers = [];
     /** @type {ButtonBoundHandlesType} */
-    this._boundHandles = {
-        click: function (e) {
-            self._handleClick(e);
-        },
-        mouseenter: function () {
-            self._handleMouseEnter();
-        },
-        mouseleave: function () {
-            self._handleMouseLeave();
-        },
-        focus: function () {
-            self._handleFocus();
-        },
-        blur: function () {
-            self._handleBlur();
-        },
-        keydown: function (e) {
-            self._handleKeydown(e);
-        },
+    #boundHandles = {
+        click: (e) => this.#handleClick(e),
+        mouseenter: () => this.#handleMouseEnter(),
+        mouseleave: () => this.#handleMouseLeave(),
+        focus: () => this.#handleFocus(),
+        blur: () => this.#handleBlur(),
+        keydown: (e) => this.#handleKeydown(e),
     };
 
-    this._createDOM();
-    this._bindEvents();
-    this.updateState();
-}
-
-Button.prototype = /** @lends Button.prototype */ {
-    constructor: Button,
+    isLoading = false;
 
     /**
-     * @type {HTMLButtonElement}
+     * @param {string | HTMLButtonElement} button
+     * @param {ButtonOptionsType} [options]
      */
-    // @ts-ignore
-    _button: null,
-    /**
-     * @type {HTMLSpanElement | null}
-     * @private
-     */
-    _buttonText: null,
-    /**
-     * @type {HTMLSpanElement | null}
-     * @private
-     */
-    _spinner: null,
-    /**
-     * @private
-     * @type {HTMLSpanElement | null}
-     */
-    _badgeElement: null,
-
-    /**
-     * @private
-     */
-    _createDOM: function () {
-        var parent = this._button.parentNode;
-
-        var fragment = document.createDocumentFragment();
-        fragment.appendChild(this._container);
-        this._container.className += " custom-button-container";
-
-        this._button.className += " custom-button";
-        this._button.className += " custom-button-" + this._options.variant;
-        this._button.className += " custom-button-" + this._options.size;
-
-        if (this._options.disabled) {
-            this._button.className += " custom-button-disabled";
+    constructor(button, options) {
+        if (typeof button === "string") {
+            const temp = document.getElementById(button);
+            if (temp instanceof HTMLButtonElement) {
+                button = temp;
+            }
         }
-        if (this._options.loading) {
-            this._container.className += " custom-button-loading";
-        }
-        if (this._options.type) {
-            this._button.type = this._options.type;
+        if (button instanceof HTMLButtonElement) {
+            this.#button = button;
+        } else {
+            throw new Error("Invalid button");
         }
 
-        if (this._options.tooltip) {
-            this._button.title = this._options.tooltip;
+        this.#options = options || {};
+
+        this.#options.text = this.#options.text || button.textContent.trim();
+        this.#options.type = this.#options.type || "button";
+        this.#options.variant = this.#options.variant || "primary";
+        this.#options.size = this.#options.size || "medium";
+        this.#options.iconPosition = this.#options.iconPosition || "left";
+
+        this.#originalText = this.#options.text;
+
+        this.#createDOM();
+        this.#bindEvents();
+        this.updateState();
+    }
+
+    #createDOM() {
+        const parent = this.#button.parentNode;
+
+        const fragment = document.createDocumentFragment();
+        fragment.appendChild(this.#container);
+        this.#container.className += " custom-button-container";
+
+        this.#button.className += " custom-button";
+        this.#button.className += " custom-button-" + this.#options.variant;
+        this.#button.className += " custom-button-" + this.#options.size;
+
+        if (this.#options.disabled) {
+            this.#button.className += " custom-button-disabled";
+        }
+        if (this.#options.loading) {
+            this.#container.className += " custom-button-loading";
+        }
+        if (this.#options.type) {
+            this.#button.type = this.#options.type;
         }
 
-        if (this._options.disabled) {
-            this._button.disabled = true;
+        if (this.#options.tooltip) {
+            this.#button.title = this.#options.tooltip;
         }
 
-        if (this._options.text) {
-            this._button.textContent = "";
-            this._buttonText = document.createElement("span");
-            this._buttonText.className = "custom-button-text";
-            this._buttonText.textContent = this._options.text || "";
+        if (this.#options.disabled) {
+            this.#button.disabled = true;
+        }
 
-            if (this._options.icon) {
-                var iconSpan = document.createElement("span");
+        if (this.#options.text) {
+            this.#button.textContent = "";
+            this.#buttonText = document.createElement("span");
+            this.#buttonText.className = "custom-button-text";
+            this.#buttonText.textContent = this.#options.text || "";
+            // The page writes the translation over all that is in an element
+            // with this class.
+            if (this.#button.classList.contains("i18n")) {
+                this.#button.classList.remove("i18n");
+                this.#buttonText.className += " i18n";
+            }
+
+            if (this.#options.icon) {
+                const iconSpan = document.createElement("span");
                 iconSpan.className = "custom-button-icon";
 
-                if (this._options.iconPosition === "left") {
+                if (this.#options.iconPosition === "left") {
                     iconSpan.className += " custom-button-icon-left";
-                    this._button.appendChild(iconSpan);
-                    this._button.appendChild(this._buttonText);
+                    this.#button.appendChild(iconSpan);
+                    this.#button.appendChild(this.#buttonText);
                 } else {
                     iconSpan.className += " custom-button-icon-right";
-                    this._button.appendChild(this._buttonText);
-                    this._button.appendChild(iconSpan);
+                    this.#button.appendChild(this.#buttonText);
+                    this.#button.appendChild(iconSpan);
                 }
-                iconSpan.innerHTML = this._options.icon;
+                iconSpan.innerHTML = this.#options.icon;
             } else {
-                this._button.appendChild(this._buttonText);
+                this.#button.appendChild(this.#buttonText);
             }
         }
 
-        if (this._options.loading) {
-            this._spinner = document.createElement("span");
-            this._spinner.className = "custom-button-spinner";
-            this._button.appendChild(this._spinner);
+        if (this.#options.loading) {
+            this.#spinner = document.createElement("span");
+            this.#spinner.className = "custom-button-spinner";
+            this.#button.appendChild(this.#spinner);
         }
 
-        if (this._options.badge) {
-            this._badgeElement = document.createElement("span");
-            this._badgeElement.className = "custom-button-badge";
-            this._badgeElement.textContent = this._options.badge;
-            this._button.appendChild(this._badgeElement);
+        if (this.#options.badge) {
+            this.#badgeElement = document.createElement("span");
+            this.#badgeElement.className = "custom-button-badge";
+            this.#badgeElement.textContent = this.#options.badge;
+            this.#button.appendChild(this.#badgeElement);
         }
 
         if (parent) {
-            parent.insertBefore(fragment, this._button);
+            parent.insertBefore(fragment, this.#button);
         }
-        this._container.appendChild(this._button);
-    },
-    /** @private */
-    _bindEvents: function () {
-        var self = this;
+        this.#container.appendChild(this.#button);
+    }
 
-        this._button.addEventListener("click", this._boundHandles.click);
+    #bindEvents() {
+        this.#button.addEventListener("click", this.#boundHandles.click);
 
-        this._button.addEventListener(
+        this.#button.addEventListener(
             "mouseenter",
-            this._boundHandles.mouseenter
+            this.#boundHandles.mouseenter
         );
 
-        this._button.addEventListener(
+        this.#button.addEventListener(
             "mouseleave",
-            this._boundHandles.mouseleave
+            this.#boundHandles.mouseleave
         );
 
-        this._button.addEventListener("focus", this._boundHandles.focus);
+        this.#button.addEventListener("focus", this.#boundHandles.focus);
 
-        this._button.addEventListener("blur", this._boundHandles.blur);
+        this.#button.addEventListener("blur", this.#boundHandles.blur);
 
-        this._button.addEventListener("keydown", this._boundHandles.keydown);
-    },
+        this.#button.addEventListener("keydown", this.#boundHandles.keydown);
+    }
 
     /**
      * @param {Event} e
-     * @private
      */
-    _handleClick: function (e) {
-        if (this._options.disabled || this.isLoading) {
+    #handleClick(e) {
+        if (this.#options.disabled || this.isLoading) {
             e.preventDefault();
             e.stopPropagation();
             return;
         }
         this.triggerClickEvent(e);
-    },
-    /** @private */
-    _handleMouseEnter: function () {
-        var classes = this._button.className.split(" ");
+    }
+
+    #handleMouseEnter() {
+        const classes = this.#button.className.split(" ");
         if (classes.indexOf("custom-button-hover") === -1) {
-            this._button.className += " custom-button-hover";
+            this.#button.className += " custom-button-hover";
         }
         this.triggerEvent("mouseenter");
-    },
-    /** @private */
-    _handleMouseLeave: function () {
-        this._button.className = this._button.className
+    }
+
+    #handleMouseLeave() {
+        this.#button.className = this.#button.className
             .split(" ")
-            .filter(function (cls) {
-                return cls !== "custom-button-hover";
-            })
+            .filter((cls) => cls !== "custom-button-hover")
             .join(" ");
         this.triggerEvent("mouseleave");
-    },
-    /** @private */
-    _handleFocus: function () {
-        var classes = this._button.className.split(" ");
+    }
+
+    #handleFocus() {
+        const classes = this.#button.className.split(" ");
         if (classes.indexOf("custom-button-focused") === -1) {
-            this._button.className += " custom-button-focused";
+            this.#button.className += " custom-button-focused";
         }
         this.triggerEvent("focus");
-    },
-    /** @private */
-    _handleBlur: function () {
-        this._button.className = this._button.className
+    }
+
+    #handleBlur() {
+        this.#button.className = this.#button.className
             .split(" ")
-            .filter(function (cls) {
-                return cls !== "custom-button-focused";
-            })
+            .filter((cls) => cls !== "custom-button-focused")
             .join(" ");
         this.triggerEvent("blur");
-    },
+    }
+
     /**
      * @param {KeyboardEvent} e
-     * @private
      */
-    _handleKeydown: function (e) {
-        var key = e.key || e.keyCode;
+    #handleKeydown(e) {
+        const key = e.key || e.keyCode;
 
         if (key === " " || key === "Enter" || key === 32 || key === 13) {
-            if (this._button.tagName === "BUTTON") {
-            } else {
+            if (this.#button.tagName !== "BUTTON") {
                 e.preventDefault();
-                this._button.click();
+                this.#button.click();
             }
         } else if (key === "Escape" || key === 27) {
-            this._button.blur();
+            this.#button.blur();
         }
 
         this.triggerEvent("keydown", { key: key });
-    },
-    /** @param {function(InputEventType): void} callback */
-    subscribe: function (callback) {
-        var self = this;
-        this._subscribers.push(callback);
+    }
+
+    /** @param {(event: ButtonEventType) => void} callback */
+    subscribe(callback) {
+        this.#subscribers.push(callback);
 
         return {
-            unsubscribe: function () {
-                self._subscribers = self._subscribers.filter(function (cb) {
-                    return cb !== callback;
-                });
+            unsubscribe: () => {
+                this.#subscribers = this.#subscribers.filter((cb) => cb !== callback);
             },
         };
-    },
+    }
+
     /** @param {ButtonOptionsType['text']} text */
-    setText: function (text) {
+    setText(text) {
         if (typeof text === "undefined") return;
-        this._options.text = text;
-        if (!this._buttonText) {
-            this._buttonText = document.createElement("span");
-            this._buttonText.className = "custom-button-text";
-            this._buttonText.textContent = "";
-            this._button.appendChild(this._buttonText);
+        this.#options.text = text;
+        if (!this.#buttonText) {
+            this.#buttonText = document.createElement("span");
+            this.#buttonText.className = "custom-button-text";
+            this.#buttonText.textContent = "";
+            this.#button.appendChild(this.#buttonText);
         }
-        this._buttonText.textContent = text;
-    },
+        this.#buttonText.textContent = text;
+    }
+
     /**
      * @param {string} icon
      * @param {ButtonOptionsType['iconPosition']} position
      */
-    setIcon: function (icon, position) {
-        this._options.icon = icon;
-        this._options.iconPosition = position || "left";
-    },
+    setIcon(icon, position) {
+        this.#options.icon = icon;
+        this.#options.iconPosition = position || "left";
+    }
+
     /** @param {ButtonOptionsType['badge']} badge */
-    setBadge: function (badge) {
+    setBadge(badge) {
         if (typeof badge === "undefined") return;
-        this._options.badge = badge;
-        if (this._badgeElement) {
-            this._badgeElement.textContent = badge;
-            this._badgeElement.style.display = badge ? "flex" : "none";
+        this.#options.badge = badge;
+        if (this.#badgeElement) {
+            this.#badgeElement.textContent = badge;
+            this.#badgeElement.style.display = badge ? "flex" : "none";
         } else if (badge) {
             //  rebuild()
         }
-    },
+    }
+
     /** @param {ButtonOptionsType['variant']} variant */
-    setVariant: function (variant) {
+    setVariant(variant) {
         if (typeof variant === "undefined") return;
 
-        var oldClass = "custom-button-" + this._options.variant;
-        var newClass = "custom-button-" + variant;
+        const oldClass = "custom-button-" + this.#options.variant;
+        const newClass = "custom-button-" + variant;
 
-        this._button.className =
-            this._button.className
+        this.#button.className =
+            this.#button.className
                 .split(" ")
-                .filter(function (cls) {
-                    return cls !== oldClass;
-                })
+                .filter((cls) => cls !== oldClass)
                 .join(" ") +
             " " +
             newClass;
 
-        this._options.variant = variant;
-    },
+        this.#options.variant = variant;
+    }
 
     /** @param {ButtonOptionsType['size']} size */
-    setSize: function (size) {
+    setSize(size) {
         if (typeof size === "undefined") return;
 
-        var oldClass = "custom-button-" + this._options.size;
-        var newClass = "custom-button-" + size;
+        const oldClass = "custom-button-" + this.#options.size;
+        const newClass = "custom-button-" + size;
 
-        this._button.className =
-            this._button.className
+        this.#button.className =
+            this.#button.className
                 .split(" ")
-                .filter(function (cls) {
-                    return cls !== oldClass;
-                })
+                .filter((cls) => cls !== oldClass)
                 .join(" ") +
             " " +
             newClass;
 
-        this._options.size = size;
-    },
+        this.#options.size = size;
+    }
 
-    enable: function () {
-        this._options.disabled = false;
-        this._button.disabled = false;
+    enable() {
+        this.#options.disabled = false;
+        this.#button.disabled = false;
 
-        this._button.className = this._button.className
+        this.#button.className = this.#button.className
             .split(" ")
-            .filter(function (cls) {
-                return cls !== "custom-button-disabled";
-            })
+            .filter((cls) => cls !== "custom-button-disabled")
             .join(" ");
-    },
+    }
 
-    disable: function () {
-        this._options.disabled = true;
-        this._button.disabled = true;
+    disable() {
+        this.#options.disabled = true;
+        this.#button.disabled = true;
 
-        var classes = this._button.className.split(" ");
+        const classes = this.#button.className.split(" ");
         if (classes.indexOf("custom-button-disabled") === -1) {
-            this._button.className += " custom-button-disabled";
+            this.#button.className += " custom-button-disabled";
         }
-    },
+    }
 
-    startLoading: function () {
+    /**
+     * Shows the button as one that is on, until told otherwise.
+     * @param {boolean} isPressed
+     */
+    setPressed(isPressed) {
+        this.#button.classList.toggle("custom-button-pressed", isPressed);
+        this.#button.setAttribute("aria-pressed", String(isPressed));
+    }
+
+    startLoading() {
         this.isLoading = true;
-        if (typeof this._options.text !== "undefined")
-            this._originalText = this._options.text;
+        if (typeof this.#options.text !== "undefined")
+            this.#originalText = this.#options.text;
 
-        var containerClasses = this._container.className.split(" ");
+        const containerClasses = this.#container.className.split(" ");
         if (containerClasses.indexOf("custom-button-loading") === -1) {
-            this._container.className += " custom-button-loading";
+            this.#container.className += " custom-button-loading";
         }
 
-        if (this._spinner) {
-            this._spinner.style.display = "inline-block";
+        if (this.#spinner) {
+            this.#spinner.style.display = "inline-block";
         }
 
-        if (this._buttonText) {
-            this._buttonText.textContent = "Loading...";
+        if (this.#buttonText) {
+            this.#buttonText.textContent = "Loading...";
         }
 
-        this._button.disabled = true;
-    },
+        this.#button.disabled = true;
+    }
 
-    stopLoading: function () {
+    stopLoading() {
         this.isLoading = false;
 
-        this._container.className = this._container.className
+        this.#container.className = this.#container.className
             .split(" ")
-            .filter(function (cls) {
-                return cls !== "custom-button-loading";
-            })
+            .filter((cls) => cls !== "custom-button-loading")
             .join(" ");
 
-        if (this._spinner) {
-            this._spinner.style.display = "none";
+        if (this.#spinner) {
+            this.#spinner.style.display = "none";
         }
 
-        if (this._buttonText) {
-            this._buttonText.textContent = this._originalText;
+        if (this.#buttonText) {
+            this.#buttonText.textContent = this.#originalText;
         }
 
-        this._button.disabled = !!this._options.disabled;
-    },
+        this.#button.disabled = !!this.#options.disabled;
+    }
+
     /** @param {ButtonOptionsType['tooltip']} tooltip */
-    setTooltip: function (tooltip) {
+    setTooltip(tooltip) {
         if (typeof tooltip === "undefined") return;
-        this._options.tooltip = tooltip;
-        this._button.title = tooltip || "";
-    },
+        this.#options.tooltip = tooltip;
+        this.#button.title = tooltip || "";
+    }
+
     /** @param {Event} e */
-    triggerClickEvent: function (e) {
-        var detail = {
+    triggerClickEvent(e) {
+        const detail = {
             originalEvent: e,
             button: this,
         };
 
-        this._subscribers.forEach(function (cb) {
+        this.#subscribers.forEach((cb) => {
             cb({
                 type: "button:click",
                 detail: detail,
             });
         });
-    },
+    }
 
     /**
      * @param {"click"|"keydown" | "mouseenter" | "mouseleave" | "focus" | "blur"} eventName
      * @param {any} [detail]
      */
-    triggerEvent: function (eventName, detail) {
+    triggerEvent(eventName, detail) {
         detail = detail || {};
         detail.button = this;
 
-        this._subscribers.forEach(function (cb) {
+        this.#subscribers.forEach((cb) => {
             cb({
                 type: "button:" + eventName,
                 detail: detail,
             });
         });
-    },
+    }
 
-    updateState: function () {
-        if (this._options.disabled) {
+    updateState() {
+        if (this.#options.disabled) {
             this.disable();
         } else {
             this.enable();
         }
 
-        if (this._options.loading) {
+        if (this.#options.loading) {
             this.startLoading();
         }
-    },
+    }
 
-    destroy: function () {
-        this._subscribers = [];
+    destroy() {
+        this.#subscribers = [];
 
-        if (this._boundHandles) {
+        if (this.#boundHandles) {
             try {
-                this._button.removeEventListener(
+                this.#button.removeEventListener(
                     "click",
-                    this._boundHandles.click
+                    this.#boundHandles.click
                 );
-                this._button.removeEventListener(
+                this.#button.removeEventListener(
                     "mouseenter",
-                    this._boundHandles.mouseenter
+                    this.#boundHandles.mouseenter
                 );
-                this._button.removeEventListener(
+                this.#button.removeEventListener(
                     "mouseleave",
-                    this._boundHandles.mouseleave
+                    this.#boundHandles.mouseleave
                 );
-                this._button.removeEventListener(
+                this.#button.removeEventListener(
                     "focus",
-                    this._boundHandles.focus
+                    this.#boundHandles.focus
                 );
-                this._button.removeEventListener(
+                this.#button.removeEventListener(
                     "blur",
-                    this._boundHandles.blur
+                    this.#boundHandles.blur
                 );
-                this._button.removeEventListener(
+                this.#button.removeEventListener(
                     "keydown",
-                    this._boundHandles.keydown
+                    this.#boundHandles.keydown
                 );
             } catch (error) {
                 console.error(error);
             }
         }
 
-        this._container.textContent = "";
+        this.#container.textContent = "";
 
-        var containerClasses = this._container.className
+        const containerClasses = this.#container.className
             .split(" ")
-            .filter(function (cls) {
-                return cls !== "custom-button-container";
-            })
+            .filter((cls) => cls !== "custom-button-container")
             .join(" ");
-        this._container.className = containerClasses;
-    },
-};
+        this.#container.className = containerClasses;
+    }
+}
 
 export { Button };

@@ -95,7 +95,7 @@ function getBabelConfig() {
             plugins: [
                 [
                     "polyfill-corejs3",
-                    { method: "usage-global", version: "3.51" },
+                    { method: "usage-global", version: "3.52" },
                 ],
                 "@babel/plugin-transform-class-properties",
             ],
@@ -186,6 +186,9 @@ export default defineConfig({
         emptyOutDir: false,
         sourcemap: true,
         minify: true,
+        // cssnano has done it for old browsers, see postcss.config.mjs; Vite
+        // would bring back the syntax they lack, "(width >= 520px)" for one.
+        cssMinify: false,
         lib: {
             entry: current.input,
             formats: [isES5Build ? "umd" : "es"],

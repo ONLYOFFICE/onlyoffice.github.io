@@ -59,6 +59,24 @@ function styleIdOf(styleUrl) {
 }
 
 /**
+ * @param {string} saved - ZOTERO_PREF of the document
+ * @returns {{styleId: string, locale: string, notesStyle: "footnotes" | "endnotes" | null}}
+ *  what the plugin has a use for, empty where there is none
+ */
+function readDocumentPrefs(saved) {
+    const doc = new DOMParser().parseFromString(saved, "text/xml");
+    const style = doc.querySelector("style");
+    const noteType = doc.querySelector('pref[name="noteType"]');
+    /** @type {{[noteType: string]: "footnotes" | "endnotes"}} */
+    const notesStyles = { 1: "footnotes", 2: "endnotes" };
+    return {
+        styleId: styleIdOf((style && style.getAttribute("id")) || ""),
+        locale: (style && style.getAttribute("locale")) || "",
+        notesStyle: notesStyles[(noteType && noteType.getAttribute("value")) || ""] || null,
+    };
+}
+
+/**
  * The preferences of a document with the plugin's choice in them.
  * @param {string} saved - ZOTERO_PREF of the document, "" if it has none
  * @param {DocumentPrefsValues} values
@@ -223,4 +241,4 @@ function makeXmlPrefs(values) {
         '</data>';
 }
 
-export { updateDocumentPrefs };
+export { readDocumentPrefs, updateDocumentPrefs };

@@ -33,6 +33,8 @@
 // @ts-check
 
 /** @typedef {import("../csl/citation").CSLCitation} CSLCitation */
+/** @typedef {import("./citation-links").CitationSources} CitationSources */
+/** @typedef {import("./citation-links").BibliographyEntry} BibliographyEntry */
 
 /**
  * The kind of note a note style puts its citations in.
@@ -49,6 +51,8 @@
  * @property {string} text - its text in the document
  * @property {number | null} noteIndex - the number of the note it is in, 0
  *  for one in the text; null when the document cannot tell
+ * @property {NoteStyle} [notesStyle] - the notes it was found in; left out
+ *  for one in the text and where the document does not tell
  * @property {boolean} legacy - written by an old version of the plugin, in
  *  a format of its own
  */
@@ -69,7 +73,7 @@
  * @property {DocCitation} citation
  * @property {CitationData} data - the CSL citation to store
  * @property {string | null} html - the new text; null keeps the text that is
- *  in the document, as for one the user edited
+ *  in the document with its formatting, as for one the user edited
  */
 
 /**
@@ -102,8 +106,10 @@ class CitationDocument {
 
     /**
      * The citations of the document, in document order, and its bibliography.
-     * @param {NoteStyle | null} [notesStyle] - where the citations of a note
-     *  style sit: their text is then read from those notes
+     * @param {NoteStyle | null} [notesStyle] - where the settings put the
+     *  citations, null for the text: a document that keeps them in notes
+     *  reads their text there. Left out, their text is not needed, and the
+     *  cursor stays where it is
      * @returns {Promise<{citations: Array<DocCitation>, bibliography: DocBibliography | null}>}
      */
     readCitations(notesStyle) {
@@ -203,6 +209,35 @@ class CitationDocument {
     }
 
     /**
+     * Makes the sources named in the citations links to their entries in the
+     * bibliography, looking as the text around them. Links that lead to no
+     * entry any more are taken out.
+     * @param {Array<CitationSources>} citations
+     * @param {DocBibliography | null} bibliography
+     * @param {Array<BibliographyEntry>} entries - what the bibliography lists
+     * @returns {Promise<void>}
+     */
+    linkCitations(citations, bibliography, entries) {
+        return Promise.reject(notImplemented("linkCitations"));
+    }
+
+    /**
+     * Turns the links made by linkCitations into plain text.
+     * @returns {Promise<void>}
+     */
+    unlinkCitations() {
+        return Promise.reject(notImplemented("unlinkCitations"));
+    }
+
+    /**
+     * Whether the document has links made by linkCitations.
+     * @returns {Promise<boolean>}
+     */
+    hasCitationLinks() {
+        return Promise.reject(notImplemented("hasCitationLinks"));
+    }
+
+    /**
      * Puts the cursor next to a citation or the bibliography.
      * @param {string} id
      * @param {boolean} [isBefore] - before it rather than after
@@ -214,8 +249,7 @@ class CitationDocument {
 
     /**
      * Turns every citation and the bibliography into plain text.
-     * @returns {Promise<boolean>} false when the document had none or the
-     *  editor reported a failure
+     * @returns {Promise<boolean>} false when the document had none
      */
     saveAsText() {
         return Promise.reject(notImplemented("saveAsText"));

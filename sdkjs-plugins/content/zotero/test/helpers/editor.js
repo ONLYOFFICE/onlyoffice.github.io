@@ -27,11 +27,13 @@ export function installEditor(document) {
         const code = String(fn);
         /** @type {any} */
         let result;
-        if (code.includes("IsEndnote") && code.includes("IsFootnote")) {
-            result = selected === null ? null : notes[selected] || null;
-        } else if (code.includes("noteText")) {
-            result = alone[/** @type {string} */ (selected)] !== false;
-            record("alone=" + result);
+        if (code.includes("isAlone")) {
+            const id = /** @type {string} */ (selected);
+            result = { noteStyle: notes[id] || null, isAlone: alone[id] !== false };
+        } else if (code.includes("IsTrackRevisions")) {
+            // No field here can be moved run by run: test/services/move-citations.test.js
+            // is about those that can.
+            result = null;
         } else if (code.includes("SelectNoteReference")) {
             record("selectReference");
         } else if (code.includes("AddFootnote") || code.includes("AddEndnote")) {

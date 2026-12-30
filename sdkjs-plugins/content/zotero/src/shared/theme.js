@@ -419,6 +419,8 @@ const Theme = {
                 theme["border-control-focus"] +
                 "; }\n";    
             styles +=
+                ".tree-view-row:focus-visible,\n" +
+                ".tree-view-only:focus-visible,\n" +
                 "input:focus-visible + .checkbox-visual,\n" +
                 "input:focus-visible + .radio-visual { outline: 1px solid " +
                 theme["border-control-focus"] +
@@ -430,6 +432,7 @@ const Theme = {
                 ".custom-button-secondary-icon:hover:not(.custom-button-disabled),\n" +
                 ".custom-button-secondary:hover:not(.custom-button-disabled),\n" +
                 ".selectbox-custom-option:hover,\n" +
+                ".tree-view-row:hover,\n" +
                 ".selectbox-option:hover { background-color: " +
                 theme["highlight-button-hover"] +
                 "; }\n";
@@ -439,6 +442,7 @@ const Theme = {
                 ".custom-button-icon-only:active:not(.custom-button-disabled),\n" +
                 ".custom-button-secondary-icon:active:not(.custom-button-disabled),\n" +
                 ".custom-button-secondary:active:not(.custom-button-disabled),\n" +
+                ".custom-button-secondary-icon.custom-button-pressed:not(.custom-button-disabled),\n" +
                 ".selectbox-option-selected:hover,\n" +
                 ".selectbox-option-selected { background-color: " +
                 theme["highlight-button-pressed"] +

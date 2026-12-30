@@ -69,17 +69,13 @@ class RepairBrokenCitationsButton {
         this._repair()
             .then(function (repairResult) {
                 if (repairResult.repaired > 0) {
-                    let message =
-                        translate("Repaired") + " " + repairResult.repaired + " " +
-                        translate("citation(s) that had lost their formatting.");
+                    let message = translate("Citations repaired:") + " " + repairResult.repaired + ".";
                     if (repairResult.failed > 0) {
-                        message += " " + repairResult.failed + " " + translate("could not be repaired.");
+                        message += " " + notRepairedMessage(repairResult.failed);
                     }
                     citationService.showSuccessMessage(message);
                 } else if (repairResult.failed > 0) {
-                    citationService.showWarningMessage(
-                        repairResult.failed + " " + translate("citation(s) could not be repaired.")
-                    );
+                    citationService.showWarningMessage(notRepairedMessage(repairResult.failed));
                 } else {
                     citationService.showSuccessMessage(
                         translate("No broken citations were found.")
@@ -96,6 +92,14 @@ class RepairBrokenCitationsButton {
                 button.enable();
             });
     }
+}
+
+/**
+ * @param {number} count
+ * @returns {string}
+ */
+function notRepairedMessage(count) {
+    return translate("Citations that could not be repaired:") + " " + count + ".";
 }
 
 export { RepairBrokenCitationsButton };

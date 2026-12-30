@@ -11,6 +11,8 @@ import { CslHtmlParser } from "../services/csl-html-parser";
 class AdditionalWindow {
     /** @type {PluginWindow | null} */
     #window;
+    /** Answers whoever waits for the window as its close button does. */
+    #answerAsClosed = () => {};
     #defaultButtonFn;
     #defaultThemeChangedFn;
     #defaultTranslateFn;
@@ -61,6 +63,7 @@ class AdditionalWindow {
         this.#window.show(variation);
 
         return new Promise((resolve, reject) => {
+            this.#answerAsClosed = () => resolve(false);
             window.Asc.plugin.button = (buttonId, windowId) => {
                 if (buttonId === 0) {
                     resolve(true);
@@ -112,10 +115,17 @@ class AdditionalWindow {
             isInsideMode: false,
         };
 
+        // The editor leaves the focus in the document, and what the user types
+        // would go into the citation there.
+        this.#window.attachEvent("onFieldsReady", () => {
+            this.#focus(() => this.#window?.command("onWindowActivated"));
+        });
+        this.#closeOnCancel();
         this.#onShow(variation, content, "default", EDIT_WINDOW_SIZE_LIMITS);
         this.#window.show(variation);
 
         return new Promise((resolve, reject) => {
+            this.#answerAsClosed = () => resolve({ saved: false, data: null });
             window.Asc.plugin.button = async (buttonId, windowId) => {
                 const element = await new Promise(resolve => {
                     if (!this.#window) {
@@ -166,10 +176,12 @@ class AdditionalWindow {
             isInsideMode: false,
         };
 
+        this.#closeOnCancel();
         this.#onShow(variation, window.Asc.plugin.tr(text), type);
         this.#window.show(variation);
 
         return new Promise((resolve, reject) => {
+            this.#answerAsClosed = () => resolve(false);
             window.Asc.plugin.button = (buttonId, windowId) => {
                 if (buttonId === 0) {
                     resolve(true);
@@ -210,6 +222,9 @@ class AdditionalWindow {
             } else {
                 this.#window?.command("onAttachedContent", content);
             }
+            // The focus would stay on the button of the panel that led to the
+            // message, and Enter would press it again.
+            if (type !== "default") this.#focus();
         });
 
         this.#window.attachEvent(
@@ -225,11 +240,35 @@ class AdditionalWindow {
         );
     }
 
+    /**
+     * Moves the focus to the window. A browser does not let a frame of
+     * another origin take the focus itself, so the editor gives it.
+     * @param {() => void} [callback]
+     */
+    #focus(callback) {
+        // @ts-ignore missing from the types
+        window.Asc.plugin.executeMethod("ActivateWindow", [this.#window?.id, true], callback);
+    }
+
+    /**
+     * Lets a key pressed in the window close it as its close button does. The
+     * focus would be lost with the window, so it goes back to the document.
+     */
+    #closeOnCancel() {
+        this.#window?.attachEvent("onCancel", () => {
+            // @ts-ignore missing from the types
+            window.Asc.plugin.executeMethod("FocusEditor", []);
+            window.Asc.plugin.button(-1, this.#window?.id || "");
+        });
+    }
+
     #hide() {
         if (this.#window) {
             this.#window.close();
             this.#window = null;
         }
+        // Another window may take the place of one not answered yet.
+        this.#answerAsClosed();
         window.Asc.plugin.button = this.#defaultButtonFn;
         window.Asc.plugin.onThemeChanged = this.#defaultThemeChangedFn;
     }

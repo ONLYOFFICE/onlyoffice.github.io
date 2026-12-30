@@ -39,7 +39,14 @@
 /// <reference path="../../../../zotero/src/shared/csl/styles/types.js" />
 
 import { CslHtmlParser } from "@shared/services/csl-html-parser";
-import { pasteHtml } from "@shared/document/paste-html";
+import { isInNote } from "@shared/document/is-in-note";
+import { applyFormatToHtml, pasteHtml, readTextFormat } from "@shared/document/paste-html";
+import { changeDocument } from "@shared/document/pending-changes";
+import { findLostReferences } from "@shared/document/lost-references";
+
+/** @typedef {import("@onlyoffice/doceditor-plugin-types/word").Word.ApiHyperlink} ApiHyperlink */
+/** @typedef {import("@onlyoffice/doceditor-plugin-types/word").Word.ApiParagraph} ApiParagraph */
+/** @typedef {import("@shared/document/lost-references").LostReference} LostReference */
 
 class CitationDocService {
     #citPrefix;
@@ -83,9 +90,11 @@ class CitationDocService {
             Lock: 3, // can edit
             PlaceHolderText: "",
         };
+        const textFormat = await readTextFormat();
         await this.#addContentControl(control);
         const bAddNote = notesStyle &&
-            ["footnotes", "endnotes"].indexOf(notesStyle) !== -1;
+            ["footnotes", "endnotes"].indexOf(notesStyle) !== -1 &&
+            !(await isInNote());
 
         const internalId = await new Promise((resolve) => {
             Asc.scope.bAddNote = bAddNote;
@@ -106,9 +115,10 @@ class CitationDocService {
         });
         if (bAddNote) {
             await this.#addNote(notesStyle);
+            await this.#pasteHtml(text);
+        } else {
+            await this.#pasteHtml(applyFormatToHtml(text, textFormat));
         }
-
-        await this.#pasteHtml(text);
         return internalId;
     }
 
@@ -213,12 +223,15 @@ class CitationDocService {
     }
 
     /**
+     * The texts of the notes whose reference is in the given controls.
      * @param {Array<string>} controlInternalIds
-     * @param {string} notesStyle
+     * @param {NoteStyle} notesStyle
      * @returns {Promise<Array<any>>}
      */
     async getFootnotesControls(controlInternalIds, notesStyle) {
+        const lostReferences = await findLostReferences();
         return new Promise((resolve) => {
+            Asc.scope.lostReferences = lostReferences;
             Asc.scope.notesStyle = notesStyle;
             Asc.scope.controlInternalIds = controlInternalIds;
             window.Asc.plugin.callCommand(
@@ -239,17 +252,72 @@ class CitationDocService {
                         if (!note) {
                             continue;
                         }
-                        const reference = note.SelectNoteReference();
-                        if (!reference) continue;
-                        const control = doc.GetCurrentContentControl();
-                        if (!control) continue;
-                        const controlInternalId = control.GetInternalId();
+                        /** @type {LostReference | undefined} */
+                        const lost = Asc.scope.lostReferences[note.GetInternalId()];
+                        if (!lost && !note.SelectNoteReference()) continue;
+                        const control = lost ? null : doc.GetCurrentContentControl();
+                        const controlInternalId = lost ? lost.control : control && control.GetInternalId();
                         const index = Asc.scope.controlInternalIds.indexOf(controlInternalId);
                         if (index !== -1) {
                             controlsNotesText[index] = note.GetText().trim();
                         }
                     }
                     return controlsNotesText;
+                },
+                false,
+                false,
+                resolve,
+            );
+        });
+    }
+
+    /**
+     * The paragraphs of the notes whose reference is in a content control.
+     * @returns {Promise<Object<string, string>>} their internal ids by the
+     *  control's
+     */
+    async getNoteParagraphIds() {
+        const lostReferences = await findLostReferences();
+        return new Promise((resolve) => {
+            Asc.scope.lostReferences = lostReferences;
+            Asc.plugin.callCommand(
+                () => {
+                    /** @type {Object<string, string>} */
+                    const ids = {};
+                    const doc = Api.GetDocument();
+                    doc.GetFootnotesFirstParagraphs()
+                        .concat(doc.GetEndNotesFirstParagraphs())
+                        .forEach((paragraph) => {
+                            paragraph.Select();
+                            const note = doc.GetCurrentFootEndnote();
+                            if (!note) return;
+                            /** @type {LostReference | undefined} */
+                            const lost = Asc.scope.lostReferences[note.GetInternalId()];
+                            if (!lost && !note.SelectNoteReference()) return;
+                            const control = lost ? null : doc.GetCurrentContentControl();
+                            const controlId = lost ? lost.control : control && control.GetInternalId();
+                            if (controlId) ids[controlId] = paragraph.GetInternalId();
+                        });
+                    return ids;
+                },
+                false,
+                false,
+                resolve,
+            );
+        });
+    }
+
+    /**
+     * @param {string} internalId
+     * @returns {Promise<boolean>}
+     */
+    selectParagraph(internalId) {
+        return new Promise((resolve) => {
+            Asc.scope.id = internalId;
+            Asc.plugin.callCommand(
+                () => {
+                    const paragraph = /** @type {ApiParagraph | null} */ (Api.GetByInternalId(Asc.scope.id));
+                    return !!paragraph && paragraph.Select();
                 },
                 false,
                 false,
@@ -267,7 +335,8 @@ class CitationDocService {
                 function () {
                     let doc = Api.GetDocument();
                     const controls = doc.GetAllContentControls();
-                    if (!controls || controls.length === 0) return;
+                    let isFound = false;
+                    if (!controls || controls.length === 0) return isFound;
                     controls.forEach((control) => {
                         const tag = control.GetTag();
                         if (
@@ -275,8 +344,10 @@ class CitationDocService {
                             tag.indexOf(Asc.scope.bibPrefix) === 0
                         ) {
                             control.Delete(true);
+                            isFound = true;
                         }
                     });
+                    return isFound;
                 },
                 false,
                 false,
@@ -393,7 +464,7 @@ class CitationDocService {
                 continue;
             }
 
-            const selectControlResult = await this.#selectControl(
+            const selectControlResult = await this.selectControl(
                 control.InternalId,
             );
             if (!selectControlResult) {
@@ -436,7 +507,7 @@ class CitationDocService {
             const control = controls[i];
             if (!control.InternalId) continue;
 
-            const selectControlResult = await this.#selectControl(
+            const selectControlResult = await this.selectControl(
                 control.InternalId,
             );
             if (!selectControlResult) continue;
@@ -471,6 +542,8 @@ class CitationDocService {
      * @returns {Promise<void>}
      */
     async convertNotesStyle(controls, notesStyle) {
+        /** @type {Array<ContentControlProperties>} */
+        const controlsInNotes = [];
         for (let i = 0; i < controls.length; i++) {
             const control = controls[i];
             if (!control.InternalId) {
@@ -478,11 +551,16 @@ class CitationDocService {
                 continue;
             }
 
-            const selectControlResult = await this.#selectControl(
+            const selectControlResult = await this.selectControl(
                 control.InternalId,
             );
             if (!selectControlResult) {
                 console.error("Can not select content control with id: " + control.InternalId);
+                continue;
+            }
+            if (await isInNote()) {
+                // Written by the user into a note of their own: it stays there.
+                controlsInNotes.push(control);
                 continue;
             }
             await new Promise((resolve) => {
@@ -508,6 +586,9 @@ class CitationDocService {
                 await this.#pasteHtml(control.PlaceHolderText);
             }
             
+        }
+        if (controlsInNotes.length) {
+            await this.updateContentControls(controlsInNotes);
         }
     }
 
@@ -540,16 +621,10 @@ class CitationDocService {
      * @returns {Promise<void>}
      */
     #addContentControl(control, type) {
-        return new Promise(function (resolve) {
-            if (typeof type !== "number") {
-                type = 2;
-            }
-            window.Asc.plugin.executeMethod(
-                "AddContentControl",
-                [type, control],
-                resolve,
-            );
-        });
+        if (typeof type !== "number") {
+            type = 2;
+        }
+        return changeDocument("AddContentControl", [type, control]);
     }
 
     /**
@@ -614,24 +689,12 @@ class CitationDocService {
      * @returns {Promise<void>}
      */
     #removeFieldWrapper(fieldId) {
-        return new Promise((resolve) => {
-            window.Asc.plugin.executeMethod(
-                "RemoveFieldWrapper",
-                [fieldId],
-                resolve,
-            );
-        });
+        return changeDocument("RemoveFieldWrapper", [fieldId]);
     }
 
     /** @returns {Promise<void>} */
     #removeSelectedContent() {
-        return new Promise((resolve) => {
-            window.Asc.plugin.executeMethod(
-                "RemoveSelectedContent",
-                undefined,
-                resolve,
-            );
-        });
+        return changeDocument("RemoveSelectedContent");
     }
     /**
      * @param {string} fieldId
@@ -655,7 +718,7 @@ class CitationDocService {
      * @param {string} internalId
      * @returns {Promise<boolean>}
      */
-    #selectControl(internalId) {
+    selectControl(internalId) {
         return new Promise((resolve) => {
             Asc.scope.id = internalId;
             Asc.plugin.callCommand(
@@ -700,7 +763,7 @@ class CitationDocService {
      * @returns {Promise<string>}
      */
     async #pasteContentControlHtml(html) {
-        html = CslHtmlParser.purifyHtml(html);
+        html = CslHtmlParser.purifyHtml(html, { keepDoiLinks: true });
         const parser = new DOMParser();
         const doc = parser.parseFromString(html, "text/html");
         const paragraphs = doc.querySelectorAll(".csl-entry");
@@ -746,6 +809,14 @@ class CitationDocService {
                         if (text === '') {
                             return;
                         }
+                        // The document's hyperlink style, as in Word: PasteHtml
+                        // gives a link the colour of the editor's theme.
+                        for (let i = 0; i < paragraph.GetElementsCount(); i++) {
+                            const element = paragraph.GetElement(i);
+                            if (element && element.GetClassType() === "hyperlink") {
+                                /** @type {ApiHyperlink} */ (element).SetDefaultStyle();
+                            }
+                        }
                         if (typeof style.linespacing === "number") {
                             paragraph.SetSpacingLine(240 * style.linespacing, "exact");
                         }
@@ -775,7 +846,7 @@ class CitationDocService {
             Asc.scope.bibStyle = null;
             return internalId;
         });
-        
+
 
     }
 }

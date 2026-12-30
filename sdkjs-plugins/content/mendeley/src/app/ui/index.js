@@ -1,1 +1,1 @@
-export { SearchFilterComponents } from "./search-filter.js";
+export { SearchFilterComponents, MY_LIBRARY, PUBLIC_CATALOG } from "./search-filter.js";

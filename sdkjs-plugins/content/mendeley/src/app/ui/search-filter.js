@@ -37,10 +37,15 @@
 import { Button, SelectBox, InputField } from "@shared/components";
 import { translate } from "../services";
 
+/** Where a search signed in to a Mendeley account can look: its values. */
+const MY_LIBRARY = "library";
+const PUBLIC_CATALOG = "catalog";
+/** The places checked last time. */
+const PLACES_KEY = "mendSearchPlaces";
+
 function SearchFilterComponents() {
     this._searchField = new InputField("searchField", {
         type: "text",
-        autofocus: true,
         showClear: false,
     });
     this._filterButton = new Button("filterButton", {
@@ -56,9 +61,15 @@ function SearchFilterComponents() {
     });
     /** @type {Function[]} */
     this._subscribers = [];
+    /** Whether the filter lists the places (setPlaces). */
+    this._showsPlaces = false;
 
     this._addEventListeners();
 }
+
+SearchFilterComponents.prototype.focus = function () {
+    this._searchField.focus();
+};
 
 SearchFilterComponents.prototype._addEventListeners = function () {
     const self = this;
@@ -76,10 +87,67 @@ SearchFilterComponents.prototype._addEventListeners = function () {
                 if (e.detail.originalEvent) {
                     e.detail.originalEvent.stopPropagation();
                 }
-                // self._librarySelectList.openDropdown();
+                self._librarySelectList.openDropdown();
             }
         }
     });
+    this._librarySelectList.subscribe(function (event) {
+        if (event.type !== "selectbox:change" || !self._showsPlaces) {
+            return;
+        }
+        localStorage.setItem(PLACES_KEY, JSON.stringify(event.detail.values));
+    });
+};
+
+/**
+ * Lists the places to search in, my library and the public catalog, as
+ * checked last time, or my library alone at first. Signed in to the public
+ * catalog only, there is nothing to choose: the filter is off.
+ * @param {boolean} catalogOnly
+ */
+SearchFilterComponents.prototype.setPlaces = function (catalogOnly) {
+    this._librarySelectList.clearItems();
+    this._showsPlaces = !catalogOnly;
+    if (catalogOnly) {
+        this._filterButton.disable();
+        return;
+    }
+    const checked = this._getSavedPlaces();
+    this._librarySelectList.addItem(MY_LIBRARY, translate("My library"), checked.indexOf(MY_LIBRARY) !== -1);
+    this._librarySelectList.addItem(PUBLIC_CATALOG, translate("Public catalog"), checked.indexOf(PUBLIC_CATALOG) !== -1);
+    this._filterButton.enable();
+};
+
+/** @returns {Array<string>} */
+SearchFilterComponents.prototype._getSavedPlaces = function () {
+    try {
+        const saved = JSON.parse(localStorage.getItem(PLACES_KEY) || "null");
+        if (Array.isArray(saved)) {
+            return saved;
+        }
+    } catch (e) {
+        // not what this filter saved: start over
+    }
+    return [MY_LIBRARY];
+};
+
+/**
+ * Whether a search looks everywhere it can: every place is checked, or
+ * there is no choice of places.
+ * @returns {boolean}
+ */
+SearchFilterComponents.prototype.searchesEverywhere = function () {
+    if (!this._showsPlaces) {
+        return true;
+    }
+    const values = this._librarySelectList.getSelectedValues();
+    return Array.isArray(values) &&
+        values.indexOf(MY_LIBRARY) !== -1 &&
+        values.indexOf(PUBLIC_CATALOG) !== -1;
+};
+
+SearchFilterComponents.prototype.openFilter = function () {
+    this._librarySelectList.openDropdown();
 };
 
 /**
@@ -166,9 +234,10 @@ SearchFilterComponents.prototype.addGroups = function (groups) {
 SearchFilterComponents.prototype._getSelectedGroups = function () {
     const self = this;
     const ids = this._librarySelectList.getSelectedValues();
-    if (Array.isArray(ids) === false || ids.length === 0) {
+    if (this._showsPlaces && (Array.isArray(ids) === false || ids.length === 0)) {
+        // nowhere to search: let the user choose
         setTimeout(function () {
-            // self._librarySelectList.openDropdown();
+            self._librarySelectList.openDropdown();
         }, 500);
     }
     if (ids === null || typeof ids === "string") {
@@ -282,4 +351,4 @@ SearchFilterComponents.prototype._selectedGroupsWatcher = function (
     });
 };
 
-export { SearchFilterComponents };
+export { SearchFilterComponents, MY_LIBRARY, PUBLIC_CATALOG };

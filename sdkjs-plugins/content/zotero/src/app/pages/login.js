@@ -49,7 +49,6 @@ function LoginPage(router, sdk) {
     this._router = router;
     this._sdk = sdk;
     this._apiKeyLoginField = new InputField("apiKeyField", {
-        autofocus: true,
         autocomplete: "on",
     });
     this._saveApiKeyBtn = new Button("saveApiKeyBtn", {
@@ -207,6 +206,8 @@ LoginPage.prototype._addEventListeners = function () {
     });
     this._logoutLink.onclick = function (e) {
         self._sdk.clearSettings();
+        self._apiKeyLoginField.setValue("");
+        self._saveApiKeyBtn.disable();
         self._show();
         return true;
     };

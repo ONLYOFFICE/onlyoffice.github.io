@@ -104,36 +104,37 @@
                 <button id="saveAsTextBtn" class="i18n" style="width: 100%;">Unlink citations</button>
             </div>
             <div id="mainState" class="flexCol flexSize hidden">
-                <label for="searchField" id="searchLabel">
-                    <span class="i18n when-empty">Search the references you want to cite in this document.</span>
-                    <span class="i18n when-not-empty hidden">Select the references you want to cite in this document.</span>
-                    <span class="i18n when-started hidden">You see sources from My library, use the search to see others.</span>
-                </label>
-                <div id="searchWrapper">
-                    <div id="librarySelectList"></div>
-                    <input id="searchField" autocomplete="off" class="i18n" type="text"
-                        placeholder="Search references by author, title or year" />
-                    <button id="filterButton" class="i18n" title="Search in">
-                        <svg width="12" height="11" viewBox="0 0 12 11" fill="currentcolor"
-                            xmlns="http://www.w3.org/2000/svg">
-                            <path d="M5 9L7 11V5L12 0H0L5 5V9Z" fill="currentcolor" fill-opacity="0.8" />
-                        </svg>
-                    </button>
-                </div>
-                <div id="docsWrapper" class="flexSize">
-                    <div class="flexCol flexSize">
-                        <div id="nothingFound" class="flexCol hidden i18n">Nothing found</div>
-                        <div id="docsHolder" class="flexCol"></div>
+                <div id="libraryBrowser">
+                    <div id="foundSources" class="flexCol">
+                        <div id="searchRow">
+                            <input id="searchField" autocomplete="off" type="text"
+                                placeholder="Search by author, title or year" />
+                            <button id="searchTagsBtn" class="i18n" title="Also search by tags. Sources tagged with exactly the text you enter are shown first. Searching takes a little longer.">
+                                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    <path d="M7.5 1.5H12.5V6.5L6.5 12.5L1.5 7.5L7.5 1.5Z" stroke="currentcolor" stroke-opacity="0.8" stroke-linejoin="round" />
+                                    <circle cx="10" cy="4" r="1" fill="currentcolor" fill-opacity="0.8" />
+                                </svg>
+                            </button>
+                        </div>
+                        <div id="docsWrapper" class="flexSize">
+                            <div class="flexCol flexSize">
+                                <div id="nothingFound" class="flexCol hidden i18n">Nothing found</div>
+                                <div id="nothingChosen" class="i18n">Select a library or collection to see its sources.</div>
+                                <div id="docsHolder" class="flexCol"></div>
 
-                        <div id="libLoader" class="hidden"></div>
+                                <div id="libLoader" class="hidden"></div>
+                            </div>
+                            <div id="docsThumb" class="scrollThumb hidden"></div>
+                        </div>
                     </div>
-                    <div id="docsThumb" class="scrollThumb hidden"></div>
                 </div>
                 <div id="selectedWrapper" class="hidden">
-                    <div class="flexCol flexSize flexCenter">
-                        <div id="selectedHolder"></div>
+                    <div id="selectedList">
+                        <div class="flexCol flexSize">
+                            <div id="selectedHolder"></div>
+                        </div>
+                        <div id="selectedThumb" class="scrollThumb hidden"></div>
                     </div>
-                    <div id="selectedThumb" class="scrollThumb hidden"></div>
                 </div>
                 <div id="selectedInfo" class="hidden">
                     <span id="selectedCount">0 selected</span>
@@ -155,8 +156,16 @@
                             </svg>
                         </button>
                     </div>
-                    <button id="insertBibBtn" class="i18n">Insert Bibliography</button>
-                    <button id="refreshBtn" class="i18n">Refresh</button>
+                    <div class="buttonsWrapper flex">
+                        <button id="insertBibBtn" class="i18n">Insert Bibliography</button>
+                        <button id="refreshBtn" class="i18n" title="Refresh citations and bibliography">
+                            <svg width="14" height="14" viewBox="0 0 14 14" fill="none"
+                                xmlns="http://www.w3.org/2000/svg">
+                                <path d="M12 7a5 5 0 1 1-1.6-3.7M12 1.2v3H9" stroke="currentcolor"
+                                    stroke-opacity="0.8" />
+                            </svg>
+                        </button>
+                    </div>
                 </div>
             </div>
             <div id="settingsState" class="hidden flexCol flexSize">
@@ -191,9 +200,34 @@
                     <input type="checkbox" id="abbreviateJournalTitles" />
                 </div>
 
+                <div id="linkCitationsWrapper" class="mrtop option-with-info">
+                    <input type="checkbox" id="linkCitations" />
+                    <span class="i18n info-icon" role="img" title="Each source in a citation becomes a link: point to it to see its bibliography entry, follow it to go there. The citations look the same. In long documents, updating citations takes longer.">
+                        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <circle cx="7" cy="7" r="6.5" stroke="currentcolor" />
+                            <path d="M7 6V10.5M7 3.5V4.5" stroke="currentcolor" />
+                        </svg>
+                    </span>
+                </div>
+
                 <div id="autoUpdateWrapper" class="mrtop">
                     <input type="checkbox" id="autoUpdateCitations" />
                     <input type="checkbox" id="autoUpdateBibliography" />
+                </div>
+
+                <div id="shortcutWrapper" class="mrtop">
+                    <div class="option-with-info">
+                        <label for="shortcutField" class="i18n">Keyboard shortcut for citations</label>
+                        <span class="i18n info-icon" role="img" title="Works while the plugin is running, even if its panel is hidden.">
+                            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <circle cx="7" cy="7" r="6.5" stroke="currentcolor" />
+                                <path d="M7 6V10.5M7 3.5V4.5" stroke="currentcolor" />
+                            </svg>
+                        </span>
+                    </div>
+                    <input id="shortcutField" type="text" placeholder="Press a key combination" aria-describedby="shortcutHint" />
+                    <div id="shortcutHint" class="i18n">Opens the citation at the cursor for editing, or the search to add a new one.</div>
+                    <div id="shortcutMessage"></div>
                 </div>
 
                 <div id="repairBrokenFieldsWrapper" class="mrtop">

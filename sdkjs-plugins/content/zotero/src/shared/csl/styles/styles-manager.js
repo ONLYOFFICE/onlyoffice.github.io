@@ -61,6 +61,13 @@ function CslStylesManager(lastStyleKey, lastStyleCopyKey) {
     this._lastAbbreviateJournalTitlesKey = "zoteroAbbreviateJournalTitles";
     this._lastStyleCopyKey = lastStyleCopyKey;
 
+    /**
+     * The settings by their keys, as this document has them.
+     * @type {Object<string, string|null>}
+     */
+    this._settings = {};
+    this._loadSettings();
+
     this._defaultStyles = [
         "american-anthropological-association",
         "american-medical-association",
@@ -121,10 +128,38 @@ CslStylesManager.prototype.addCustomStyle = function (file) {
 };
 
 /**
+ * Takes the settings saved last. The storage is shared with the plugin in
+ * the other open documents, so it is read only once: what is chosen there
+ * later is not for this document.
+ */
+CslStylesManager.prototype._loadSettings = function () {
+    [
+        this._lastStyleKey,
+        this._lastNotesStyleKey,
+        this._lastFormatKey,
+        this._lastUsedStyleContainBibliographyKey,
+        this._lastIncludeUrlForPaperArticlesKey,
+        this._lastAbbreviateJournalTitlesKey,
+    ].forEach((key) => {
+        this._settings[key] = localStorage.getItem(key);
+    });
+};
+
+/**
+ * Saves a setting for this document and for those opened later.
+ * @param {string} key
+ * @param {string} value
+ */
+CslStylesManager.prototype._saveSetting = function (key, value) {
+    this._settings[key] = value;
+    localStorage.setItem(key, value);
+};
+
+/**
  * @returns {StyleFormat}
  */
 CslStylesManager.prototype.getLastUsedFormat = function () {
-    let lastUsedFormat = localStorage.getItem(this._lastFormatKey);
+    let lastUsedFormat = this._settings[this._lastFormatKey];
     switch (lastUsedFormat) {
         case "note":
         case "numeric":
@@ -140,7 +175,7 @@ CslStylesManager.prototype.getLastUsedFormat = function () {
  * @returns {NoteStyle}
  */
 CslStylesManager.prototype.getLastUsedNotesStyle = function () {
-    let lastUsedNotesStyle = localStorage.getItem(this._lastNotesStyleKey);
+    let lastUsedNotesStyle = this._settings[this._lastNotesStyleKey];
     if (
         lastUsedNotesStyle === "footnotes" ||
         lastUsedNotesStyle === "endnotes"
@@ -154,7 +189,7 @@ CslStylesManager.prototype.getLastUsedNotesStyle = function () {
  * @returns {string|null} - style id
  */
 CslStylesManager.prototype.getLastUsedStyleId = function () {
-    let lastUsedStyle = localStorage.getItem(this._lastStyleKey);
+    let lastUsedStyle = this._settings[this._lastStyleKey];
     if (lastUsedStyle) {
         return lastUsedStyle;
     }
@@ -165,7 +200,7 @@ CslStylesManager.prototype.getLastUsedStyleId = function () {
  * @returns {string} - style id
  */
 CslStylesManager.prototype.getLastUsedStyleIdOrDefault = function () {
-    let lastUsedStyle = localStorage.getItem(this._lastStyleKey);
+    let lastUsedStyle = this._settings[this._lastStyleKey];
     if (lastUsedStyle) {
         return lastUsedStyle;
     }
@@ -488,10 +523,7 @@ CslStylesManager.prototype._saveLastStyleCopy = function (styleId, content) {
  * @returns {boolean}
  */
 CslStylesManager.prototype.isLastUsedStyleContainBibliography = function () {
-    let containBibliography = localStorage.getItem(
-        this._lastUsedStyleContainBibliographyKey
-    );
-    return containBibliography !== "false";
+    return this._settings[this._lastUsedStyleContainBibliographyKey] !== "false";
 };
 
 /**
@@ -571,12 +603,12 @@ CslStylesManager.prototype._saveLastUsedStyle = function (
     currentStyleFormat
 ) {
     this._cache[id] = content;
-    localStorage.setItem(this._lastStyleKey, id);
-    localStorage.setItem(this._lastFormatKey, currentStyleFormat);
+    this._saveSetting(this._lastStyleKey, id);
+    this._saveSetting(this._lastFormatKey, currentStyleFormat);
     this._saveLastStyleCopy(id, content);
     const containBibliography =
         CslStylesParser.isStyleContainBibliography(content);
-    localStorage.setItem(
+    this._saveSetting(
         this._lastUsedStyleContainBibliographyKey,
         containBibliography.toString()
     );
@@ -586,24 +618,21 @@ CslStylesManager.prototype._saveLastUsedStyle = function (
  * @param {NoteStyle} notesStyle
  */
 CslStylesManager.prototype.saveLastUsedNotesStyle = function (notesStyle) {
-    localStorage.setItem(this._lastNotesStyleKey, notesStyle);
+    this._saveSetting(this._lastNotesStyleKey, notesStyle);
 };
 
 /**
  * @returns {boolean}
  */
 CslStylesManager.prototype.getIncludeUrlForPaperArticles = function () {
-    return (
-        localStorage.getItem(this._lastIncludeUrlForPaperArticlesKey) !==
-        "false"
-    );
+    return this._settings[this._lastIncludeUrlForPaperArticlesKey] !== "false";
 };
 
 /**
  * @param {boolean} value
  */
 CslStylesManager.prototype.saveIncludeUrlForPaperArticles = function (value) {
-    localStorage.setItem(
+    this._saveSetting(
         this._lastIncludeUrlForPaperArticlesKey,
         value ? "true" : "false"
     );
@@ -613,16 +642,14 @@ CslStylesManager.prototype.saveIncludeUrlForPaperArticles = function (value) {
  * @returns {boolean}
  */
 CslStylesManager.prototype.getAbbreviateJournalTitles = function () {
-    return (
-        localStorage.getItem(this._lastAbbreviateJournalTitlesKey) === "true"
-    );
+    return this._settings[this._lastAbbreviateJournalTitlesKey] === "true";
 };
 
 /**
  * @param {boolean} value
  */
 CslStylesManager.prototype.saveAbbreviateJournalTitles = function (value) {
-    localStorage.setItem(
+    this._saveSetting(
         this._lastAbbreviateJournalTitlesKey,
         value ? "true" : "false"
     );

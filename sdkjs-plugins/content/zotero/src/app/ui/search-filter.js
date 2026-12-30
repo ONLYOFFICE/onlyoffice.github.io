@@ -32,350 +32,137 @@
 
 // @ts-check
 
-/// <reference path="../../shared/types-global.js" />
+/// <reference path="../zotero/types.js" />
 
-import { Button, TreeSelectBox, InputField } from "@shared/components";
-import { translate } from "../services";
+import { Button, InputField } from "@shared/components";
+import { translate } from "@shared/services/translate-service";
+import { LibraryCategories } from "./library-categories";
 
-const MY_LIBRARY = "my_library";
-const GROUP_LIBRARIES = "group_libraries";
-/**
- * The checked nodes of the library filter: "my_library", "group_libraries",
- * group ids and "<library>:<collection key>", where the library is
- * "my_library" or a group id.
- */
-const STORAGE_KEY = "selectedGroups";
+/** @typedef {import("./library-categories").LibraryPlace} LibraryPlace */
+
+const TAG_SEARCH_KEY = "zoteroSearchTags";
 
 /**
- * The search field and the filter of where to search: the libraries and
- * their collections, as a tree. A checked node is searched whole, an
- * indeterminate one only in its checked descendants.
- * @param {function(string|null): Promise<Array<ZoteroCollection>>} loadCollections
- *  - the collections of a group library, or of the user library for null
+ * The search field with the button to search by tags too, and the choice of
+ * where to search.
  */
-function SearchFilterComponents(loadCollections) {
-    const self = this;
-    this._loadCollections = loadCollections;
-    this._searchField = new InputField("searchField", {
-        type: "text",
-        autofocus: true,
-        showClear: false,
-    });
-    this._filterButton = new Button("filterButton", {
-        variant: "secondary-icon",
-        size: "small",
-    });
-    this._librarySelectList = new TreeSelectBox("librarySelectList", {
-        // TODO: add translation
-        placeholder: translate("No items selected"),
-        description: translate("Search in:"),
-        loadingText: translate("Loading..."),
-        loadChildren: function (id) {
-            return self._loadLibraryCollections(id);
-        },
-    });
+class SearchFilterComponents {
+    #searchField;
+    #tagsButton;
+    #categories;
+
     /**
-     * Settles once the saved selection is restored, which may wait for the
-     * collections of some libraries.
-     * @type {Promise<void>}
+     * @param {(groupId: string|null) => Promise<Array<ZoteroCollection>>} loadCollections
+     *  - the collections of a group library, or of the user library for null
      */
-    this._ready = Promise.resolve();
-    this._restoreGeneration = 0;
-    /** @type {Function[]} */
-    this._subscribers = [];
+    constructor(loadCollections) {
+        const browser = document.getElementById("libraryBrowser");
+        if (!browser) {
+            throw new Error("libraryBrowser not found");
+        }
+        this.#searchField = new InputField("searchField", {
+            type: "text",
+            showClear: true,
+        });
+        const tagsButton = /** @type {HTMLButtonElement} */ (document.getElementById("searchTagsBtn"));
+        this.#tagsButton = new Button(tagsButton, { variant: "secondary-icon", size: "small" });
+        // The focus stays in the field: leaving it would start a search.
+        tagsButton.addEventListener("mousedown", (e) => e.preventDefault());
+        this.#onTagsClick(() => {
+            localStorage.setItem(TAG_SEARCH_KEY, String(!this.isTagSearchOn()));
+            this.#showTagSearch();
+        });
+        this.#showTagSearch();
+        this.#categories = new LibraryCategories(browser, loadCollections);
+    }
 
-    this._addEventListeners();
+    focus() {
+        this.#searchField.focus();
+    }
+
+    clearGroups() {
+        this.#categories.clear();
+    }
+
+    /** @param {Array<UserGroupInfo>} groups */
+    addGroups(groups) {
+        this.#categories.setGroups(groups);
+    }
+
+    /** Shows the names in the language of the editor, once it is there. */
+    translate() {
+        this.#categories.translate();
+        this.#showTagSearch();
+    }
+
+    /** @returns {boolean} whether to look for the text among the tags too */
+    isTagSearchOn() {
+        return localStorage.getItem(TAG_SEARCH_KEY) === "true";
+    }
+
+    #showTagSearch() {
+        const isOn = this.isTagSearchOn();
+        this.#tagsButton.setPressed(isOn);
+        this.#searchField.setPlaceholder(
+            translate(isOn ? "Search by author, title, year or tag" : "Search by author, title or year"),
+        );
+    }
+
+    /** @param {() => void} callback */
+    #onTagsClick(callback) {
+        this.#tagsButton.subscribe((/** @type {{type: string}} */ e) => {
+            if (e.type === "button:click") callback();
+        });
+    }
+
+    /** @returns {string} */
+    getText() {
+        return this.#searchField.getValue().trim();
+    }
+
+    /** @returns {Promise<Array<LibraryPlace>>} */
+    getPlaces() {
+        return this.#categories.getPlaces();
+    }
+
+    /**
+     * Calls back on every change the user makes to what is searched for,
+     * erasing included, or where, before the search.
+     * @param {() => void} callback
+     */
+    onChange(callback) {
+        this.#searchField.subscribe((/** @type {{type: string}} */ e) => {
+            // The latter is sent when the field is cleared.
+            if (e.type === "inputfield:input" || e.type === "inputfield:change") callback();
+        });
+        this.#onTagsClick(callback);
+        this.#categories.subscribe(callback);
+    }
+
+    /**
+     * Calls back when there is something else to search for, or somewhere
+     * else.
+     * @param {() => void} callback
+     */
+    subscribe(callback) {
+        this.#searchField.subscribe((/** @type {{type: string}} */ e) => {
+            // What is typed waits for Enter or for the field to be left; the
+            // field cleared by its cross does not.
+            if (
+                e.type !== "inputfield:blur" &&
+                e.type !== "inputfield:submit" &&
+                e.type !== "inputfield:change"
+            ) {
+                return;
+            }
+            if (e.type === "inputfield:submit" && this.#categories.isEmpty()) {
+                this.#categories.open();
+            }
+            callback();
+        });
+        this.#onTagsClick(callback);
+        this.#categories.subscribe(callback);
+    }
 }
-
-SearchFilterComponents.prototype._addEventListeners = function () {
-    const self = this;
-    this._searchField.subscribe(function (e) {
-        if (e.type === "inputfield:blur" || e.type === "inputfield:submit") {
-            const text = e.detail.value;
-            self.getScope().then(function (scope) {
-                if (scope.length === 0) {
-                    setTimeout(function () {
-                        self._librarySelectList.openDropdown();
-                    }, 500);
-                }
-                self._subscribers.forEach(function (cb) {
-                    cb(text, scope);
-                });
-            });
-        }
-    });
-    this._filterButton.subscribe(function (e) {
-        if (e.type === "button:click") {
-            if (!self._librarySelectList.isOpen) {
-                if (e.detail.originalEvent) {
-                    e.detail.originalEvent.stopPropagation();
-                }
-                self._librarySelectList.openDropdown();
-            }
-        }
-    });
-    this._librarySelectList.subscribe(function (event) {
-        if (event.type === "treeselect:change") {
-            self._saveSelection();
-        }
-    });
-};
-
-SearchFilterComponents.prototype.clearGroups = function () {
-    this._restoreGeneration++;
-    this._librarySelectList.setNodes([]);
-};
-
-/**
- * Shows the user library and the given groups, each with its collections
- * loaded when opened, and checks what was checked last time.
- * @param {Array<UserGroupInfo>} groups
- */
-SearchFilterComponents.prototype.addGroups = function (groups) {
-    /** @type {Array<CheckTreeNodeSpec>} */
-    const specs = [
-        {
-            id: MY_LIBRARY,
-            text: translate("My Library"),
-            lazy: true,
-            data: { groupId: null },
-        },
-    ];
-    if (groups.length) {
-        specs.push({
-            id: GROUP_LIBRARIES,
-            text: translate("Group Libraries"),
-            children: groups.map(function (group) {
-                return {
-                    id: String(group.id),
-                    text: group.name,
-                    lazy: true,
-                    data: { groupId: String(group.id) },
-                };
-            }),
-        });
-    }
-    this._librarySelectList.setNodes(specs);
-    this._restoreSelection();
-};
-
-/**
- * Where to search, by library: the user library first, then the groups in
- * the order of the filter.
- * @returns {Promise<Array<LibraryScope>>}
- */
-SearchFilterComponents.prototype.getScope = function () {
-    const self = this;
-    return this._ready.then(function () {
-        return self._buildScope();
-    });
-};
-
-/**
- * Calls back on every change the user makes to the search text, erasing
- * included, before it is searched for.
- * @param {function(string): void} callback - given the text
- */
-SearchFilterComponents.prototype.onTyping = function (callback) {
-    this._searchField.subscribe(function (e) {
-        if (e.type === "inputfield:input") {
-            callback(e.detail.value);
-        }
-    });
-};
-
-/**
- * @param {function(string, Array<LibraryScope>): void} callback
- * @returns {Object}
- */
-SearchFilterComponents.prototype.subscribe = function (callback) {
-    var self = this;
-    this._subscribers.push(callback);
-
-    return {
-        unsubscribe: function () {
-            self._subscribers = self._subscribers.filter(function (cb) {
-                return cb !== callback;
-            });
-        },
-    };
-};
-
-/** @returns {Array<LibraryScope>} */
-SearchFilterComponents.prototype._buildScope = function () {
-    const list = this._librarySelectList;
-    /** @type {Array<CheckTreeNode>} */
-    const libraries = [];
-    const myLibrary = list.getNode(MY_LIBRARY);
-    if (myLibrary) {
-        libraries.push(myLibrary);
-    }
-    const groups = list.getNode(GROUP_LIBRARIES);
-    if (groups && groups.children) {
-        Array.prototype.push.apply(libraries, groups.children);
-    }
-
-    /** @type {Array<LibraryScope>} */
-    const scope = [];
-    libraries.forEach(function (library) {
-        const state = list.getState(library.id);
-        const groupId = library.data.groupId;
-        if (state === "checked") {
-            scope.push({ groupId: groupId, collections: null });
-            return;
-        }
-        if (state !== "indeterminate") {
-            return;
-        }
-        // The checked collections, the subcollections of a checked one
-        // being checked too; an indeterminate collection is searched only
-        // in them, not in the items right in it.
-        /** @type {Array<string>} */
-        const keys = [];
-        /** @param {Array<CheckTreeNode>} nodes */
-        const collect = function (nodes) {
-            nodes.forEach(function (node) {
-                if (
-                    list.getState(node.id) === "checked" &&
-                    node.data.numItems !== 0
-                ) {
-                    keys.push(node.data.key);
-                }
-                if (node.children) {
-                    collect(node.children);
-                }
-            });
-        };
-        collect(library.children || []);
-        if (keys.length) {
-            scope.push({ groupId: groupId, collections: keys });
-        }
-    });
-    return scope;
-};
-
-/**
- * Checks what was saved. A collection can be checked only once the
- * collections of its library are known, so those libraries load first.
- */
-SearchFilterComponents.prototype._restoreSelection = function () {
-    const self = this;
-    const list = this._librarySelectList;
-    const generation = ++this._restoreGeneration;
-    const ids = this._getSavedIds();
-    list.setCheckedIds(ids);
-
-    /** @type {Array<string>} */
-    const libraries = [];
-    ids.forEach(function (id) {
-        const separator = id.indexOf(":");
-        if (separator === -1) {
-            return;
-        }
-        const library = id.substring(0, separator);
-        if (libraries.indexOf(library) === -1 && list.getNode(library)) {
-            libraries.push(library);
-        }
-    });
-    this._ready = Promise.all(
-        libraries.map(function (library) {
-            return list.load(library).catch(function (error) {
-                console.error(
-                    "Failed to load the collections of " + library + ":",
-                    error
-                );
-            });
-        })
-    ).then(function () {
-        // The groups were shown anew meanwhile.
-        if (generation !== self._restoreGeneration) {
-            return;
-        }
-        list.setCheckedIds(ids);
-        if (list.getCheckedIds().length === 0) {
-            // Nothing saved is there any more.
-            list.setCheckedIds([MY_LIBRARY, GROUP_LIBRARIES]);
-        }
-    });
-};
-
-/** @returns {Array<string>} */
-SearchFilterComponents.prototype._getSavedIds = function () {
-    /** @type {any} */
-    let saved = null;
-    try {
-        saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-    } catch (e) {
-        saved = null;
-    }
-    if (!Array.isArray(saved) || saved.length === 0) {
-        return [MY_LIBRARY, GROUP_LIBRARIES];
-    }
-    return saved.map(function (/** @type {string|number} */ id) {
-        return String(id);
-    });
-};
-
-SearchFilterComponents.prototype._saveSelection = function () {
-    const ids = this._librarySelectList.getCheckedIds();
-    if (ids.length === 0) {
-        localStorage.removeItem(STORAGE_KEY);
-    } else {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(ids));
-    }
-};
-
-/**
- * The collections of a library as tree nodes, sorted by name in each
- * branch as Zotero shows them.
- * @param {string} libraryId - the node id of the library
- * @returns {Promise<Array<CheckTreeNodeSpec>>}
- */
-SearchFilterComponents.prototype._loadLibraryCollections = function (
-    libraryId
-) {
-    const node = this._librarySelectList.getNode(libraryId);
-    const groupId = node && node.data ? node.data.groupId : null;
-    return this._loadCollections(groupId).then(function (collections) {
-        /** @type {Map<string, CheckTreeNodeSpec & {children: Array<CheckTreeNodeSpec>}>} */
-        const byKey = new Map();
-        collections.forEach(function (collection) {
-            byKey.set(collection.key, {
-                id: libraryId + ":" + collection.key,
-                text: collection.name,
-                children: [],
-                data: {
-                    key: collection.key,
-                    numItems: collection.numItems,
-                },
-            });
-        });
-        /** @type {Array<CheckTreeNodeSpec>} */
-        const roots = [];
-        collections.forEach(function (collection) {
-            const spec = byKey.get(collection.key);
-            const parent = collection.parentCollection
-                ? byKey.get(collection.parentCollection)
-                : null;
-            if (spec) {
-                (parent ? parent.children : roots).push(spec);
-            }
-        });
-        /** @param {Array<CheckTreeNodeSpec>} specs */
-        const sort = function (specs) {
-            specs.sort(function (a, b) {
-                return a.text.localeCompare(b.text, undefined, {
-                    numeric: true,
-                    sensitivity: "base",
-                });
-            });
-            specs.forEach(function (spec) {
-                if (spec.children) sort(spec.children);
-            });
-        };
-        sort(roots);
-        return roots;
-    });
-};
 
 export { SearchFilterComponents };

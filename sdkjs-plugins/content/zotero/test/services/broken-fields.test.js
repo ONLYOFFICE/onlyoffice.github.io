@@ -55,3 +55,53 @@ it("leaves a paragraph that only mentions Zotero", async () => {
 
     expect(found).toHaveLength(0);
 });
+
+/**
+ * A paragraph of these runs; tells what was selected in it.
+ * @param {Array<string>} runs - their texts
+ */
+function paragraphOf(runs) {
+    const selections = /** @type {Array<string>} */ ([]);
+    /** @param {number} start @param {number} end */
+    const range = (start, end) => ({
+        start: start,
+        end: end,
+        ExpandTo: (/** @type {{start: number, end: number}} */ other) =>
+            range(Math.min(start, other.start), Math.max(end, other.end)),
+        Select: () => selections.push(runs.slice(start, end + 1).join("")) > 0,
+    });
+    return {
+        selections: selections,
+        GetElementsCount: () => runs.length,
+        GetElement: (/** @type {number} */ index) => ({
+            GetClassType: () => "run",
+            GetText: () => runs[index],
+            GetRange: () => range(index, index),
+        }),
+        Select: () => selections.push("the whole paragraph") > 0,
+    };
+}
+
+// Selected with its end, the paragraph joined the next one, and a note lost
+// its number.
+it.each([
+    ["in one run", [citationCode]],
+    ["in several runs", [citationCode.slice(0, 20), citationCode.slice(20, 40), citationCode.slice(40)]],
+    // The number of a note is a run without a text, a space follows it.
+    ["in a note", ["", " ", "", citationCode]],
+])("replaces the text of a field %s, not its paragraph", async (name, runs) => {
+    const paragraph = paragraphOf(runs);
+    globalThis.Api = { CreateRun: () => ({}), GetDocument: () => ({ GetAllParagraphs: () => [paragraph] }) };
+    window.Asc.plugin.callCommand = (fn, isClose, isCalc, callback) => callback(fn());
+    const calls = /** @type {Array<string>} */ ([]);
+    window.Asc.plugin.executeMethod = (method, args, callback) => {
+        calls.push(method + ": " + paragraph.selections[paragraph.selections.length - 1]);
+        if (callback) callback(null);
+    };
+
+    const service = new CitationDocService("ZOTERO_ITEM", "CSL_CITATION", "ZOTERO_BIBL", "CSL_BIBLIOGRAPHY");
+    await service.repairBrokenField({ location: "body", index: 0 }, { FieldId: "", Value: citationCode, Content: "[1]" });
+
+    expect(calls[0]).toBe("RemoveSelectedContent: " + citationCode);
+    expect(calls.some((call) => call.startsWith("AddAddinField"))).toBe(true);
+});
