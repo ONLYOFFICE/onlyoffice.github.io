@@ -340,6 +340,23 @@ SelectCitationsComponent.prototype._getAlphabeticalKey = function (item) {
 };
 
 /**
+ * An organization has a family name only in Mendeley, a literal one in Zotero.
+ * @param {SearchResultItem} item
+ * @returns {string} "" when it has no authors
+ */
+SelectCitationsComponent.prototype._getAuthorNames = function (item) {
+    return (item.author || [])
+        .map(function (/** @type {any} */ author) {
+            return [author.family, author.given]
+                .map((part) => (part || "").trim())
+                .filter((part) => part)
+                .join(", ") || (author.literal || "").trim();
+        })
+        .filter((name) => name)
+        .join("; ");
+};
+
+/**
  * Renders the items the document already cites in their own block, kept as the
  * first child of the list. Libraries answer in an arbitrary order and further
  * pages keep arriving from the infinite scroll, so the block is re-sorted on
@@ -426,21 +443,7 @@ SelectCitationsComponent.prototype._buildDocElement = function (item) {
 
     var checkHolder = document.createElement("div");
 
-    let label = "";
-    if (item.author && item.author.length > 0) {
-        label = item.author
-            .map(function (a) {
-                if (a.family && a.given) {
-                    return a.family.trim() + ", " + a.given.trim();
-                } else if (a.family) {
-                    return a.family.trim();
-                } else if (a.given) {
-                    return a.given.trim();
-                }
-                return "";
-            })
-            .join("; ");
-    }
+    let label = this._getAuthorNames(item);
     const arrow = document.createElement("div");
     arrow.classList.add("selectbox-arrow");
     arrow.setAttribute("tabindex", "0");
@@ -644,18 +647,10 @@ SelectCitationsComponent.prototype._buildSelectedElement = function (item) {
     root.setAttribute("data-id", String(item.id));
 
     const span = document.createElement("span");
-    if (item.author && item.author.length > 0) {
-        span.textContent = item.author
-            .map(function (a) {
-                return a.family + ", " + a.given;
-            })
-            .join("; ");
-    } else {
-        span.textContent = item.title;
-    }
+    span.textContent = this._getAuthorNames(item) || item.title;
 
     if (item.issued && item.issued["date-parts"]) {
-        span.textContent += " " + item.issued["date-parts"][0].join("-");
+        span.textContent += ", " + item.issued["date-parts"][0].join("-");
     }
     span.setAttribute("title", span.textContent);
     root.appendChild(span);

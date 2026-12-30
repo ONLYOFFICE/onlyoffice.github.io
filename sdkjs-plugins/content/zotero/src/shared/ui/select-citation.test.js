@@ -30,6 +30,30 @@ function titleOf(doc) {
     return doc.textContent || "";
 }
 
+describe("the authors of a source", () => {
+    it.each([
+        ["a person", [{ family: "Adams", given: "Z." }], "Adams, Z. 2020", "Adams, Z., 2020"],
+        ["an organization in Mendeley", [{ family: "WHO", given: undefined }], "WHO. 2020", "WHO, 2020"],
+        ["an organization in Zotero", [{ literal: "WHO" }], "WHO. 2020", "WHO, 2020"],
+        ["a single name", [{ family: undefined, given: "Plato" }], "Plato. 2020", "Plato, 2020"],
+        ["several", [{ literal: "WHO" }, {}, { family: "Adams", given: "Z." }], "WHO; Adams, Z. 2020", "WHO; Adams, Z., 2020"],
+        ["none", undefined, "2020", "Alpha, 2020"],
+    ])("are shown among the found and the chosen: %s", async (_, author, found, chosen) => {
+        loadLayout("mendeley");
+        const list = new SelectCitationsComponent("display-none", () => {}, () => false);
+        const source = /** @type {any} */ (Object.assign(item("A1", "", "Alpha"), { author: author }));
+        await list.displaySearchItems({ id: 1, items: [source] }, null, LAST_SEARCH);
+
+        const doc = /** @type {HTMLElement} */ (document.querySelector("#docsHolder .doc"));
+        expect(titleOf(doc).trim()).toBe(found + "Alpha");
+
+        /** @type {HTMLElement} */ (doc.querySelector(".checkbox-container")).click();
+        const line = /** @type {HTMLElement} */ (document.querySelector("#selectedHolder .selDoc span"));
+        expect(line.textContent).toBe(chosen);
+        expect(line.title).toBe(chosen);
+    });
+});
+
 describe.each(["zotero", "mendeley"])("SelectCitationsComponent in the %s layout", (plugin) => {
     it("lists the found sources, the ones the document cites first", async () => {
         loadLayout(plugin);
