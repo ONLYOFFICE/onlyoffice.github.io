@@ -1221,7 +1221,11 @@ class CitationDocService {
                             standIns[index] = standIn;
                         });
 
-                    return fields.map(function (runs, index) {
+                    // Filled when all are made: before 10.1 the editor removes
+                    // a field from a note made after another was filled.
+                    /** @type {Array<{note: ApiParagraph, runs: Array<ApiRun>, index: number}>} */
+                    const newNotes = [];
+                    const moved = fields.map(function (runs, index) {
                         if (!runs) return false;
 
                         const standIn = standIns[index];
@@ -1232,7 +1236,7 @@ class CitationDocService {
                                 return false;
                             }
                             takeOut(runs);
-                            putIn(runs, index, note, note.GetElementsCount(), []);
+                            newNotes.push({ note: note, runs: runs, index: index });
                             return true;
                         }
 
@@ -1242,7 +1246,7 @@ class CitationDocService {
                         takeOut(runs);
                         const note = notesStyle ? addNote(reference.run) : null;
                         if (note) {
-                            putIn(runs, index, note, note.GetElementsCount(), []);
+                            newNotes.push({ note: note, runs: runs, index: index });
                         } else {
                             const { paragraph, position, run } = reference;
                             const formatting = getFormattingAround(run);
@@ -1251,6 +1255,10 @@ class CitationDocService {
                         }
                         return true;
                     });
+                    newNotes.forEach(function ({ note, runs, index }) {
+                        putIn(runs, index, note, note.GetElementsCount(), []);
+                    });
+                    return moved;
                 },
                 false,
                 true,

@@ -66,6 +66,17 @@ function openDocument(body) {
     const paragraphs = () =>
         body.flatMap((paragraph) => [paragraph, ...notesOf(paragraph).map((note) => note.paragraph)]);
 
+    // As the editors before 10.1 do: once a note is filled, one made later in
+    // the same command is not known to them, and its fields are removed.
+    let isNoteFilled = false;
+    /** @type {Array<Note>} */
+    let unknownNotes = [];
+    const addElement = Paragraph.prototype.AddElement;
+    vi.spyOn(Paragraph.prototype, "AddElement").mockImplementation(function (element, position) {
+        if (body.flatMap(notesOf).some(({ paragraph }) => paragraph === this)) isNoteFilled = true;
+        return addElement.call(this, element, position);
+    });
+
     /** What is selected; without it, the cursor is where Run.cursor says. @type {{from: Run, to: Run} | null} */
     let selected = null;
     const setCursor = Run.prototype.MoveCursorToPos;
@@ -95,6 +106,7 @@ function openDocument(body) {
         const paragraph = /** @type {Paragraph} */ (run.paragraph);
         if (paragraph === opened.header) return null;
         const note = addNote(paragraph, paragraph.elements.indexOf(run), style);
+        if (isNoteFilled) unknownNotes.push(note);
         /** @type {Run} */ (note.paragraph.elements[1]).MoveCursorToPos(1);
         return note;
     };
@@ -149,7 +161,12 @@ function openDocument(body) {
             opened.beforeMoving = () => {};
         }
         const before = opened.lines.join("\n");
+        isNoteFilled = false;
+        unknownNotes = [];
         const result = fn();
+        unknownNotes.forEach(({ paragraph }) => {
+            paragraph.elements.forEach((run) => { /** @type {Run} */ (run).code = ""; });
+        });
         if (opened.lines.join("\n") !== before) opened.changes++;
         callback && callback(result);
     };
