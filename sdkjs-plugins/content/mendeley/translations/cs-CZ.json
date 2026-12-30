@@ -145,5 +145,6 @@
     "Update complete": "Aktualizace dokončena",
     "State validation failed. Possible CSRF attack.": "Ověření stavu se nezdařilo. Možný útok CSRF.",
     "My library": "Moje knihovna",
-    "Public catalog": "Veřejný katalog"
+    "Public catalog": "Veřejný katalog",
+    "The citation style of this document is not available. Your current style is used instead.": "Citační styl tohoto dokumentu není dostupný. Místo něj se použije váš aktuální styl."
 }

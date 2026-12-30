@@ -145,5 +145,6 @@
     "Update complete": "更新完成",
     "State validation failed. Possible CSRF attack.": "状态验证失败。可能存在 CSRF 攻击。",
     "My library": "我的文献库",
-    "Public catalog": "公共目录"
+    "Public catalog": "公共目录",
+    "The citation style of this document is not available. Your current style is used instead.": "此文档的引用样式不可用。将改用您当前的样式。"
 }

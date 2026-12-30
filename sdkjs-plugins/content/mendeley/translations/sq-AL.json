@@ -145,5 +145,6 @@
     "Update complete": "Përditësimi përfundoi",
     "State validation failed. Possible CSRF attack.": "Vërtetimi i gjendjes dështoi. Sulm i mundshëm CSRF.",
     "My library": "Biblioteka ime",
-    "Public catalog": "Katalogu publik"
+    "Public catalog": "Katalogu publik",
+    "The citation style of this document is not available. Your current style is used instead.": "Stili i citimit të këtij dokumenti nuk është i disponueshëm. Në vend të tij përdoret stili juaj aktual."
 }

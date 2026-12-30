@@ -145,5 +145,6 @@
     "Update complete": "更新が完了しました",
     "State validation failed. Possible CSRF attack.": "状態の検証に失敗しました。CSRF 攻撃の可能性があります。",
     "My library": "マイライブラリ",
-    "Public catalog": "公開カタログ"
+    "Public catalog": "公開カタログ",
+    "The citation style of this document is not available. Your current style is used instead.": "この文書の引用スタイルは利用できません。代わりに現在のスタイルが使用されます。"
 }

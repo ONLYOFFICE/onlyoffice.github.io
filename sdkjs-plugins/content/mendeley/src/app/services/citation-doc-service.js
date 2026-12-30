@@ -221,8 +221,9 @@ class CitationDocService {
     }
 
     /**
+     * The texts of the notes whose reference is in the given controls.
      * @param {Array<string>} controlInternalIds
-     * @param {string} notesStyle
+     * @param {NoteStyle} notesStyle
      * @returns {Promise<Array<any>>}
      */
     async getFootnotesControls(controlInternalIds, notesStyle) {

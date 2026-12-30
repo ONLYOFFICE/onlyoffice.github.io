@@ -145,5 +145,6 @@
     "Update complete": "Aktualisierung abgeschlossen",
     "State validation failed. Possible CSRF attack.": "Die Statusprüfung ist fehlgeschlagen. Möglicher CSRF-Angriff.",
     "My library": "Meine Bibliothek",
-    "Public catalog": "Öffentlicher Katalog"
+    "Public catalog": "Öffentlicher Katalog",
+    "The citation style of this document is not available. Your current style is used instead.": "Der Zitierstil dieses Dokuments ist nicht verfügbar. Stattdessen wird Ihr aktueller Stil verwendet."
 }

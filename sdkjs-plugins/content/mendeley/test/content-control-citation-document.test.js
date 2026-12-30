@@ -19,6 +19,8 @@ class FakeControls {
         this.current = null;
         /** @type {Array<string>} */
         this.tagsWritten = [];
+        /** @type {Array<string>} the kinds of notes read */
+        this.notesRead = [];
     }
     #copy(/** @type {any} */ c) {
         return Object.assign({}, c);
@@ -38,6 +40,7 @@ class FakeControls {
         return Promise.resolve(this.controls.map(this.#copy));
     }
     getFootnotesControls(/** @type {Array<string>} */ ids, /** @type {string} */ notesStyle) {
+        this.notesRead.push(notesStyle);
         return Promise.resolve(
             ids.map((id) => {
                 const c = this.controls.find((s) => s.InternalId === id);
@@ -88,8 +91,19 @@ class FakeControls {
     }
 }
 
+/**
+ * @param {FakeControls} controls
+ * @param {boolean} [areInUse] - whether the document has settings of its own
+ */
+function documentOf(controls, areInUse) {
+    return new ContentControlCitationDocument(
+        /** @type {any} */ ({ areInUse: !!areInUse }),
+        /** @type {any} */ (controls),
+    );
+}
+
 describeCitationDocument("ContentControlCitationDocument", () =>
-    new ContentControlCitationDocument(/** @type {any} */ (new FakeControls())),
+    documentOf(new FakeControls()),
 );
 
 // The tag of Mendeley Cite: MENDELEY_CITATION_v3_ and the citation's JSON as
@@ -107,7 +121,7 @@ describe("ContentControlCitationDocument tags", () => {
     it("writes the tag of Mendeley Cite", async () => {
         const fake = new FakeControls();
 
-        await new ContentControlCitationDocument(/** @type {any} */ (fake)).insertCitation("(Müller, 2020)", DATA, null);
+        await documentOf(fake).insertCitation("(Müller, 2020)", DATA, null);
 
         expect(fake.tagsWritten).toEqual([TAG]);
     });
@@ -120,7 +134,7 @@ describe("ContentControlCitationDocument tags", () => {
             { InternalId: "1_3", Tag: "SOMETHING_ELSE", PlaceHolderText: "other" },
         ];
 
-        const { citations } = await new ContentControlCitationDocument(/** @type {any} */ (fake)).readCitations();
+        const { citations } = await documentOf(fake).readCitations();
 
         expect(citations.map((c) => c.data)).toEqual([DATA, null]);
         expect(citations.map((c) => c.noteIndex)).toEqual([null, null]);
@@ -129,7 +143,7 @@ describe("ContentControlCitationDocument tags", () => {
     it("writes an empty text to keep the one the user edited", async () => {
         const fake = new FakeControls();
         fake.controls = [{ InternalId: "1_1", Tag: TAG, PlaceHolderText: "(edited)" }];
-        const doc = new ContentControlCitationDocument(/** @type {any} */ (fake));
+        const doc = documentOf(fake);
         const [read] = (await doc.readCitations()).citations;
         /** @type {Array<any>} */
         let written = [];
@@ -141,5 +155,45 @@ describe("ContentControlCitationDocument tags", () => {
         await doc.updateCitations([{ citation: read, data: DATA, html: null }]);
 
         expect(written).toEqual([{ InternalId: "1_1", Tag: TAG, PlaceHolderText: "" }]);
+    });
+});
+
+describe("the text of the citations in notes", () => {
+    it.each(["footnotes", "endnotes", null])("is looked for in both kinds without settings of the document: %s", async (notesStyle) => {
+        const fake = new FakeControls();
+
+        await documentOf(fake).readCitations(/** @type {any} */ (notesStyle));
+
+        expect(fake.notesRead).toEqual(["footnotes", "endnotes"]);
+    });
+
+    it("comes with the kind of notes it was found in", async () => {
+        const fake = new FakeControls();
+        const doc = documentOf(fake);
+        await doc.insertCitation("(Smith, 2020)", DATA, "footnotes");
+        await doc.insertCitation("(Smith, 2020)", DATA, null);
+
+        const { citations } = await doc.readCitations("endnotes");
+
+        expect(citations.map((c) => c.notesStyle)).toEqual(["footnotes", undefined]);
+    });
+
+    it("is looked for only where the settings of the document put it", async () => {
+        const fake = new FakeControls();
+        const doc = documentOf(fake, true);
+
+        await doc.readCitations("endnotes");
+        await doc.readCitations(null);
+
+        expect(fake.notesRead).toEqual(["endnotes"]);
+    });
+
+    it("is not looked for when nobody needs it: that takes the cursor away", async () => {
+        const fake = new FakeControls();
+
+        await documentOf(fake).readCitations();
+        await documentOf(fake).readCitationData();
+
+        expect(fake.notesRead).toEqual([]);
     });
 });

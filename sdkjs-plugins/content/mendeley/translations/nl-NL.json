@@ -145,5 +145,6 @@
     "Update complete": "Update voltooid",
     "State validation failed. Possible CSRF attack.": "De statusvalidatie is mislukt. Mogelijke CSRF-aanval.",
     "My library": "Mijn bibliotheek",
-    "Public catalog": "Openbare catalogus"
+    "Public catalog": "Openbare catalogus",
+    "The citation style of this document is not available. Your current style is used instead.": "De citatiestijl van dit document is niet beschikbaar. In plaats daarvan wordt uw huidige stijl gebruikt."
 }

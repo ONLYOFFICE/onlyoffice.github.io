@@ -145,5 +145,6 @@
     "Update complete": "Обновление завершено",
     "State validation failed. Possible CSRF attack.": "Проверка состояния не пройдена. Возможна CSRF-атака.",
     "My library": "Моя библиотека",
-    "Public catalog": "Публичный каталог"
+    "Public catalog": "Публичный каталог",
+    "The citation style of this document is not available. Your current style is used instead.": "Стиль цитирования этого документа недоступен. Вместо него используется ваш текущий стиль."
 }

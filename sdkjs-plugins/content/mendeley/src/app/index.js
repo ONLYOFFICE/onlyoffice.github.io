@@ -49,6 +49,7 @@ import { CitationService } from "@shared/services/citation-service";
 import { AdditionalWindow } from "@shared/pages/additional-window";
 import { ContentControlCitationDocument } from "./document/content-control-citation-document";
 import { MendeleyDesktopFields } from "./document/mendeley-desktop-fields";
+import { MendeleyDocumentPreferences } from "./document/mendeley-document-preferences";
 import { SelectCitationsComponent } from "@shared/ui/select-citation";
 import { CitedItemKeys } from "@shared/item-keys";
 import { SearchFilterComponents, MY_LIBRARY, PUBLIC_CATALOG } from "./ui";
@@ -106,6 +107,8 @@ const DESKTOP_SIGN_IN_ENABLED = true;
     let citationService;
     /** @type {ContentControlCitationDocument} */
     let citationDocument;
+    /** @type {MendeleyDocumentPreferences} */
+    let documentPreferences;
 
     /** @type {LastSearch} */
     const lastSearch = {
@@ -232,7 +235,8 @@ const DESKTOP_SIGN_IN_ENABLED = true;
         });
         // Mendeley works online only.
         settings.setRestApiAvailable(true);
-        citationDocument = new ContentControlCitationDocument();
+        documentPreferences = new MendeleyDocumentPreferences(settings.getLocalesManager());
+        citationDocument = new ContentControlCitationDocument(documentPreferences);
         citedItems = new CitedItemKeys(citationDocument);
         citationService = new CitationService({
             name: "Mendeley",
@@ -268,11 +272,14 @@ const DESKTOP_SIGN_IN_ENABLED = true;
 
                 openSearch();
 
-                let initSettingsPromise = settings.init().catch((e) => {
-                    console.error(e);
-                    showError(translate("An error occurred while loading settings. Try restarting the plugin."));
-                    settings.show();
-                });
+                let initSettingsPromise = loadDocumentPreferences()
+                    .catch((e) => console.error("Failed to read the document preferences:", e))
+                    .then(() => settings.init())
+                    .catch((e) => {
+                        console.error(e);
+                        showError(translate("An error occurred while loading settings. Try restarting the plugin."));
+                        settings.show();
+                    });
 
                 Promise.all([
                     initSettingsPromise,
@@ -297,6 +304,42 @@ const DESKTOP_SIGN_IN_ENABLED = true;
         });
     };
     
+    /**
+     * Takes up the style, language and note type of the document, and says so
+     * when its style cannot be had. A document without them keeps the user's.
+     * @returns {Promise<void>}
+     */
+    async function loadDocumentPreferences() {
+        const result = await documentPreferences.load(settings.getStyleManager());
+        if (result.unavailableStyle) {
+            citationService.showWarningMessage(
+                "The citation style of this document is not available. Your current style is used instead.",
+            );
+        }
+    }
+
+    /**
+     * Loads the document's preferences again if a co-author, Undo or Redo
+     * changed them.
+     * @returns {Promise<void>}
+     */
+    async function followDocumentPreferences() {
+        try {
+            if (await documentPreferences.haveChanged()) {
+                await loadDocumentPreferences();
+                await settings.loadSavedSettings();
+            }
+        } catch (e) {
+            console.error("Failed to read the document preferences:", e);
+        }
+    }
+
+    /** @returns {Promise<void>} */
+    function saveDocumentPreferences() {
+        const locale = settings.getLocalesManager().getLastUsedLanguage();
+        return documentPreferences.save(settings.getStyleManager(), locale);
+    }
+
     /** @param {string} error */
     // @ts-ignore
     window.OAuthError = function (error) {
@@ -507,6 +550,7 @@ const DESKTOP_SIGN_IN_ENABLED = true;
             }
 
             await onStartAction(true, "Mendeley (" + translate("Updating citations") + ")");
+            await followDocumentPreferences();
             let updateFn = citationService.updateCslItems.bind(
                 citationService,
                 false
@@ -522,6 +566,7 @@ const DESKTOP_SIGN_IN_ENABLED = true;
 
             updateFn()
                 .then(() => citationService.updateCitationLinks())
+                .then(saveDocumentPreferences)
                 .catch(function (error) {
                     console.error(error);
                     let message = translate("Failed to refresh");
@@ -548,6 +593,7 @@ const DESKTOP_SIGN_IN_ENABLED = true;
                 return;
             }
             await onStartAction(true, "Mendeley (" + translate("Inserting bibliography") + ")");
+            await followDocumentPreferences();
             citationService
                 .insertBibliography()
                 .then(() => citationService.updateCitationLinks())
@@ -584,6 +630,7 @@ const DESKTOP_SIGN_IN_ENABLED = true;
                 return;
             }
             await onStartAction(true, "Mendeley (" + translate("Inserting citation") + ")");
+            await followDocumentPreferences();
             const items = selectCitation.getSelectedItems();
             let internalId = "";
 
@@ -654,6 +701,14 @@ const DESKTOP_SIGN_IN_ENABLED = true;
                     await citationService.updateCitationLinks();
                 })
                 .then(async () => {
+                    // Citations made elsewhere are left as they are, which
+                    // the settings do not describe: kept from "Refresh" on.
+                    const bDescribesDocument =
+                        documentPreferences.areInUse ||
+                        (await citationDocument.readCitationData()).length === 1;
+                    if (bDescribesDocument) await saveDocumentPreferences();
+                })
+                .then(async () => {
                     if (internalId) {
                         await citationService.moveCursorOutside(internalId);
                     }
@@ -671,10 +726,11 @@ const DESKTOP_SIGN_IN_ENABLED = true;
                 });
         });
 
-        openSettingsBtn.subscribe(function (event) {
+        openSettingsBtn.subscribe(async function (event) {
             if (event.type !== "button:click") {
                 return;
             }
+            await followDocumentPreferences();
             settings.show();
         });
 
@@ -754,7 +810,7 @@ const DESKTOP_SIGN_IN_ENABLED = true;
                 await citationService.unlinkCitations();
             }
 
-            (bReformat ? updateFn() : Promise.resolve())
+            (bReformat ? updateFn().then(saveDocumentPreferences) : Promise.resolve())
                 .then(() => citationService.updateCitationLinks())
                 .catch(function (error) {
                     console.error(error);
@@ -1217,6 +1273,7 @@ const DESKTOP_SIGN_IN_ENABLED = true;
         const current = await citationService.getCurrent();
 
         await onStartAction(true, "Mendeley (" + translate("Updating citations") + ")");
+        await followDocumentPreferences();
         await showEditCitationWindow(current);
         onEndAction(false, "Mendeley (" + translate("Updating citations") + ")");
     }

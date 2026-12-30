@@ -145,5 +145,6 @@
     "Update complete": "Ажурирање је завршено",
     "State validation failed. Possible CSRF attack.": "Провера стања није успела. Могућ CSRF напад.",
     "My library": "Моја библиотека",
-    "Public catalog": "Јавни каталог"
+    "Public catalog": "Јавни каталог",
+    "The citation style of this document is not available. Your current style is used instead.": "Стил цитирања овог документа није доступан. Уместо њега се користи ваш тренутни стил."
 }

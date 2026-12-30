@@ -46,6 +46,7 @@ import { CitationDocService } from "../services/citation-doc-service";
 /** @typedef {import("@shared/document/citation-links").CitationSources} CitationSources */
 /** @typedef {import("@shared/document/citation-links").BibliographyEntry} BibliographyEntry */
 /** @typedef {import("@shared/csl/citation").CSLCitation} CSLCitation */
+/** @typedef {import("./mendeley-document-preferences").MendeleyDocumentPreferences} MendeleyDocumentPreferences */
 
 // The tags of Mendeley Cite for Word.
 const CITATION_PREFIX = "MENDELEY_CITATION";
@@ -60,6 +61,8 @@ const TAG_VERSION = "_v3_";
 class ContentControlCitationDocument extends CitationDocument {
     /** @type {CitationDocService} */
     #controls;
+    /** @type {MendeleyDocumentPreferences} */
+    #preferences;
     /**
      * The controls read, for writing back what was read.
      * @type {WeakMap<DocCitation | DocBibliography, ContentControlProperties>}
@@ -74,9 +77,13 @@ class ContentControlCitationDocument extends CitationDocument {
      */
     #noteParagraphIds = null;
 
-    /** @param {CitationDocService} [controls] - the editor's controls */
-    constructor(controls) {
+    /**
+     * @param {MendeleyDocumentPreferences} preferences - of the document
+     * @param {CitationDocService} [controls] - the editor's controls
+     */
+    constructor(preferences, controls) {
         super();
+        this.#preferences = preferences;
         this.#controls =
             controls || new CitationDocService(CITATION_PREFIX, BIBLIOGRAPHY_PREFIX);
         this.#links = new CitationLinks("Mendeley", (id) => this.#selectText(id));
@@ -104,21 +111,35 @@ class ContentControlCitationDocument extends CitationDocument {
         const citations = citationControls.map((control) =>
             this.#toCitation(control),
         );
-        if (notesStyle) {
+        for (const kind of this.#notesToRead(notesStyle)) {
             // The text of a citation in a note is the note's. A control
             // without an id keeps its place in the list, matching nothing.
             const noteTexts = await this.#controls.getFootnotesControls(
                 citationControls.map((control) => control.InternalId || ""),
-                notesStyle,
+                kind,
             );
             noteTexts.forEach((text, index) => {
-                if (text) citations[index].text = text;
+                if (!text) return;
+                citations[index].text = text;
+                citations[index].notesStyle = kind;
             });
         }
         return {
             citations: citations,
             bibliography: bibControl ? this.#toBibliography(bibControl) : null,
         };
+    }
+
+    /**
+     * Settings that are not the document's do not tell where its citations
+     * are: in the text, or in which notes.
+     * @param {NoteStyle | null} [notesStyle]
+     * @returns {Array<NoteStyle>}
+     */
+    #notesToRead(notesStyle) {
+        if (notesStyle === undefined) return [];
+        if (!this.#preferences.areInUse) return ["footnotes", "endnotes"];
+        return notesStyle ? [notesStyle] : [];
     }
 
     async getCurrent() {
