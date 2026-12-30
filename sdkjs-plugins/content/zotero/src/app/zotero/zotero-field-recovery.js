@@ -79,9 +79,8 @@ class ZoteroFieldRecovery {
 
         // Repair within each location (body/footnote/endnote) from the
         // highest paragraph index down: repairing a match can change the
-        // paragraph count at/after its own position (e.g. if selecting and
-        // replacing its paragraph merges it with a neighbor), which would
-        // invalidate the still-pending indices captured by the scan above.
+        // paragraph count at/after its own position, which would invalidate
+        // the still-pending indices captured by the scan above.
         // Working back-to-front means every remaining match's index is still
         // upstream of any such shift.
         matches.sort(function (a, b) {

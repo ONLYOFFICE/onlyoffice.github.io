@@ -92,7 +92,7 @@
 	"Inserting citation": "Вставка цитаты",
 	"Saving as text": "Сохранить как текст",
 	"Remove": "Удалить",
-    "No Zotero citation found at the cursor. Please click directly on a citation to edit it.": "Цитата Zotero не найдена. Пожалуйста, нажмите напрямую на цитату для редактирования.",
+    "No Mendeley citation found at the cursor. Please click directly on a citation to edit it.": "Цитата Mendeley не найдена. Пожалуйста, нажмите напрямую на цитату для редактирования.",
     "Prefix": "Префикс",
     "Suffix": "Суффикс",
     "Book": "Книга",
@@ -137,6 +137,13 @@
     "Sign in to Mendeley and wait until your library loads to edit citations.": "Чтобы редактировать цитаты, войдите в Mendeley и дождитесь загрузки библиотеки.",
     "Public catalog only": "Только публичный каталог",
     "Failed to open the public catalog. Check the Application ID and the secret, then try again.": "Не удалось открыть публичный каталог. Проверьте Application ID и секрет и попробуйте снова.",
+    "Warning!": "Предупреждение!",
+    "Cited in this document": "Процитировано в этом документе",
+    "No items selected": "Ничего не выбрано",
+    "The style is not available in the local version of the plugin.": "Стиль недоступен в локальной версии плагина.",
+    "All collections": "Все коллекции",
+    "Update complete": "Обновление завершено",
+    "State validation failed. Possible CSRF attack.": "Проверка состояния не пройдена. Возможна CSRF-атака.",
     "My library": "Моя библиотека",
     "Public catalog": "Публичный каталог"
 }

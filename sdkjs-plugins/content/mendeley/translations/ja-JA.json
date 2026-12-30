@@ -92,7 +92,7 @@
 	"Inserting citation": "引用を挿入中",
 	"Saving as text": "テキストとして保存",
 	"Remove": "削除",
-    "No Zotero citation found at the cursor. Please click directly on a citation to edit it.": "カーソルにZotero引用が見つかりません。引用を編集するには、直接クリックしてください。",
+    "No Mendeley citation found at the cursor. Please click directly on a citation to edit it.": "カーソルにMendeley引用が見つかりません。引用を編集するには、直接クリックしてください。",
     "Prefix": "接頭辞",
     "Suffix": "接尾辞",
     "Book": "書籍",
@@ -137,6 +137,13 @@
     "Sign in to Mendeley and wait until your library loads to edit citations.": "引用を編集するには、Mendeley にサインインし、ライブラリの読み込みが終わるまでお待ちください。",
     "Public catalog only": "公開カタログのみ",
     "Failed to open the public catalog. Check the Application ID and the secret, then try again.": "公開カタログを開けませんでした。アプリケーション ID とシークレットを確認して、もう一度お試しください。",
+    "Warning!": "警告!",
+    "Cited in this document": "この文書で引用済み",
+    "No items selected": "項目が選択されていません",
+    "The style is not available in the local version of the plugin.": "このスタイルはローカルバージョンのプラグインでは利用できません。",
+    "All collections": "すべてのコレクション",
+    "Update complete": "更新が完了しました",
+    "State validation failed. Possible CSRF attack.": "状態の検証に失敗しました。CSRF 攻撃の可能性があります。",
     "My library": "マイライブラリ",
     "Public catalog": "公開カタログ"
 }

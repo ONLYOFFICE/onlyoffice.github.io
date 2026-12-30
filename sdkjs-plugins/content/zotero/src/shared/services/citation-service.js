@@ -756,12 +756,12 @@ class CitationService {
             return html;
         } catch (e) {
             if (false === this.#cslStylesManager.isLastUsedStyleContainBibliography()) {
-                this.showWarningMessage("Style does not describe the bibliography");
+                this.showWarningMessage("The current bibliographic style does not describe the bibliography");
                 Asc.scope.bibStyle = {};
                 return NO_BIBLIOGRAPHY_PLACEHOLDER;
             }
             console.error(e);
-            throw "Failed to apply this style.";
+            throw "Failed to apply this style";
         }
     }
 

@@ -137,6 +137,13 @@
     "Sign in to Mendeley and wait until your library loads to edit citations.": "要编辑引文，请登录 Mendeley 并等待文献库加载完成。",
     "Public catalog only": "仅公共目录",
     "Failed to open the public catalog. Check the Application ID and the secret, then try again.": "无法打开公共目录。请检查应用程序 ID 和密钥，然后重试。",
+    "Warning!": "警告！",
+    "Cited in this document": "已在本文档中引用",
+    "No items selected": "未选择任何项目",
+    "The style is not available in the local version of the plugin.": "该样式在插件的本地版本中不可用。",
+    "All collections": "所有分类",
+    "Update complete": "更新完成",
+    "State validation failed. Possible CSRF attack.": "状态验证失败。可能存在 CSRF 攻击。",
     "My library": "我的文献库",
     "Public catalog": "公共目录"
 }

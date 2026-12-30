@@ -714,7 +714,7 @@ class CitationDocService {
      * @returns {Promise<AddinFieldData | null>}
      */
     async repairBrokenField(match, field) {
-        const selected = await this.#selectBrokenFieldParagraph(match.location, match.index);
+        const selected = await this.#selectBrokenField(match.location, match.index);
         if (!selected) return null;
         await this.#removeSelectedContent();
         await this.#addAddinField(field);
@@ -1583,12 +1583,12 @@ class CitationDocService {
      * Re-locates a paragraph reported by `scanForBrokenFields` by its stable
      * index (paragraph object references don't survive across separate
      * `callCommand` calls, so it has to be looked up again each time) and
-     * selects it, ready for `#removeSelectedContent`.
+     * selects its text, ready for `#removeSelectedContent`.
      * @param {"body" | "footnote" | "endnote"} location
      * @param {number} index
      * @returns {Promise<boolean>}
      */
-    #selectBrokenFieldParagraph(location, index) {
+    #selectBrokenField(location, index) {
         return new Promise((resolve) => {
             Asc.scope.brokenFieldLocation = location;
             Asc.scope.brokenFieldIndex = index;
@@ -1607,8 +1607,20 @@ class CitationDocService {
                     }
                     const paragraph = paragraphs[Asc.scope.brokenFieldIndex];
                     if (!paragraph) return false;
+                    // Its text only: without its end it would join the next
+                    // paragraph, and a note would lose its number.
+                    let first = null;
+                    let last = null;
+                    for (let i = 0; i < paragraph.GetElementsCount(); i++) {
+                        const element = /** @type {any} */ (paragraph.GetElement(i));
+                        if (element.GetClassType() === "run" && !element.GetText().trim()) continue;
+                        first = first || element;
+                        last = element;
+                    }
+                    if (!first) return false;
+                    // Before 10.0 a range does not take the cursor out of a note.
                     paragraph.Select();
-                    return true;
+                    return first.GetRange().ExpandTo(last.GetRange()).Select();
                 },
                 isClose,
                 isCalc,

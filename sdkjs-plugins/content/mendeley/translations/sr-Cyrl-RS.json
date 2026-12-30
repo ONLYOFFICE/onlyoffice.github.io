@@ -92,7 +92,7 @@
 	"Inserting citation": "Убацивање цитата",
 	"Saving as text": "Сачувај као текст",
 	"Remove": "Уклони",
-    "No Zotero citation found at the cursor. Please click directly on a citation to edit it.": "Није пронађен Zotero цитат на курсору. Кликните директно на цитат да бисте га изменили.",
+    "No Mendeley citation found at the cursor. Please click directly on a citation to edit it.": "Није пронађен Mendeley цитат на курсору. Кликните директно на цитат да бисте га изменили.",
     "Prefix": "Префикс",
     "Suffix": "Суфикс",
     "Book": "Књига",
@@ -137,6 +137,13 @@
     "Sign in to Mendeley and wait until your library loads to edit citations.": "Да бисте уређивали цитате, пријавите се на Mendeley и сачекајте да се ваша библиотека учита.",
     "Public catalog only": "Само јавни каталог",
     "Failed to open the public catalog. Check the Application ID and the secret, then try again.": "Није могуће отворити јавни каталог. Проверите ID апликације и тајни кључ, па покушајте поново.",
+    "Warning!": "Упозорење!",
+    "Cited in this document": "Цитирано у овом документу",
+    "No items selected": "Нема изабраних ставки",
+    "The style is not available in the local version of the plugin.": "Стил није доступан у локалној верзији плагина.",
+    "All collections": "Све збирке",
+    "Update complete": "Ажурирање је завршено",
+    "State validation failed. Possible CSRF attack.": "Провера стања није успела. Могућ CSRF напад.",
     "My library": "Моја библиотека",
     "Public catalog": "Јавни каталог"
 }

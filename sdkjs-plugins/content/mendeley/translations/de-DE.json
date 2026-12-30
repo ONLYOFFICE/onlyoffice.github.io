@@ -92,7 +92,7 @@
 	"Inserting citation": "Zitat wird eingefügt",
 	"Saving as text": "Als Text speichern",
 	"Remove": "Entfernen",
-    "No Zotero citation found at the cursor. Please click directly on a citation to edit it.": "Kein Zotero-Zitat am Cursor gefunden. Bitte klicken Sie direkt auf ein Zitat, um es zu bearbeiten.",
+    "No Mendeley citation found at the cursor. Please click directly on a citation to edit it.": "Kein Mendeley-Zitat am Cursor gefunden. Bitte klicken Sie direkt auf ein Zitat, um es zu bearbeiten.",
     "Prefix": "Präfix",
     "Suffix": "Suffix",
     "Book": "Buch",
@@ -137,6 +137,13 @@
     "Sign in to Mendeley and wait until your library loads to edit citations.": "Melden Sie sich bei Mendeley an und warten Sie, bis Ihre Bibliothek geladen ist, um Zitate zu bearbeiten.",
     "Public catalog only": "Nur öffentlicher Katalog",
     "Failed to open the public catalog. Check the Application ID and the secret, then try again.": "Der öffentliche Katalog konnte nicht geöffnet werden. Überprüfen Sie die Anwendungs-ID und den Geheimschlüssel und versuchen Sie es erneut.",
+    "Warning!": "Warnung!",
+    "Cited in this document": "In diesem Dokument zitiert",
+    "No items selected": "Keine Elemente ausgewählt",
+    "The style is not available in the local version of the plugin.": "Der Stil ist in der lokalen Version des Plugins nicht verfügbar.",
+    "All collections": "Alle Sammlungen",
+    "Update complete": "Aktualisierung abgeschlossen",
+    "State validation failed. Possible CSRF attack.": "Die Statusprüfung ist fehlgeschlagen. Möglicher CSRF-Angriff.",
     "My library": "Meine Bibliothek",
     "Public catalog": "Öffentlicher Katalog"
 }

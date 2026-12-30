@@ -92,7 +92,7 @@
 	"Inserting citation": "Citatie invoegen",
 	"Saving as text": "Opslaan als tekst",
 	"Remove": "Verwijderen",
-    "No Zotero citation found at the cursor. Please click directly on a citation to edit it.": "Geen Zotero-citaat gevonden op de cursor. Klik direct op een citaat om het te bewerken.",
+    "No Mendeley citation found at the cursor. Please click directly on a citation to edit it.": "Geen Mendeley-citaat gevonden op de cursor. Klik direct op een citaat om het te bewerken.",
     "Prefix": "Voorvoegsel",
     "Suffix": "Achtervoegsel",
     "Book": "Boek",
@@ -137,6 +137,13 @@
     "Sign in to Mendeley and wait until your library loads to edit citations.": "Meld u aan bij Mendeley en wacht tot uw bibliotheek is geladen om citaten te bewerken.",
     "Public catalog only": "Alleen openbare catalogus",
     "Failed to open the public catalog. Check the Application ID and the secret, then try again.": "De openbare catalogus kon niet worden geopend. Controleer de applicatie-ID en het geheim en probeer het opnieuw.",
+    "Warning!": "Waarschuwing!",
+    "Cited in this document": "Geciteerd in dit document",
+    "No items selected": "Geen items geselecteerd",
+    "The style is not available in the local version of the plugin.": "De stijl is niet beschikbaar in de lokale versie van de plugin.",
+    "All collections": "Alle collecties",
+    "Update complete": "Update voltooid",
+    "State validation failed. Possible CSRF attack.": "De statusvalidatie is mislukt. Mogelijke CSRF-aanval.",
     "My library": "Mijn bibliotheek",
     "Public catalog": "Openbare catalogus"
 }

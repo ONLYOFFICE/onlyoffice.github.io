@@ -92,7 +92,7 @@
 	"Inserting citation": "Shtimi i citimit",
 	"Saving as text": "Ruaj si tekst",
 	"Remove": "Hiq",
-    "No Zotero citation found at the cursor. Please click directly on a citation to edit it.": "Nuk u gjet citat Zotero në kursor. Ju lutem klikoni direkt në një citat për të redaktuar atë.",
+    "No Mendeley citation found at the cursor. Please click directly on a citation to edit it.": "Nuk u gjet citat Mendeley në kursor. Ju lutem klikoni direkt në një citat për të redaktuar atë.",
     "Prefix": "Parashtesë",
     "Suffix": "Prapashtesë",
     "Book": "Libër",
@@ -137,6 +137,13 @@
     "Sign in to Mendeley and wait until your library loads to edit citations.": "Për të redaktuar citimet, hyni në Mendeley dhe prisni derisa të ngarkohet biblioteka juaj.",
     "Public catalog only": "Vetëm katalogu publik",
     "Failed to open the public catalog. Check the Application ID and the secret, then try again.": "Katalogu publik nuk u hap dot. Kontrolloni ID-në e aplikacionit dhe sekretin, pastaj provoni sërish.",
+    "Warning!": "Kujdes!",
+    "Cited in this document": "Cituar në këtë dokument",
+    "No items selected": "Asnjë element i zgjedhur",
+    "The style is not available in the local version of the plugin.": "Stili nuk eshte i disponueshem ne versionin lokal te plugin-it.",
+    "All collections": "Të gjitha koleksionet",
+    "Update complete": "Përditësimi përfundoi",
+    "State validation failed. Possible CSRF attack.": "Vërtetimi i gjendjes dështoi. Sulm i mundshëm CSRF.",
     "My library": "Biblioteka ime",
     "Public catalog": "Katalogu publik"
 }
