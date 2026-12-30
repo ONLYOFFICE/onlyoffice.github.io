@@ -267,7 +267,9 @@
     plugin.init = () => {}; // the editor may call it again
     wear(plugin.theme);
     page.check.onclick = useKey;
-    page.key.onkeydown = ({ key }) => key === "Enter" && useKey();
+    page.key.onkeydown = ({ key }) => {
+      if (key === "Enter") useKey();
+    };
     page.forget.onclick = forget;
     page.read.onclick = readDocument;
     page.toThread.onclick = toThread;
