@@ -86,8 +86,9 @@ class FakeControls {
         return Promise.resolve();
     }
     saveAsText() {
+        const had = this.controls.length > 0;
         this.controls = [];
-        return Promise.resolve(undefined);
+        return Promise.resolve(had);
     }
 }
 

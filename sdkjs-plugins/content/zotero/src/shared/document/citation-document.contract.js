@@ -177,5 +177,9 @@ export function describeCitationDocument(name, makeDocument) {
             expect(await doc.saveAsText()).toBe(true);
             expect((await doc.readCitations()).citations).toEqual([]);
         });
+
+        it("tells that it had no citations to turn into text", async () => {
+            expect(await makeDocument().saveAsText()).toBe(false);
+        });
     });
 }

@@ -81,6 +81,7 @@
     "Replace all active Mendeley citations and Bibliography failed": "Замена всех активных цитат и библиографии завершилась неудачно",
     "Success!": "Успешно!",
     "All active Mendeley citations and Bibliography have been replaced.": "Все активные цитаты и библиография заменены.",
+    "There are no Mendeley citations in this document.": "В этом документе нет цитат Mendeley.",
     "Existing citations created with the Mendeley Desktop plugin are built using an old technology that is not compatible with Mendeley Cite. These citations have to be updated to start working with Mendeley Cite.": "Существующие цитаты, созданные с помощью плагина Mendeley Desktop, созданы с использованием устаревшей технологии, которая несовместима с Mendeley Cite. Эти цитаты необходимо обновить, чтобы они начали работать с Mendeley Cite.",
     "Rest assured nothing has happened to your document or your citations.": "Не беспокойтесь, с вашим документом и цитатами ничего не произошло.",
     "Press continue to be guided through the update process.": "Нажмите «Продолжить», чтобы пройти через процесс обновления.",

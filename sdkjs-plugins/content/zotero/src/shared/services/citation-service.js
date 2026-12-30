@@ -171,6 +171,10 @@ class CitationService {
             this.showSuccessMessage(
                 "All active " + this.#name + " citations and Bibliography have been replaced.",
             );
+        } else {
+            this.showWarningMessage(
+                "There are no " + this.#name + " citations in this document.",
+            );
         }
         return isOk;
     }

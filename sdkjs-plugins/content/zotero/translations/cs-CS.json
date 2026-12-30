@@ -75,6 +75,7 @@
     "Update your editor to use this feature.": "Aktualizujte svůj editor, aby se mohli použít tyto funkce.",
     "Success!": "Úspěch!",
     "All active Zotero citations and Bibliography have been replaced.": "Všechny aktivní citace Zotero a bibliografie byly nahrazeny.",
+    "There are no Zotero citations in this document.": "V tomto dokumentu nejsou žádné citace Zotero.",
     "An error occurred while loading settings. Try restarting the plugin.": "Došlo k chybě při načítání nastavení. Zkuste restartovat plugin.",
     "An error occurred while loading library groups. Try restarting the plugin.": "Došlo k chybě při načítání skupin knihoven. Zkuste restartovat plugin.",
     "The style is not available in the local version of the plugin.": "Styl není dostupný v lokální verzi pluginu.",

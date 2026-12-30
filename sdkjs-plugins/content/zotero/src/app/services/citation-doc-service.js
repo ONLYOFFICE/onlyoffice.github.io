@@ -719,11 +719,7 @@ class CitationDocService {
     /** @returns {Promise<boolean>} */
     saveAsText() {
         return this.getAddinZoteroFields().then(async function (arrFields) {
-            let count = arrFields.length;
-            if (!count) {
-                window.Asc.plugin.executeCommand("close", "");
-                return false;
-            }
+            if (!arrFields.length) return false;
             for (const field of arrFields) {
                 await changeDocument("RemoveFieldWrapper", [field.FieldId]);
             }

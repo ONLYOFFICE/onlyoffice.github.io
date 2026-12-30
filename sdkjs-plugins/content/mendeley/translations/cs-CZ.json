@@ -81,6 +81,7 @@
     "Replace all active Mendeley citations and Bibliography failed": "Nahrazení všech aktivních citací Mendeley a bibliografii selhalo",
     "Success!": "Úspěch!",
     "All active Mendeley citations and Bibliography have been replaced.": "Všechny aktivní citace Mendeley a bibliografie byly nahrazeny.",
+    "There are no Mendeley citations in this document.": "V tomto dokumentu nejsou žádné citace Mendeley.",
     "Existing citations created with the Mendeley Desktop plugin are built using an old technology that is not compatible with Mendeley Cite. These citations have to be updated to start working with Mendeley Cite.": "Existující citace vytvořené pomocí pluginu Mendeley Desktop jsou vytvořené pomocí staré technologie, která není kompatibilní s Mendeley Cite. Tyto citace musí být aktualizovány, aby začaly fungovat s Mendeley Cite.",
     "Rest assured nothing has happened to your document or your citations.": "Není nic se stalo s vaším dokumentem nebo vašemi citacemi.",
     "Press continue to be guided through the update process.": "Stiskněte Pokračovat, aby jste vedeni přes aktualizační proces.",

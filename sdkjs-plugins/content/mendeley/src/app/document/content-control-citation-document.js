@@ -249,10 +249,8 @@ class ContentControlCitationDocument extends CitationDocument {
         return this.#controls.moveCursorOutsideControl(id);
     }
 
-    async saveAsText() {
-        // The editor tells nothing of how it went.
-        await this.#controls.saveAsText();
-        return true;
+    saveAsText() {
+        return this.#controls.saveAsText();
     }
 
     /**

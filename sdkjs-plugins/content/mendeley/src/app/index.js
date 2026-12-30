@@ -739,9 +739,11 @@ const DESKTOP_SIGN_IN_ENABLED = true;
                 return;
             }
             await onStartAction(false, "Mendeley (" + translate("Saving as text") + ")");
-            citationService.saveAsText().then(function () {
-                onEndAction(false, "Mendeley (" + translate("Saving as text") + ")");
-            });
+            try {
+                await citationService.saveAsText();
+            } finally {
+                await onEndAction(false, "Mendeley (" + translate("Saving as text") + ")");
+            }
         });
 
         settings.onChangeState(async function (newState, oldState) {
@@ -938,6 +940,7 @@ const DESKTOP_SIGN_IN_ENABLED = true;
         refreshBtn.disable();
         insertLinkBtn.lock();
         openSettingsBtn.disable();
+        saveAsTextBtn.disable();
         settings.lock();
 
         const editorVersion = window.Asc.scope.editorVersion;
@@ -969,6 +972,7 @@ const DESKTOP_SIGN_IN_ENABLED = true;
         refreshBtn.enable();
         insertLinkBtn.unlock();
         openSettingsBtn.enable();
+        saveAsTextBtn.enable();
         settings.unlock();
         
         const editorVersion = window.Asc.scope.editorVersion;
@@ -1273,9 +1277,12 @@ const DESKTOP_SIGN_IN_ENABLED = true;
         const current = await citationService.getCurrent();
 
         await onStartAction(true, "Mendeley (" + translate("Updating citations") + ")");
-        await followDocumentPreferences();
-        await showEditCitationWindow(current);
-        onEndAction(false, "Mendeley (" + translate("Updating citations") + ")");
+        try {
+            await followDocumentPreferences();
+            await showEditCitationWindow(current);
+        } finally {
+            onEndAction(false, "Mendeley (" + translate("Updating citations") + ")");
+        }
     }
 
     /** Opens the panel with the cursor in the search field. */

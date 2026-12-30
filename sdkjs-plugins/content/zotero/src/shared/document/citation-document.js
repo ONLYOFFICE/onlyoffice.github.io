@@ -249,8 +249,7 @@ class CitationDocument {
 
     /**
      * Turns every citation and the bibliography into plain text.
-     * @returns {Promise<boolean>} false when the document had none or the
-     *  editor reported a failure
+     * @returns {Promise<boolean>} false when the document had none
      */
     saveAsText() {
         return Promise.reject(notImplemented("saveAsText"));

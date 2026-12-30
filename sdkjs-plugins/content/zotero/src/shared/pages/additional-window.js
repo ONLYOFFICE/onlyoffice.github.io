@@ -116,23 +116,11 @@ class AdditionalWindow {
         };
 
         // The editor leaves the focus in the document, and what the user types
-        // would go into the citation there. A browser does not let a frame of
-        // another origin take the focus itself, so the editor gives it.
+        // would go into the citation there.
         this.#window.attachEvent("onFieldsReady", () => {
-            window.Asc.plugin.executeMethod(
-                // @ts-ignore missing from the types
-                "ActivateWindow",
-                [this.#window?.id, true],
-                () => this.#window?.command("onWindowActivated"),
-            );
+            this.#focus(() => this.#window?.command("onWindowActivated"));
         });
-        // Escape pressed in the window closes it as its close button does. The
-        // focus would be lost with the window, so it goes back to the document.
-        this.#window.attachEvent("onCancel", () => {
-            // @ts-ignore missing from the types
-            window.Asc.plugin.executeMethod("FocusEditor", []);
-            window.Asc.plugin.button(-1, this.#window?.id || "");
-        });
+        this.#closeOnCancel();
         this.#onShow(variation, content, "default", EDIT_WINDOW_SIZE_LIMITS);
         this.#window.show(variation);
 
@@ -188,6 +176,7 @@ class AdditionalWindow {
             isInsideMode: false,
         };
 
+        this.#closeOnCancel();
         this.#onShow(variation, window.Asc.plugin.tr(text), type);
         this.#window.show(variation);
 
@@ -233,6 +222,9 @@ class AdditionalWindow {
             } else {
                 this.#window?.command("onAttachedContent", content);
             }
+            // The focus would stay on the button of the panel that led to the
+            // message, and Enter would press it again.
+            if (type !== "default") this.#focus();
         });
 
         this.#window.attachEvent(
@@ -246,6 +238,28 @@ class AdditionalWindow {
                 Asc.plugin.executeMethod("ResizeWindow", args, () => {});
             }
         );
+    }
+
+    /**
+     * Moves the focus to the window. A browser does not let a frame of
+     * another origin take the focus itself, so the editor gives it.
+     * @param {() => void} [callback]
+     */
+    #focus(callback) {
+        // @ts-ignore missing from the types
+        window.Asc.plugin.executeMethod("ActivateWindow", [this.#window?.id, true], callback);
+    }
+
+    /**
+     * Lets a key pressed in the window close it as its close button does. The
+     * focus would be lost with the window, so it goes back to the document.
+     */
+    #closeOnCancel() {
+        this.#window?.attachEvent("onCancel", () => {
+            // @ts-ignore missing from the types
+            window.Asc.plugin.executeMethod("FocusEditor", []);
+            window.Asc.plugin.button(-1, this.#window?.id || "");
+        });
     }
 
     #hide() {

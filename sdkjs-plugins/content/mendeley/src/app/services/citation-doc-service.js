@@ -335,7 +335,8 @@ class CitationDocService {
                 function () {
                     let doc = Api.GetDocument();
                     const controls = doc.GetAllContentControls();
-                    if (!controls || controls.length === 0) return;
+                    let isFound = false;
+                    if (!controls || controls.length === 0) return isFound;
                     controls.forEach((control) => {
                         const tag = control.GetTag();
                         if (
@@ -343,8 +344,10 @@ class CitationDocService {
                             tag.indexOf(Asc.scope.bibPrefix) === 0
                         ) {
                             control.Delete(true);
+                            isFound = true;
                         }
                     });
+                    return isFound;
                 },
                 false,
                 false,

@@ -81,6 +81,7 @@
     "Replace all active Mendeley citations and Bibliography failed": "すべてのアクティブなMendeley引用と参考文献の置き換えに失敗しました",
     "Success!": "成功しました",
     "All active Mendeley citations and Bibliography have been replaced.": "すべてのアクティブなMendeley引用と参考文献が置き換えられました。",
+    "There are no Mendeley citations in this document.": "この文書にはMendeleyの引用がありません。",
     "Existing citations created with the Mendeley Desktop plugin are built using an old technology that is not compatible with Mendeley Cite. These citations have to be updated to start working with Mendeley Cite.": "既存の引用は、Mendeley Citeを使用するには更新する必要があります。",
     "Rest assured nothing has happened to your document or your citations.": "あなたの文書や引用は変更されていません。",
     "Press continue to be guided through the update process.": "更新プロセスをガイドするには、続行してください。",

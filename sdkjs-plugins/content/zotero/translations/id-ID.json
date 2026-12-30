@@ -75,6 +75,7 @@
     "Update your editor to use this feature.": "Perbarui editor Anda untuk menggunakan fitur ini.",
     "Success!": "Berhasil!",
     "All active Zotero citations and Bibliography have been replaced.": "Semua kutipan Zotero dan Daftar Pustaka telah diganti.",
+    "There are no Zotero citations in this document.": "Tidak ada kutipan Zotero dalam dokumen ini.",
     "An error occurred while loading settings. Try restarting the plugin.": "Terjadi kesalahan saat memuat pengaturan. Coba mulai ulang plugin.",
     "An error occurred while loading library groups. Try restarting the plugin.": "Terjadi kesalahan saat memuat grup pustaka. Coba mulai ulang plugin.",
     "The style is not available in the local version of the plugin.": "Gaya ini tidak tersedia di versi lokal plugin.",

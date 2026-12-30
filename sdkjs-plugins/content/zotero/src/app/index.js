@@ -615,9 +615,11 @@ import "../styles.css";
                 return;
             }
             await onStartAction(false, "Zotero (" + translate("Saving as text") + ")");
-            citationService.saveAsText().then(function () {
-                onEndAction(false, "Zotero (" + translate("Saving as text") + ")");
-            });
+            try {
+                await citationService.saveAsText();
+            } finally {
+                await onEndAction(false, "Zotero (" + translate("Saving as text") + ")");
+            }
         });
 
         new RepairBrokenCitationsButton(citationService, async function () {
@@ -921,6 +923,7 @@ import "../styles.css";
         refreshBtn.disable();
         insertLinkBtn.lock();
         openSettingsBtn.disable();
+        saveAsTextBtn.disable();
         settings.lock();
 
         const editorVersion = window.Asc.scope.editorVersion;
@@ -952,6 +955,7 @@ import "../styles.css";
         refreshBtn.enable();
         insertLinkBtn.unlock();
         openSettingsBtn.enable();
+        saveAsTextBtn.enable();
         settings.unlock();
         
         const editorVersion = window.Asc.scope.editorVersion;
@@ -1018,8 +1022,11 @@ import "../styles.css";
         await followDocumentPreferences();
         const current = await citationService.getCurrent();
         await onStartAction(false, "Zotero (" + translate("Updating citations") + ")");
-        await showEditCitationWindow(current);
-        await onEndAction(false, "Zotero (" + translate("Updating citations") + ")");
+        try {
+            await showEditCitationWindow(current);
+        } finally {
+            await onEndAction(false, "Zotero (" + translate("Updating citations") + ")");
+        }
     }
 
     /** Opens the panel with the cursor in the search field. */
