@@ -204,10 +204,7 @@ import "../styles.css";
             library: new ZoteroLibrary(sdk, settings.getStyleManager()),
             bibliographyEditor: new ZoteroBibliographyEditor(sdk),
         });
-        documentPreferences = new ZoteroDocumentPreferences(
-            citationDocument.fields,
-            settings.getLocalesManager(),
-        );
+        documentPreferences = new ZoteroDocumentPreferences(settings.getLocalesManager());
         fieldRecovery = new ZoteroFieldRecovery(citationDocument, documentPreferences);
         let isInit = false;
 

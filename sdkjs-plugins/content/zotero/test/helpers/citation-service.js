@@ -95,6 +95,8 @@ export function makeService(options) {
     const doc = {
         fields: options.fields,
         noteNumbers: options.noteNumbers,
+        /** @type {"footnotes" | "endnotes" | undefined} the notes the document finds its citations in, if it tells */
+        notesStyle: undefined,
         /** Where a citation is inserted among the fields; none for the end. */
         cursor: /** @type {number | undefined} */ (undefined),
         /** How many times the citations were read. */
@@ -195,15 +197,14 @@ export function makeService(options) {
             doc.written.push({ FieldId: "new-bibliography", Content: html });
             return "new-bibliography";
         },
-        loadStyleFromDocument: async () => options.documentPrefs || "",
-        saveStyleToDocument: async (/** @type {Array<string>} */ chunks) => {
-            options.documentPrefs = chunks.join("");
-        },
-        loadEmbeddedStyleVersion: async () => null,
-        removeEmbeddedStyle: async () => {},
-        loadEmbeddedStyle: async () => null,
     });
     const fieldDocument = new FieldCitationDocument(fields);
+    const readCitations = fieldDocument.readCitations.bind(fieldDocument);
+    fieldDocument.readCitations = async (notesStyle) => {
+        const read = await readCitations(notesStyle);
+        read.citations.forEach((citation) => (citation.notesStyle = doc.notesStyle));
+        return read;
+    };
     fieldDocument.linkCitations = async (...args) => doc.onLink(...args);
     fieldDocument.hasCitationLinks = async () => doc.hasLinks;
     fieldDocument.unlinkCitations = async () => doc.onUnlink();
@@ -217,6 +218,15 @@ export function makeService(options) {
         library: new ZoteroLibrary(/** @type {any} */ (sdk), /** @type {any} */ (stylesManager)),
         bibliographyEditor: new ZoteroBibliographyEditor(/** @type {any} */ (sdk)),
     });
-    const preferences = new ZoteroDocumentPreferences(fields, /** @type {any} */ (localesManager));
+    const preferences = new ZoteroDocumentPreferences(
+        /** @type {any} */ (localesManager),
+        /** @type {any} */ ({
+            read: async () => options.documentPrefs || "",
+            write: async (/** @type {string} */ text) => {
+                options.documentPrefs = text;
+            },
+        }),
+        /** @type {any} */ ({ load: async () => null, loadVersion: async () => null, remove: async () => {} }),
+    );
     return { service, doc, preferences, stylesManager };
 }

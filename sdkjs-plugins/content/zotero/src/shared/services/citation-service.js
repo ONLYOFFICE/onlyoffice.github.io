@@ -312,7 +312,7 @@ class CitationService {
      * @returns {Promise<Array<string>>}
      */
     async updateCslItems(bOverwriteManualEdits, options) {
-        const { entries, bibliography, bUnreadable } = await this.#readDocument();
+        const { entries, bibliography, bUnreadable } = await this.#readDocument(null);
         if (options && options.discardManualEdits) this.#discardManualEdits(entries);
         const bNoCitations = entries.length === 0;
 
@@ -373,7 +373,11 @@ class CitationService {
 
         await this.#prepareStorage(options);
 
-        const changes = await this.#getChanges(entries, false, options);
+        const changes = await this.#getChanges(
+            entries,
+            false,
+            Object.assign({ notesStyle: notesStyle }, options),
+        );
         if (changes.length) {
             await this.#document.convertNotesStyle(changes, notesStyle);
         }
@@ -638,8 +642,8 @@ class CitationService {
 
     /**
      * Reads the document's citations into the storage, in document order.
-     * @param {NoteStyle} [notesStyle] - where the citations sit, for their
-     *  text in notes
+     * @param {NoteStyle | null} [notesStyle] - where the citations sit, for
+     *  their text; left out if it is not needed
      * @param {CitationData} [updatedData] - a citation's new data, to take for its
      *  stored one
      * @param {string} [updatedCitationId] - the id in the document of the
@@ -802,8 +806,9 @@ class CitationService {
      * unless manual edits are overwritten.
      * @param {Array<StoredCitation>} entries
      * @param {boolean} bOverwriteManualEdits
-     * @param {FormattingOptions & {bChangePosition?: boolean}} [options]
+     * @param {FormattingOptions & {bChangePosition?: boolean, notesStyle?: NoteStyle}} [options]
      *  - bChangePosition: every citation moves, so each is written
+     *  - notesStyle: a citation found in other notes moves to these
      * @returns {Promise<Array<CitationChange>>}
      */
     async #getChanges(entries, bOverwriteManualEdits, options) {
@@ -819,8 +824,11 @@ class CitationService {
         const formattedById = this.#formatter.formatAll();
 
         for (let i = entries.length - 1; i >= 0; i--) {
-            let bHasChanges = !!(options && options.bChangePosition);
             const { citation, cslCitation } = entries[i];
+            const bInOtherNotes =
+                !!options && !!options.notesStyle && !!citation.notesStyle &&
+                citation.notesStyle !== options.notesStyle;
+            let bHasChanges = bInOtherNotes || !!(options && options.bChangePosition);
 
             const htmlCitation = formattedById.get(cslCitation.citationID);
             if (htmlCitation === undefined) {
@@ -859,7 +867,8 @@ class CitationService {
                     bHasChanges = true;
                 }
                 const bSameText = newContent === oldContentInDoc;
-                html = bSameText && options && options.keepFormatting ? null : htmlCitation;
+                const bKeepFormatting = !!(options && options.keepFormatting) && !bInOtherNotes;
+                html = bSameText && bKeepFormatting ? null : htmlCitation;
                 this.#document.recordText(cslCitation, newContent, oldContentInCit);
             }
 

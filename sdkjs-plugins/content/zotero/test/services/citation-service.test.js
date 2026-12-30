@@ -361,6 +361,27 @@ describe("note styles", () => {
         expect(citationOf(doc.written.find((field) => field.FieldId === "5")).properties.noteIndex).toBe(4);
     });
 
+    it.each([undefined, { keepFormatting: true }])("moves citations found in notes of the other kind, whose text stays the same: %o", async (options) => {
+        const { service, doc } = makeService({
+            styleId: "supra-test",
+            format: "note",
+            fields: [citationField("1", "c1", [alpha]), citationField("2", "c2", [beta])],
+            noteNumbers: [1, 2],
+        });
+        await service.updateCslItemsInNotes("footnotes");
+        doc.fields = doc.written.reverse();
+        doc.written = [];
+
+        doc.notesStyle = "footnotes";
+        await service.updateCslItemsInNotes("footnotes", options);
+        expect(doc.written).toEqual([]);
+
+        doc.notesStyle = "endnotes";
+        await service.updateCslItemsInNotes("footnotes", options);
+        expect(doc.written.map((field) => field.Content).sort()).toEqual(doc.fields.map((field) => field.Content).sort());
+        expect(window.__shownWindows).toEqual([]);
+    });
+
     it("records citations taken out of their notes as in no note", async () => {
         // Switched to an in-text style: the number of the note they were in
         // stayed in their data.

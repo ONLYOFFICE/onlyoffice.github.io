@@ -51,6 +51,8 @@
  * @property {string} text - its text in the document
  * @property {number | null} noteIndex - the number of the note it is in, 0
  *  for one in the text; null when the document cannot tell
+ * @property {NoteStyle} [notesStyle] - the notes it was found in; left out
+ *  for one in the text and where the document does not tell
  * @property {boolean} legacy - written by an old version of the plugin, in
  *  a format of its own
  */
@@ -104,8 +106,10 @@ class CitationDocument {
 
     /**
      * The citations of the document, in document order, and its bibliography.
-     * @param {NoteStyle | null} [notesStyle] - where the citations of a note
-     *  style sit: their text is then read from those notes
+     * @param {NoteStyle | null} [notesStyle] - where the settings put the
+     *  citations, null for the text: a document that keeps them in notes
+     *  reads their text there. Left out, their text is not needed, and the
+     *  cursor stays where it is
      * @returns {Promise<{citations: Array<DocCitation>, bibliography: DocBibliography | null}>}
      */
     readCitations(notesStyle) {
