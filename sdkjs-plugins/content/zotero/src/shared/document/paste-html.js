@@ -47,7 +47,7 @@ import { changeDocument } from "./pending-changes";
  */
 async function pasteHtml(html, options) {
     const fontFamily = await readFontFamily();
-    const fontHtml = applyFontToHtml(html, fontFamily);
+    const fontHtml = applyFontToHtml(replaceSupAndSub(html), fontFamily);
     /** @type {any} */
     const args = options ? [fontHtml, options] : [fontHtml];
     await changeDocument("PasteHtml", args);
@@ -116,6 +116,24 @@ function applyFontToHtml(html, fontFamily) {
             node.replaceWith(span);
             span.appendChild(node);
         }
+    });
+    return container.innerHTML;
+}
+
+/**
+ * Replaces <sup> and <sub> with spans placed the same way: a browser shows
+ * the tags smaller, and the editor writes that size into the text.
+ * @param {string} html
+ * @returns {string}
+ */
+function replaceSupAndSub(html) {
+    const container = document.createElement("div");
+    container.innerHTML = html;
+    container.querySelectorAll("sup, sub").forEach(function (element) {
+        const span = document.createElement("span");
+        span.style.verticalAlign = element.nodeName === "SUP" ? "super" : "sub";
+        while (element.firstChild) span.appendChild(element.firstChild);
+        element.replaceWith(span);
     });
     return container.innerHTML;
 }

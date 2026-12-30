@@ -89,6 +89,14 @@ describe("pasteHtml", () => {
         expect(pasted[0][1]).toContain("Calibri");
     });
 
+    it("pastes superscript and subscript without the tags that a browser shows smaller", async () => {
+        const pasted = useDocument({});
+        await pasteHtml("H<sub>2</sub>O<sup><i>1</i>,2</sup>");
+        expect(pasted[0][1]).toBe(
+            'H<span style="vertical-align: sub;">2</span>O<span style="vertical-align: super;"><i>1</i>,2</span>',
+        );
+    });
+
     it("pastes the HTML unchanged when no font is found", async () => {
         const pasted = useDocument({});
         await pasteHtml("<p>Entry</p>");
