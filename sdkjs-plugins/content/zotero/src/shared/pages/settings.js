@@ -118,6 +118,7 @@ function SettingsPage(router, displayNoneClass, options) {
     /** @type {Array<SettingsSection>} */
     this._sections = options.sections || [];
     this._hasUnsavedChanges = false;
+    this._isLocked = false;
     this._linkCitationsKey = options.linkCitationsKey;
 
     this._saveBtn = new Button("saveSettingsBtn", {
@@ -702,6 +703,17 @@ SettingsPage.prototype.closeIfUnchanged = function () {
     if (!this._hasUnsavedChanges) this._hide();
 };
 
+/** Keeps "Done" off, whatever is changed on the page, until it is unlocked. */
+SettingsPage.prototype.lock = function () {
+    this._isLocked = true;
+    this._saveBtn.disable();
+};
+
+SettingsPage.prototype.unlock = function () {
+    this._isLocked = false;
+    if (this._hasUnsavedChanges) this._saveBtn.enable();
+};
+
 SettingsPage.prototype.show = function () {
     this._stateSettings = {
         language: this._localesManager.getLastUsedLanguage(),
@@ -799,7 +811,7 @@ SettingsPage.prototype._addStylesToList = function (stylesInfo) {
 
 SettingsPage.prototype._somethingWasChanged = function () {
     this._hasUnsavedChanges = true;
-    this._saveBtn.enable();
+    if (!this._isLocked) this._saveBtn.enable();
 };
 
 /**
@@ -1093,7 +1105,7 @@ SettingsPage.prototype._showLoader = function () {
 };
 SettingsPage.prototype._hideLoader = function () {
     this._cancelBtn.enable();
-    this._saveBtn.enable();
+    if (!this._isLocked) this._saveBtn.enable();
     // The list of styles enables it itself once it is there.
     if (!this._isLoadingStyles) {
         this._styleSelect.enable();

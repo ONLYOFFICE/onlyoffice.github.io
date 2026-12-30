@@ -11,6 +11,8 @@ import { CslHtmlParser } from "../services/csl-html-parser";
 class AdditionalWindow {
     /** @type {PluginWindow | null} */
     #window;
+    /** Answers whoever waits for the window as its close button does. */
+    #answerAsClosed = () => {};
     #defaultButtonFn;
     #defaultThemeChangedFn;
     #defaultTranslateFn;
@@ -61,6 +63,7 @@ class AdditionalWindow {
         this.#window.show(variation);
 
         return new Promise((resolve, reject) => {
+            this.#answerAsClosed = () => resolve(false);
             window.Asc.plugin.button = (buttonId, windowId) => {
                 if (buttonId === 0) {
                     resolve(true);
@@ -134,6 +137,7 @@ class AdditionalWindow {
         this.#window.show(variation);
 
         return new Promise((resolve, reject) => {
+            this.#answerAsClosed = () => resolve({ saved: false, data: null });
             window.Asc.plugin.button = async (buttonId, windowId) => {
                 const element = await new Promise(resolve => {
                     if (!this.#window) {
@@ -188,6 +192,7 @@ class AdditionalWindow {
         this.#window.show(variation);
 
         return new Promise((resolve, reject) => {
+            this.#answerAsClosed = () => resolve(false);
             window.Asc.plugin.button = (buttonId, windowId) => {
                 if (buttonId === 0) {
                     resolve(true);
@@ -248,6 +253,8 @@ class AdditionalWindow {
             this.#window.close();
             this.#window = null;
         }
+        // Another window may take the place of one not answered yet.
+        this.#answerAsClosed();
         window.Asc.plugin.button = this.#defaultButtonFn;
         window.Asc.plugin.onThemeChanged = this.#defaultThemeChangedFn;
     }

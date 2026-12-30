@@ -124,6 +124,27 @@ describe.each(["zotero", "mendeley"])("SettingsPage in the %s layout", (plugin) 
         expect(router.openMain).toHaveBeenCalledTimes(1);
     });
 
+    it("does not save while it is locked", async () => {
+        const SettingsPage = await loadPage(plugin);
+        const section = fakeSection();
+        const page = new SettingsPage(fakeRouter(), "display-none", { ...KEYS, sections: [section] });
+        page._addEventListeners();
+        const isDoneOff = () => button("saveSettingsBtn").hasAttribute("disabled");
+        page.show();
+
+        page.lock();
+        section.toggle();
+        page._hideLoader();
+        expect(isDoneOff()).toBe(true);
+        page.unlock();
+        expect(isDoneOff()).toBe(false);
+
+        page.show();
+        page.lock();
+        page.unlock();
+        expect(isDoneOff()).toBe(true);
+    });
+
     it("links the citations only once the user turns it on", async () => {
         localStorage.removeItem("testLinkCitations");
         const SettingsPage = await loadPage(plugin);

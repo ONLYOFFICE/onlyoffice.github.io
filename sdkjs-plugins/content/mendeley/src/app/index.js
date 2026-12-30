@@ -881,6 +881,8 @@ const DESKTOP_SIGN_IN_ENABLED = true;
         insertBibBtn.disable();
         refreshBtn.disable();
         insertLinkBtn.lock();
+        openSettingsBtn.disable();
+        settings.lock();
 
         const editorVersion = window.Asc.scope.editorVersion;
         if (editorVersion && editorVersion < 9004000) {
@@ -910,6 +912,8 @@ const DESKTOP_SIGN_IN_ENABLED = true;
         insertBibBtn.enable();
         refreshBtn.enable();
         insertLinkBtn.unlock();
+        openSettingsBtn.enable();
+        settings.unlock();
         
         const editorVersion = window.Asc.scope.editorVersion;
         if (editorVersion && editorVersion < 9004000) {
