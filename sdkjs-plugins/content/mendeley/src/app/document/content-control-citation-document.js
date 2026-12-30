@@ -36,6 +36,7 @@
 
 import { CitationDocument } from "@shared/document/citation-document";
 import { CitationLinks } from "@shared/document/citation-links";
+import { CslHtmlParser } from "@shared/services/csl-html-parser";
 import { CitationDocService } from "../services/citation-doc-service";
 
 /** @typedef {import("@shared/document/citation-document").DocCitation} DocCitation */
@@ -162,7 +163,9 @@ class ContentControlCitationDocument extends CitationDocument {
      * @param {NoteStyle | null} notesStyle
      */
     async insertCitation(html, data, notesStyle) {
-        const id = await this.#controls.addCitation(html, encodeTag(data), notesStyle);
+        // citeproc does not escape the quotes of a style, which may have come with the document.
+        const safeHtml = CslHtmlParser.purifyHtml(html);
+        const id = await this.#controls.addCitation(safeHtml, encodeTag(data), notesStyle);
         // In a note of the user's as well: the rest is to be updated in notes.
         return { id: id || null, inNote: !!notesStyle };
     }
@@ -344,7 +347,7 @@ class ContentControlCitationDocument extends CitationDocument {
     #toControl(change) {
         return Object.assign({}, this.#raw(change.citation), {
             Tag: encodeTag(change.data),
-            PlaceHolderText: change.html === null ? "" : change.html,
+            PlaceHolderText: change.html === null ? "" : CslHtmlParser.purifyHtml(change.html),
         });
     }
 

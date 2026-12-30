@@ -158,6 +158,29 @@ describe("ContentControlCitationDocument tags", () => {
     });
 });
 
+describe("a citation of a style with a tag in its quotes", () => {
+    const HTML = "(<img src=x onerror=alert(1)><i>Book</i>, 2020)";
+
+    it("is inserted without the tag", async () => {
+        const fake = new FakeControls();
+
+        await documentOf(fake).insertCitation(HTML, DATA, null);
+
+        expect(fake.controls.map((c) => c.PlaceHolderText)).toEqual(["(<i>Book</i>, 2020)"]);
+    });
+
+    it("is updated without the tag", async () => {
+        const fake = new FakeControls();
+        fake.controls = [{ InternalId: "1_1", Tag: TAG, PlaceHolderText: "(Book, 2020)" }];
+        const doc = documentOf(fake);
+        const [read] = (await doc.readCitations()).citations;
+
+        await doc.updateCitations([{ citation: read, data: DATA, html: HTML }]);
+
+        expect(fake.controls.map((c) => c.PlaceHolderText)).toEqual(["(<i>Book</i>, 2020)"]);
+    });
+});
+
 describe("the text of the citations in notes", () => {
     it.each(["footnotes", "endnotes", null])("is looked for in both kinds without settings of the document: %s", async (notesStyle) => {
         const fake = new FakeControls();

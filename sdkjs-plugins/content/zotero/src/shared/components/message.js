@@ -130,15 +130,17 @@ Message.prototype = {
             }
         }
 
-        messageEl.innerHTML =
-            '<div class="message-content">' +
-            '<span class="message-title">' +
-            title +
-            "</span>" +
-            '<span class="message-text">' +
-            text +
-            "</span>" +
-            "</div>";
+        const titleEl = document.createElement("span");
+        titleEl.className = "message-title";
+        titleEl.textContent = title;
+        const textEl = document.createElement("span");
+        textEl.className = "message-text";
+        textEl.textContent = text;
+        const content = document.createElement("div");
+        content.className = "message-content";
+        content.appendChild(titleEl);
+        content.appendChild(textEl);
+        messageEl.appendChild(content);
 
         if (this._options.closeButton) {
             var closeBtn = document.createElement("button");
