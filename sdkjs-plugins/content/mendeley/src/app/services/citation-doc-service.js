@@ -42,9 +42,11 @@ import { CslHtmlParser } from "@shared/services/csl-html-parser";
 import { isInNote } from "@shared/document/is-in-note";
 import { pasteHtml } from "@shared/document/paste-html";
 import { changeDocument } from "@shared/document/pending-changes";
+import { findLostReferences } from "@shared/document/lost-references";
 
 /** @typedef {import("@onlyoffice/doceditor-plugin-types/word").Word.ApiHyperlink} ApiHyperlink */
 /** @typedef {import("@onlyoffice/doceditor-plugin-types/word").Word.ApiParagraph} ApiParagraph */
+/** @typedef {import("@shared/document/lost-references").LostReference} LostReference */
 
 class CitationDocService {
     #citPrefix;
@@ -224,7 +226,9 @@ class CitationDocService {
      * @returns {Promise<Array<any>>}
      */
     async getFootnotesControls(controlInternalIds, notesStyle) {
+        const lostReferences = await findLostReferences();
         return new Promise((resolve) => {
+            Asc.scope.lostReferences = lostReferences;
             Asc.scope.notesStyle = notesStyle;
             Asc.scope.controlInternalIds = controlInternalIds;
             window.Asc.plugin.callCommand(
@@ -245,11 +249,11 @@ class CitationDocService {
                         if (!note) {
                             continue;
                         }
-                        const reference = note.SelectNoteReference();
-                        if (!reference) continue;
-                        const control = doc.GetCurrentContentControl();
-                        if (!control) continue;
-                        const controlInternalId = control.GetInternalId();
+                        /** @type {LostReference | undefined} */
+                        const lost = Asc.scope.lostReferences[note.GetInternalId()];
+                        if (!lost && !note.SelectNoteReference()) continue;
+                        const control = lost ? null : doc.GetCurrentContentControl();
+                        const controlInternalId = lost ? lost.control : control && control.GetInternalId();
                         const index = Asc.scope.controlInternalIds.indexOf(controlInternalId);
                         if (index !== -1) {
                             controlsNotesText[index] = note.GetText().trim();
@@ -269,8 +273,10 @@ class CitationDocService {
      * @returns {Promise<Object<string, string>>} their internal ids by the
      *  control's
      */
-    getNoteParagraphIds() {
+    async getNoteParagraphIds() {
+        const lostReferences = await findLostReferences();
         return new Promise((resolve) => {
+            Asc.scope.lostReferences = lostReferences;
             Asc.plugin.callCommand(
                 () => {
                     /** @type {Object<string, string>} */
@@ -281,9 +287,13 @@ class CitationDocService {
                         .forEach((paragraph) => {
                             paragraph.Select();
                             const note = doc.GetCurrentFootEndnote();
-                            if (!note || !note.SelectNoteReference()) return;
-                            const control = doc.GetCurrentContentControl();
-                            if (control) ids[control.GetInternalId()] = paragraph.GetInternalId();
+                            if (!note) return;
+                            /** @type {LostReference | undefined} */
+                            const lost = Asc.scope.lostReferences[note.GetInternalId()];
+                            if (!lost && !note.SelectNoteReference()) return;
+                            const control = lost ? null : doc.GetCurrentContentControl();
+                            const controlId = lost ? lost.control : control && control.GetInternalId();
+                            if (controlId) ids[controlId] = paragraph.GetInternalId();
                         });
                     return ids;
                 },

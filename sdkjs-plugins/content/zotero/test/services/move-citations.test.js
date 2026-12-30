@@ -50,6 +50,8 @@ function openDocument(body) {
         /** Called once, before the command that moves the fields. */
         beforeMoving: () => {},
         isTracked: false,
+        /** The notes that cannot select their references, as after copying. @type {Array<Note>} */
+        lost: [],
         /** Where there can be no note. @type {Paragraph | null} */
         header: null,
         /** What each paragraph reads, with its notes after it. */
@@ -119,7 +121,20 @@ function openDocument(body) {
             Select: () => /** @type {Run} */ (paragraph.elements[0]).MoveCursorToPos(0),
         }));
 
+    /** The run of a reference, as it is found in the text. @param {Note} note */
+    const findable = ({ reference, paragraph }) => {
+        const getRange = Run.prototype.GetRange;
+        reference.ToJSON = () => JSON.stringify({ content: [{ type: "footnoteRef", footnote: paragraph.id }] });
+        reference.GetRange = (start, end) => Object.assign(getRange.call(reference, start, start && end), {
+            Select: () => { selected = { from: reference, to: reference }; },
+        });
+    };
+
     const doc = {
+        GetAllParagraphs: () => {
+            opened.lost.forEach(findable);
+            return body;
+        },
         GetPageCount: () => 1,
         IsTrackRevisions: () => opened.isTracked,
         GetCurrentRun: currentRun,
@@ -129,6 +144,7 @@ function openDocument(body) {
             return note && Object.assign(note, {
                 GetInternalId: () => note.paragraph.id,
                 SelectNoteReference: () => {
+                    if (opened.lost.includes(note)) return false;
                     selected = { from: note.reference, to: note.reference };
                     return true;
                 },
@@ -411,6 +427,73 @@ describe("citations moved to notes of the other kind", () => {
 
         expect(opened.lines).toEqual(["Words {endnotes} and {endnotes}", "[Italic]Alpha", "Beta"]);
         expect(notesOf(paragraph)[0]).toBe(note);
+    });
+});
+
+// As after the text with the notes is copied, in the editors before 10.1.
+describe("citations in notes that lost their references", () => {
+    /** @param {(note: Note) => boolean} isLost */
+    const withNotes = (isLost) => {
+        const paragraph = new Paragraph(["", "Words ", "", " and ", "", "."]);
+        const notes = [
+            addNote(paragraph, 2, "footnotes", fieldOf("A", "Alpha")),
+            addNote(paragraph, 4, "footnotes", fieldOf("B", "Beta")),
+        ];
+        const opened = openDocument([paragraph]);
+        opened.lost = notes.filter(isLost);
+        return { opened, notes, paragraph };
+    };
+
+    it("are moved to notes of the other kind", async () => {
+        const { opened } = withNotes(() => true);
+
+        await service().convertNotesStyle(citations({ A: "Alpha", B: "Beta" }), "endnotes");
+
+        expect(opened.lines).toEqual(["Words {endnotes} and {endnotes}.", "Alpha", "Beta"]);
+        expect(opened.fields).toEqual(["A", "B"]);
+        expect(opened.changes).toBe(1);
+        expect(opened.made).toEqual([]);
+    });
+
+    it("are moved to the text", async () => {
+        const { opened } = withNotes(() => true);
+
+        await service().convertNotesToText(citations({ A: "[1]", B: "[2]" }));
+
+        expect(opened.lines).toEqual(["Words [1] and [2]."]);
+        expect(opened.fields).toEqual(["A", "B"]);
+    });
+
+    it("are made anew where they cannot be moved", async () => {
+        const { opened } = withNotes(() => true);
+        opened.isTracked = true;
+
+        await service().convertNotesToText(citations({ A: "[1]", B: "[2]" }));
+
+        expect(opened.lines).toEqual(["Words [1] and [2]."]);
+        expect(opened.made).toEqual(["A", "B"]);
+    });
+
+    it("are made anew when the text of the references changes meanwhile", async () => {
+        const { opened, paragraph } = withNotes(() => true);
+        opened.beforeMoving = () => paragraph.AddElement(new Run({ text: "New " }), 0);
+
+        await service().convertNotesToText(citations({ A: "[1]", B: "[2]" }));
+
+        expect(opened.lines).toEqual(["New Words [1] and [2]."]);
+        expect(opened.made).toEqual(["A", "B"]);
+    });
+
+    it("are numbered by the text, also when only one is lost", async () => {
+        vi.spyOn(CursorService, "getSelection").mockResolvedValue(null);
+        const { opened, notes, paragraph } = withNotes(() => true);
+        // Made last, and listed so by the editor.
+        const first = addNote(paragraph, 0, "footnotes", fieldOf("C", "Gamma"));
+        for (const lost of [[first], notes, [first, ...notes]]) {
+            opened.lost = lost;
+
+            expect(await service().getNoteNumbers(citations({ A: "Alpha", B: "Beta", C: "Gamma" }))).toEqual([2, 3, 1]);
+        }
     });
 });
 

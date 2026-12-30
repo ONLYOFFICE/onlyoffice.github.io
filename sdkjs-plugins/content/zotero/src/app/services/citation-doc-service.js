@@ -42,12 +42,14 @@ import { CslHtmlParser } from "@shared/services/csl-html-parser";
 import { isInNote } from "@shared/document/is-in-note";
 import { pasteHtml } from "@shared/document/paste-html";
 import { changeDocument } from "@shared/document/pending-changes";
+import { findLostReferences, selectLostReference } from "@shared/document/lost-references";
 import { CslDocFormatter } from "./csl-doc-formatter";
 import { mayBeInNotes } from "@shared/csl/citation/note-numbers";
 import { CursorService } from "@shared/services/cursor-service";
 
 /** @typedef {import("@onlyoffice/doceditor-plugin-types/word").Word.ApiParagraph} ApiParagraph */
 /** @typedef {import("@onlyoffice/doceditor-plugin-types/word").Word.ApiRun} ApiRun */
+/** @typedef {import("@shared/document/lost-references").LostReference} LostReference */
 /** @typedef {import("./csl-doc-formatter").TextPlace} TextPlace */
 /** @typedef {import("./csl-doc-formatter").FormattedPart} FormattedPart */
 /** @typedef {import("@onlyoffice/doceditor-plugin-types/word").Word.ApiHyperlink} ApiHyperlink */
@@ -350,10 +352,14 @@ class CitationDocService {
      * way.
      * @returns {Promise<Map<string, number>>}
      */
-    #getNumbersOfNotes() {
+    async #getNumbersOfNotes() {
+        const lostReferences = await findLostReferences();
         return new Promise((resolve) => {
+            Asc.scope.lostReferences = lostReferences;
             Asc.plugin.callCommand(
                 () => {
+                    /** @type {Object<string, LostReference>} */
+                    const lostReferences = Asc.scope.lostReferences;
                     const doc = Api.GetDocument();
 
                     /**
@@ -366,12 +372,12 @@ class CitationDocService {
                             .map(function (first) {
                                 first.Select();
                                 const note = doc.GetCurrentFootEndnote();
+                                const id = note ? note.GetInternalId() : "";
+                                const lost = lostReferences[id];
+                                if (lost) return { id: id, position: lost.position };
                                 const reference =
                                     note && note.SelectNoteReference() ? doc.GetRangeBySelect() : null;
-                                return {
-                                    id: note ? note.GetInternalId() : "",
-                                    position: reference ? reference.GetStartPos() : Infinity,
-                                };
+                                return { id: id, position: reference ? reference.GetStartPos() : Infinity };
                             })
                             .sort(function (a, b) {
                                 return a.position < b.position ? -1 : a.position > b.position ? 1 : 0;
@@ -1009,11 +1015,14 @@ class CitationDocService {
      *  as it is when its paragraph has changed since its runs were found, by
      *  the user or a co-author, or when it cannot have a note
      */
-    #moveFields(fields, notesStyle) {
+    async #moveFields(fields, notesStyle) {
+        const areInNotes = fields.map(({ noteStyle }) => !!noteStyle);
+        const lostReferences = areInNotes.indexOf(true) !== -1 ? await findLostReferences() : {};
         return new Promise(function (resolve) {
+            Asc.scope.lostReferences = lostReferences;
             Asc.scope.places = fields.map(({ runs }) => runs);
             Asc.scope.parts = fields.map(({ formatting }) => CslDocFormatter.divideIntoParts(formatting));
-            Asc.scope.areInNotes = fields.map(({ noteStyle }) => !!noteStyle);
+            Asc.scope.areInNotes = areInNotes;
             Asc.scope.notesStyle = notesStyle;
             Asc.plugin.callCommand(
                 () => {
@@ -1025,6 +1034,8 @@ class CitationDocService {
                     const areInNotes = Asc.scope.areInNotes;
                     /** @type {NoteStyle | null} */
                     const notesStyle = Asc.scope.notesStyle;
+                    /** @type {Object<string, LostReference>} */
+                    const lostReferences = Asc.scope.lostReferences;
                     const doc = Api.GetDocument();
 
                     /**
@@ -1044,13 +1055,46 @@ class CitationDocService {
                     }
 
                     /**
+                     * @param {string} noteId
+                     * @returns {ApiRun | null} null if the reference is not
+                     *  there any more
+                     */
+                    function findLostRun(noteId) {
+                        const { paragraph, path, index } = lostReferences[noteId];
+                        try {
+                            const run = path.reduce(function (holder, position) {
+                                return holder.GetElement(position);
+                            }, /** @type {any} */ (Api.GetByInternalId(paragraph)));
+                            return JSON.parse(run.ToJSON()).content[index].footnote === noteId ? run : null;
+                        } catch (error) {
+                            // Something else is at its place.
+                            return null;
+                        }
+                    }
+
+                    /**
+                     * @param {any} note
+                     * @returns {boolean}
+                     */
+                    function selectReference(note) {
+                        const id = note.GetInternalId();
+                        const lostRun = lostRuns[id];
+                        if (!lostRun) return note.SelectNoteReference();
+                        const { index } = lostReferences[id];
+                        // In 9.4 the range alone leaves the cursor in the note.
+                        lostRun.MoveCursorToPos(index);
+                        /** @type {any} */ (lostRun.GetRange(index, index + 1)).Select();
+                        return true;
+                    }
+
+                    /**
                      * The run of the reference to the note the cursor is in.
                      * @returns {{paragraph: ApiParagraph, position: number, run: ApiRun} | null}
                      *  null if it is not a run of its own
                      */
                     function findReference() {
                         const note = doc.GetCurrentFootEndnote();
-                        const selection = note && note.SelectNoteReference() ? doc.GetRangeBySelect() : null;
+                        const selection = note && selectReference(note) ? doc.GetRangeBySelect() : null;
                         const paragraph = doc.GetCurrentParagraph();
                         if (!selection || !paragraph) return null;
                         const start = selection.GetStartPos();
@@ -1195,6 +1239,11 @@ class CitationDocService {
                     // All before any is moved: with each change of a paragraph
                     // the editor removes its empty runs, which moves the rest.
                     const fields = places.map(findRuns);
+                    /** @type {Object<string, ApiRun | null>} */
+                    const lostRuns = {};
+                    Object.keys(lostReferences).forEach(function (noteId) {
+                        lostRuns[noteId] = findLostRun(noteId);
+                    });
 
                     // What the references of the citations in the text will be
                     // put into, with a text for the same reason.
@@ -1568,26 +1617,23 @@ class CitationDocService {
         });
     }
 
-    /**
-     * @returns {Promise<boolean>}
-     */
-    #selectFieldReference() {
-        return new Promise(function (resolve) {
+    /** @returns {Promise<void>} */
+    async #selectFieldReference() {
+        const lostNote = await new Promise(function (resolve) {
             const isCalc = true;
             const isClose = false;
             Asc.plugin.callCommand(
                 () => {
                     const doc = Api.GetDocument();
                     const note = doc.GetCurrentFootEndnote();
-                    if (!note) return;
-                    const reference = note.SelectNoteReference();
-                    if (!reference) return;
+                    return note && !note.SelectNoteReference() ? note.GetInternalId() : null;
                 },
                 isClose,
                 isCalc,
-                () => resolve(true),
+                resolve,
             );
         });
+        if (lostNote) await selectLostReference(lostNote);
     }
 
     #removeSuperscript() {

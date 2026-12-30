@@ -85,3 +85,61 @@ describe("a citation in a note of the user", () => {
         expect(ops).toEqual(["new: addNote", "new: paste (Evans)"]);
     });
 });
+
+// As after the text with the notes is copied, in the editors before 10.1.
+describe("a note that lost its reference", () => {
+    afterEach(() => {
+        delete (/** @type {any} */ (globalThis).Api);
+    });
+
+    /** @param {string} lost - the note that does not select its reference */
+    function openDocument(lost) {
+        const notes = ["one", "two"];
+        /** @type {string} */
+        let current;
+        let isInText = false;
+        const run = (/** @type {string} */ note) => ({
+            GetClassType: () => "run",
+            GetText: () => "",
+            GetTextPr: () => ({ GetVertAlign: () => "superscript", GetStyle: () => null }),
+            ToJSON: () => JSON.stringify({ content: [{ type: "footnoteRef", footnote: note }] }),
+            GetRange: () => ({ GetStartPos: () => 1 }),
+        });
+        const doc = {
+            GetFootnotesFirstParagraphs: () => notes.map((note) => ({
+                GetInternalId: () => "paragraph of " + note,
+                Select: () => ((current = note), (isInText = false)),
+            })),
+            GetEndNotesFirstParagraphs: () => [],
+            GetCurrentFootEndnote: () => ({
+                GetInternalId: () => current,
+                GetText: () => " text of " + current,
+                SelectNoteReference: () => (isInText = current !== lost),
+            }),
+            GetCurrentContentControl: () => (isInText ? { GetInternalId: () => "control of " + current } : null),
+            GetAllParagraphs: () => [{
+                GetInternalId: () => "line",
+                GetElementsCount: () => notes.length,
+                GetElement: (/** @type {number} */ index) => ({
+                    GetClassType: () => "inlineLvlSdt",
+                    GetInternalId: () => "control of " + notes[index],
+                    GetElementsCount: () => 1,
+                    GetElement: () => run(notes[index]),
+                }),
+            }],
+        };
+        /** @type {any} */ (globalThis).Api = { GetDocument: () => doc };
+        window.Asc.plugin.callCommand = /** @type {any} */ (
+            (/** @type {Function} */ fn, /** @type {any} */ c, /** @type {any} */ r, /** @type {Function} */ callback) => callback(fn())
+        );
+    }
+
+    it.each(["none", "one", "two"])("still gives its text and paragraph to its control: %s", async (lost) => {
+        openDocument(lost);
+
+        expect(await service().getFootnotesControls(["control of two", "control of one"], "footnotes"))
+            .toEqual(["text of two", "text of one"]);
+        expect(await service().getNoteParagraphIds())
+            .toEqual({ "control of one": "paragraph of one", "control of two": "paragraph of two" });
+    });
+});
