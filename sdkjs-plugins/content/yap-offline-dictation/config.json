@@ -1,0 +1,73 @@
+{
+  "name": "Yap Offline Dictation",
+  "nameLocale": {
+    "de": "Yap Offline-Diktat",
+    "fr": "Yap Dictée Hors Ligne",
+    "es": "Yap Dictado Sin Conexión",
+    "nl": "Yap Offline Dicteren",
+    "it": "Yap Dettatura Offline",
+    "pt-BR": "Yap Ditado Offline"
+  },
+  "offered": "Yap (O-mega Enterprise, Inc.)",
+  "guid": "asc.{9E4A7C1D-3B82-4F5E-B61C-7A92D4E10F5A}",
+  "mediaAccess": ["microphone"],
+  "version": "1.0.0",
+  "variations": [
+    {
+      "description": "100% offline voice dictation and local audio transcription inside ONLYOFFICE. Zero cloud uploads, Custom Words, and Airplane Mode verified privacy.",
+      "descriptionLocale": {
+        "de": "100% lokales Offline-Diktat und Audio-Transkription direkt in ONLYOFFICE. Kein Cloud-Upload, eigene Fachbegriffe, DSGVO-freundlich.",
+        "fr": "Dictée vocale 100% hors ligne et transcription audio locale dans ONLYOFFICE. Aucun envoi vers le cloud, vocabulaire personnalisé.",
+        "es": "Dictado por voz 100% sin conexión y transcripción de audio local en ONLYOFFICE. Sin subidas a la nube y diccionario personalizado.",
+        "nl": "100% offline dicteren en lokale audiotranscriptie in ONLYOFFICE. Geen cloud-uploads, eigen woordenlijst en privacy-first.",
+        "it": "Dettatura vocale 100% offline e trascrizione audio locale in ONLYOFFICE. Nessun caricamento nel cloud, dizionario personalizzato.",
+        "pt-BR": "Ditado por voz 100% offline e transcrição local de áudio no ONLYOFFICE. Sem envio para a nuvem, dicionário personalizado."
+      },
+      "url": "index.html",
+      "icons": ["resources/light/icon.png", "resources/light/icon@2x.png"],
+      "icons2": [
+        {
+          "style": "light",
+          "100%": { "normal": "resources/light/icon.png" },
+          "125%": { "normal": "resources/light/icon@1.25x.png" },
+          "150%": { "normal": "resources/light/icon@1.5x.png" },
+          "175%": { "normal": "resources/light/icon@1.75x.png" },
+          "200%": { "normal": "resources/light/icon@2x.png" }
+        },
+        {
+          "style": "dark",
+          "100%": { "normal": "resources/dark/icon.png" },
+          "125%": { "normal": "resources/dark/icon@1.25x.png" },
+          "150%": { "normal": "resources/dark/icon@1.5x.png" },
+          "175%": { "normal": "resources/dark/icon@1.75x.png" },
+          "200%": { "normal": "resources/dark/icon@2x.png" }
+        }
+      ],
+      "isViewer": false,
+      "EditorsSupport": ["word", "cell", "slide"],
+      "isVisual": true,
+      "isModal": false,
+      "isInsideMode": true,
+      "initDataType": "none",
+      "initData": "",
+      "isUpdateOleOnResize": false,
+      "buttons": [],
+      "size": [320, 560],
+      "store": {
+        "background": {
+          "light": "#F5F5F5",
+          "dark": "#2E2E2E"
+        },
+        "screenshots": [
+          "resources/store/screenshots/screen_1.png",
+          "resources/store/screenshots/screen_2.png"
+        ],
+        "icons": {
+          "light": "resources/store/icons",
+          "dark": "resources/store/icons"
+        },
+        "categories": ["work"]
+      }
+    }
+  ]
+}

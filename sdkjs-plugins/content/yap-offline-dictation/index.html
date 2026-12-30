@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Yap Offline Dictation</title>
+  <script type="text/javascript" src="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins.js"></script>
+  <script type="text/javascript" src="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins-ui.js"></script>
+  <link rel="stylesheet" href="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins.css" />
+  <link rel="stylesheet" href="resources/css/plugin_style.css" />
+</head>
+<body>
+  <main class="yap-panel">
+    <header class="yap-header">
+      <div class="yap-title-row">
+        <img src="resources/light/icon@2x.png" alt="Yap" width="24" height="24" class="yap-logo" />
+        <div>
+          <h1>Yap Offline Dictation</h1>
+          <p class="yap-sub">100% on-device speech recognition. Zero cloud uploads.</p>
+        </div>
+      </div>
+      <span id="yap-account-badge" class="yap-badge">Free local mode (30 min/file)</span>
+    </header>
+
+    <section class="yap-card">
+      <div class="yap-actions">
+        <button id="yap-record-btn" type="button" class="yap-btn yap-btn-primary">Start Dictation</button>
+        <button id="yap-file-btn" type="button" class="yap-btn yap-btn-secondary">Transcribe Audio File</button>
+        <input id="yap-file-input" type="file" accept="audio/*,video/*" hidden />
+      </div>
+
+      <div class="yap-grid">
+        <label class="yap-field">
+          <span>Language</span>
+          <select id="yap-language"></select>
+        </label>
+        <label class="yap-field">
+          <span>Local Model</span>
+          <select id="yap-tier">
+            <option value="tiny">Fast (~80 MB, quick load)</option>
+            <option value="base" selected>Balanced (~150 MB, recommended)</option>
+            <option value="best">Best (~300 MB, highest accuracy)</option>
+          </select>
+        </label>
+      </div>
+
+      <label class="yap-checkbox">
+        <input id="yap-timestamps" type="checkbox" />
+        <span>Include [mm:ss] timestamps for audio files</span>
+      </label>
+
+      <div id="yap-status" class="yap-status" role="status" aria-live="polite" data-state="idle">
+        Ready. Audio stays on your device (Airplane Mode verified).
+      </div>
+    </section>
+
+    <section class="yap-card">
+      <div class="yap-section-head">
+        <label for="yap-output">Transcript Buffer</label>
+        <button id="yap-paste-btn" type="button" class="yap-btn yap-btn-small">Insert Again</button>
+      </div>
+      <textarea id="yap-output" rows="5" placeholder="Your locally dictated text appears here and inserts straight at your ONLYOFFICE cursor."></textarea>
+    </section>
+
+    <details class="yap-card yap-details">
+      <summary>Custom Words &amp; Voice Templates</summary>
+      <label class="yap-field">
+        <span>Custom Words (Exact Spelling = spoken phrase)</span>
+        <textarea id="yap-words" rows="4"></textarea>
+      </label>
+      <label class="yap-field">
+        <span>Voice Templates (trigger =&gt; text)</span>
+        <textarea id="yap-templates" rows="3"></textarea>
+      </label>
+      <button id="yap-export-words-btn" type="button" class="yap-btn yap-btn-secondary">Export custom-words.json for Desktop</button>
+    </details>
+
+    <details class="yap-card yap-details">
+      <summary>Connect Yap Pro (4-Hour Files)</summary>
+      <p class="yap-help">Free mode includes unlimited live dictation and up to 30 minutes per audio file. Connect Yap Pro to unlock local transcription up to 4 hours per file.</p>
+      <div class="yap-row">
+        <input id="yap-email" type="email" placeholder="you@clinic.org" autocomplete="email" />
+        <button id="yap-send-code-btn" type="button" class="yap-btn yap-btn-secondary">Send Code</button>
+      </div>
+      <div class="yap-row">
+        <input id="yap-code" type="text" inputmode="numeric" placeholder="6-digit code" autocomplete="one-time-code" />
+        <button id="yap-verify-code-btn" type="button" class="yap-btn yap-btn-primary">Verify</button>
+      </div>
+    </details>
+
+    <footer class="yap-footer">
+      <p class="yap-footer-title">Use Yap everywhere on your computer:</p>
+      <ul class="yap-links">
+        <li><a id="yap-link-itch" href="https://yapdictation.itch.io/yap-offline-dictation" target="_blank" rel="noopener noreferrer">Download Mac &amp; Windows App + 2027 Starter Kit (itch.io)</a></li>
+        <li><a id="yap-link-firefox" href="https://addons.mozilla.org/en-US/firefox/addon/yap-voice-typing-dictation/" target="_blank" rel="noopener noreferrer">Yap Voice Typing for Firefox (Free)</a></li>
+        <li><a id="yap-link-pricing" href="https://yapapp.cc/pricing" target="_blank" rel="noopener noreferrer">Yap Pro ($49 first year or $99 Lifetime)</a></li>
+        <li><a id="yap-link-switch" href="https://yapapp.cc/switch" target="_blank" rel="noopener noreferrer">Switch from Dragon, Wispr Flow, or MacWhisper</a></li>
+      </ul>
+    </footer>
+  </main>
+
+  <script src="scripts/code.js"></script>
+</body>
+</html>
