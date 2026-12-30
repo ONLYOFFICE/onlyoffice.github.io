@@ -74,7 +74,7 @@ describe("a citation in a note of the user", () => {
 
         await service().addCitation("(Evans)", "tag", "footnotes");
 
-        expect(ops).toEqual(["new: paste (Evans)"]);
+        expect(ops).toEqual(["new: paste <span>(Evans)</span>"]);
     });
 
     it("gets a note when inserted into the text", async () => {
@@ -83,6 +83,35 @@ describe("a citation in a note of the user", () => {
         await service().addCitation("(Evans)", "tag", "footnotes");
 
         expect(ops).toEqual(["new: addNote", "new: paste (Evans)"]);
+    });
+});
+
+describe("a citation inserted into the text", () => {
+    afterEach(() => {
+        delete (/** @type {any} */ (globalThis).Api);
+    });
+
+    it("looks as the text, not as the placeholder of its control", async () => {
+        const ops = installEditor({});
+        const doc = /** @type {any} */ (globalThis).Api.GetDocument();
+        doc.GetRangeBySelect = () => {
+            const shade = doc.GetCurrentContentControl() ? 102 : 0;
+            return {
+                GetTextPr: () => ({
+                    GetFontFamily: () => null,
+                    GetFontSize: () => 24,
+                    GetBold: () => false,
+                    GetItalic: () => false,
+                    ToJSON: () => JSON.stringify({ color: { r: shade, g: shade, b: shade } }),
+                }),
+            };
+        };
+
+        await service().addCitation("(Evans)", "tag", null);
+
+        expect(ops).toHaveLength(1);
+        expect(ops[0]).toContain("color: rgb(0, 0, 0)");
+        expect(ops[0]).toContain("font-size: 12pt");
     });
 });
 

@@ -40,7 +40,7 @@
 
 import { CslHtmlParser } from "@shared/services/csl-html-parser";
 import { isInNote } from "@shared/document/is-in-note";
-import { pasteHtml } from "@shared/document/paste-html";
+import { applyFormatToHtml, pasteHtml, readTextFormat } from "@shared/document/paste-html";
 import { changeDocument } from "@shared/document/pending-changes";
 import { findLostReferences } from "@shared/document/lost-references";
 
@@ -90,6 +90,7 @@ class CitationDocService {
             Lock: 3, // can edit
             PlaceHolderText: "",
         };
+        const textFormat = await readTextFormat();
         await this.#addContentControl(control);
         const bAddNote = notesStyle &&
             ["footnotes", "endnotes"].indexOf(notesStyle) !== -1 &&
@@ -114,9 +115,10 @@ class CitationDocService {
         });
         if (bAddNote) {
             await this.#addNote(notesStyle);
+            await this.#pasteHtml(text);
+        } else {
+            await this.#pasteHtml(applyFormatToHtml(text, textFormat));
         }
-
-        await this.#pasteHtml(text);
         return internalId;
     }
 
