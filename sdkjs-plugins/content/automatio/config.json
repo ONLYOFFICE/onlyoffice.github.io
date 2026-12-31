@@ -1,0 +1,94 @@
+{
+	"name": "Automatio",
+	"offered": "Automatio",
+	"guid": "asc.{5843664D-D735-4D31-B1FE-CF0025B3DF72}",
+	"version": "1.0.0",
+	"minVersion": "8.2.0",
+	"variations": [
+		{
+			"description": "Ask an AI agent, search the web or read a page, and put the result in your document.",
+			"url": "index.html",
+			"icons": [
+				"resources/light/icon.png",
+				"resources/light/icon@2x.png"
+			],
+			"icons2": [
+				{
+					"theme": "flat",
+					"style": "light",
+					"100%": {
+						"normal": "resources/light/icon.png"
+					},
+					"125%": {
+						"normal": "resources/light/icon@1.25x.png"
+					},
+					"150%": {
+						"normal": "resources/light/icon@1.5x.png"
+					},
+					"175%": {
+						"normal": "resources/light/icon@1.75x.png"
+					},
+					"200%": {
+						"normal": "resources/light/icon@2x.png"
+					},
+					"default": {
+						"normal": "resources/light/icon.png"
+					}
+				},
+				{
+					"theme": "flatDark",
+					"style": "dark",
+					"100%": {
+						"normal": "resources/dark/icon.png"
+					},
+					"125%": {
+						"normal": "resources/dark/icon@1.25x.png"
+					},
+					"150%": {
+						"normal": "resources/dark/icon@1.5x.png"
+					},
+					"175%": {
+						"normal": "resources/dark/icon@1.75x.png"
+					},
+					"200%": {
+						"normal": "resources/dark/icon@2x.png"
+					},
+					"default": {
+						"normal": "resources/dark/icon.png"
+					}
+				}
+			],
+			"isViewer": false,
+			"EditorsSupport": [
+				"word",
+				"cell",
+				"slide"
+			],
+			"type": "panel",
+			"isVisual": true,
+			"isModal": false,
+			"isInsideMode": true,
+			"initDataType": "text",
+			"initOnSelectionChanged": true,
+			"buttons": [],
+			"store": {
+				"background": {
+					"light": "#F4F4F1",
+					"dark": "#1D1D1B"
+				},
+				"screenshots": [
+					"resources/store/screenshots/screen_1.png",
+					"resources/store/screenshots/screen_2.png"
+				],
+				"icons": {
+					"light": "resources/store/icons",
+					"dark": "resources/store/icons"
+				},
+				"categories": [
+					"work",
+					"specAbilities"
+				]
+			}
+		}
+	]
+}
