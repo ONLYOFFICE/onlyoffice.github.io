@@ -1,0 +1,122 @@
+/* The colours and the look of the controls come from the theme of the editor */
+body {
+	margin: 0;
+	padding: 14px 12px;
+	overflow-x: hidden;
+}
+
+form[hidden],
+form [hidden] {
+	display: none !important;
+}
+
+form > * {
+	box-sizing: border-box;
+	margin: 0 0 10px;
+}
+
+form p {
+	line-height: 1.45;
+}
+
+form p:empty {
+	margin: 0;
+}
+
+select.form-control,
+textarea.form-control,
+#api-key {
+	width: 100%;
+}
+
+textarea.form-control {
+	height: 84px;
+	padding: 6px;
+	font-family: inherit;
+	line-height: 1.4;
+	resize: vertical;
+}
+
+.title {
+	display: block;
+	margin-bottom: 5px;
+	font-weight: 700;
+}
+
+.marked:not([hidden]) {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	column-gap: 6px;
+}
+
+.marked span {
+	max-height: 2.9em;
+	overflow: hidden;
+	line-height: 1.45;
+}
+
+.buttons {
+	display: grid;
+	grid-auto-columns: 1fr;
+	grid-auto-flow: column;
+	gap: 6px;
+}
+
+.buttons button,
+.wide {
+	width: 100%;
+	min-width: 0;
+	padding: 0 6px;
+}
+
+.alarm {
+	color: #c9302c;
+	font-weight: 700;
+}
+
+.theme-type-dark .alarm {
+	color: #ff8f8a;
+}
+
+.answer {
+	line-height: 1.45;
+	overflow-wrap: anywhere;
+	user-select: text;
+}
+
+.answer :is(h1, h2, h3, h4) {
+	margin: 14px 0 6px;
+	font-size: 13px;
+}
+
+.answer :is(ul, ol) {
+	padding-left: 20px;
+}
+
+.answer blockquote {
+	margin: 8px 0;
+	padding-left: 10px;
+	border-left: 2px solid;
+}
+
+.answer pre {
+	overflow-x: auto;
+}
+
+.answer table {
+	width: 100%;
+	border-collapse: collapse;
+	overflow-wrap: normal;
+}
+
+.answer :is(th, td) {
+	padding: 4px;
+	border: 1px solid;
+	text-align: left;
+	vertical-align: top;
+}
+
+.answer article {
+	padding-bottom: 12px;
+	border-bottom: 1px solid;
+}

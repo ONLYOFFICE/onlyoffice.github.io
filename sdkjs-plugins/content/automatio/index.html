@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<title>Automatio</title>
+	<script type="text/javascript" src="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins.js"></script>
+	<script type="text/javascript" src="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins-ui.js"></script>
+	<link rel="stylesheet" href="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins.css">
+	<link rel="stylesheet" href="styles.css">
+	<script type="text/javascript" src="scripts/answer.js"></script>
+	<script type="text/javascript" src="scripts/panel.js"></script>
+</head>
+<body>
+	<form data-part="setup" hidden>
+		<label class="title" for="api-key">API key</label>
+		<input data-part="key" id="api-key" class="form-control" type="text" autocomplete="off" spellcheck="false">
+		<p class="alarm" data-part="refused" role="alert"></p>
+		<div class="buttons">
+			<button type="submit" class="btn-text-default submit primary">Use this key</button>
+			<button type="button" class="btn-text-default" data-part="cancel">Cancel</button>
+		</div>
+		<p>The plugin works with your account at automatio.ai. <a href="https://automatio.ai/integrations?tab=api-keys" target="_blank" rel="noopener noreferrer">Create a key there</a> and paste it here.</p>
+		<p>Each order costs credits. You can start with the free ones of a new account.</p>
+		<p>The key is saved on this computer. It goes to automatio.ai with every order. The marked text of the document goes along only when you add it.</p>
+	</form>
+
+	<form data-part="desk" hidden>
+		<select data-part="order" class="form-control" aria-label="Kind of order">
+			<option value="agent" selected>Ask the agent</option>
+			<option value="search">Search the web</option>
+			<option value="read">Read a web page</option>
+		</select>
+		<label class="title" data-part="title" for="words"></label>
+		<textarea data-part="words" id="words" class="form-control" rows="4"></textarea>
+		<label class="marked" data-part="marked" hidden><input type="checkbox" data-part="attach" class="form-control"><span data-part="excerpt"></span></label>
+		<div class="buttons">
+			<button type="submit" class="btn-text-default submit primary" data-part="go"></button>
+			<button type="button" class="btn-text-default" data-part="stop" hidden>Stop waiting</button>
+			<button type="button" class="btn-text-default" data-part="settings">Key</button>
+		</div>
+		<p class="alarm" data-part="problem" role="alert"></p>
+		<p data-part="status" role="status"></p>
+		<button type="button" class="btn-text-default wide" data-part="insert" hidden>Insert into document</button>
+		<div class="answer" data-part="answer"></div>
+	</form>
+</body>
+</html>
